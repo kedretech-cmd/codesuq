@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CodeSuq — Buy &amp; Sell Website Code | HTML • CSS • JS</title>
+<meta name="description" content="CodeSuq by KEDRE TECH — buy and sell ready-made website code. Every listing has a live demo, real HTML/CSS/JS source and secure Stripe checkout.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2300a651'/%3E%3Ctext x='32' y='42' font-size='28' font-family='monospace' font-weight='bold' fill='white' text-anchor='middle'%3E%3C/%3E%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <a class="brand" href="#top">
+      <span class="brand-mark">&lt;/&gt;</span>
+      <span class="brand-name">Code<span>Suq</span></span>
+      <span class="brand-by">by KEDRE TECH</span>
+    </a>
+    <nav class="nav">
+      <a href="#market">Marketplace</a>
+      <a href="#playground">Live Demo</a>
+      <a href="#sell">Sell Code</a>
+      <a href="#how">How it works</a>
+    </nav>
+    <div class="top-actions">
+      <button class="btn btn-ghost" id="myListingsBtn" type="button">My listings <b id="myCount">0</b></button>
+      <a class="btn btn-dark" href="#sell">+ Sell your code</a>
+    </div>
+  </div>
+</header>
+
+<main id="top">
+  <!-- HERO -->
+  <section class="hero wrap">
+    <div class="hero-copy">
+      <span class="pill">🛒 Ethiopia's code marketplace • Secure payments by <b>Stripe</b></span>
+      <h1>Buy website code.<br><span class="green">See it running first.</span></h1>
+      <p class="lead">Every listing on CodeSuq is real <b>HTML, CSS &amp; JavaScript</b> — with a live demo, a screenshot-style preview and the full source after you pay. No surprises, no broken files.</p>
+      <p class="lead-am">የዌብሳይት ኮድ ይግዙ እና ይሽጡ — HTML • CSS • JS • በ Stripe ደህንነቱ በተጠበቀ ክፍያ</p>
+      <div class="hero-cta">
+        <a class="btn btn-green btn-lg" href="#market">Browse the marketplace ↓</a>
+        <a class="btn btn-outline btn-lg" href="#playground">▶ Try the live demo</a>
+      </div>
+      <div class="hero-stats">
+        <div><b id="statListings">6</b><span>ready listings</span></div>
+        <div><b>100%</b><span>live demo before you pay</span></div>
+        <div><b>Stripe</b><span>secure checkout</span></div>
+        <div><b>24h</b><span>code delivery</span></div>
+      </div>
+    </div>
+    <div class="hero-demo">
+      <div class="browser">
+        <div class="browser-bar"><i></i><i></i><i></i><span>codesuq.vercel.app — live preview</span></div>
+        <iframe id="heroFrame" title="Live demo preview" sandbox="allow-scripts"></iframe>
+      </div>
+      <p class="hero-demo-cap">▲ This is a <b>real running demo</b> — the same code you buy. Click any listing to open its demo full-screen.</p>
+    </div>
+  </section>
+
+  <!-- TRUST BAR -->
+  <section class="trust wrap">
+    <span>✓ Live demo on every listing</span>
+    <span>✓ Full HTML • CSS • JS source</span>
+    <span>✓ Pay securely with Stripe</span>
+    <span>✓ Seller sets their own price</span>
+    <span>✓ Built by KEDRE TECH</span>
+  </section>
+
+  <!-- MARKETPLACE -->
+  <section class="wrap" id="market">
+    <div class="sec-head">
+      <div>
+        <h2>Marketplace</h2>
+        <p>Click a card to see the live demo and the full code. <b>Buy</b> pays securely through Stripe.</p>
+      </div>
+      <div class="market-tools">
+        <input id="searchInput" type="search" placeholder="Search code… e.g. landing, dashboard" aria-label="Search listings">
+        <select id="sortSelect" aria-label="Sort listings">
+          <option value="popular">Most popular</option>
+          <option value="price-low">Price: low → high</option>
+          <option value="price-high">Price: high → low</option>
+          <option value="newest">Newest</option>
+        </select>
+      </div>
+    </div>
+    <div class="cats" id="catRow">
+      <button class="cat active" data-cat="all" type="button">All</button>
+      <button class="cat" data-cat="Landing Pages" type="button">Landing Pages</button>
+      <button class="cat" data-cat="Dashboards" type="button">Dashboards</button>
+      <button class="cat" data-cat="E-commerce" type="button">E-commerce</button>
+      <button class="cat" data-cat="Portfolios" type="button">Portfolios</button>
+      <button class="cat" data-cat="Forms & UI" type="button">Forms &amp; UI</button>
+    </div>
+    <div class="grid" id="grid"></div>
+    <p class="empty hidden" id="emptyMsg">No listings match that search yet — try another word, or <a href="#sell">sell your own code</a>.</p>
+  </section>
+
+  <!-- PLAYGROUND -->
+  <section class="play wrap" id="playground">
+    <div class="sec-head">
+      <div>
+        <h2>Live demo playground</h2>
+        <p>Paste any HTML, CSS and JS — press <b>Run demo</b> and watch it run instantly. This is exactly how every listing's demo works.</p>
+      </div>
+      <button class="btn btn-dark" id="runBtn" type="button">▶ Run demo</button>
+    </div>
+    <div class="play-grid">
+      <div class="editors">
+        <label>HTML<textarea id="edHtml" spellcheck="false">&lt;h1&gt;Hello, CodeSuq! 👋&lt;/h1&gt;
+&lt;p&gt;Edit this code, then press &lt;b&gt;Run demo&lt;/b&gt;.&lt;/p&gt;
+&lt;button id="hi" onclick="sayHi()"&gt;Click me&lt;/button&gt;
+&lt;p id="out"&gt;&lt;/p&gt;</textarea></label>
+        <label>CSS<textarea id="edCss" spellcheck="false">body{font-family:Arial,sans-serif;text-align:center;padding:40px;background:#f0fdf4;color:#111}
+h1{color:#00a651}
+button{background:#00a651;color:#fff;border:0;padding:12px 22px;border-radius:10px;font-size:16px;cursor:pointer}
+button:hover{background:#008f46}</textarea></label>
+        <label>JavaScript<textarea id="edJs" spellcheck="false">function sayHi(){
+  document.getElementById('out').textContent = '🎉 It works! Your JS is running live.';
+}</textarea></label>
+        <div class="play-actions">
+          <button class="btn btn-green" id="runBtn2" type="button">▶ Run demo</button>
+          <button class="btn btn-outline" id="dlBtn" type="button">⬇ Download as .html</button>
+          <button class="btn btn-ghost" id="copyBtn" type="button">Copy full code</button>
+        </div>
+      </div>
+      <div class="preview-col">
+        <div class="browser">
+          <div class="browser-bar"><i></i><i></i><i></i><span>live preview — your code, running</span></div>
+          <iframe id="playFrame" title="Playground preview" sandbox="allow-scripts"></iframe>
+        </div>
+        <p class="hint">The preview runs in a safe sandbox — your code never leaves this page until you download or publish it.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- SELL -->
+  <section class="wrap sell" id="sell">
+    <div class="sec-head">
+      <div>
+        <h2>Sell your code — you set the price</h2>
+        <p>Fill the form, paste your HTML, CSS &amp; JS, watch the live preview, then publish. Your listing appears in the marketplace instantly. Buyers pay through <b>Stripe</b> — paste your Stripe Payment Link and the Buy button goes straight to Stripe checkout.</p>
+      </div>
+    </div>
+    <form class="sell-grid" id="sellForm">
+      <div class="sell-fields">
+        <label>Listing title *<input id="sTitle" required maxlength="70" placeholder="e.g. Modern Restaurant Landing Page"></label>
+        <div class="two">
+          <label>Category *
+            <select id="sCat">
+              <option>Landing Pages</option><option>Dashboards</option><option>E-commerce</option>
+              <option>Portfolios</option><option>Forms &amp; UI</option>
+            </select>
+          </label>
+          <label>Your price (USD) * — you decide
+            <input id="sPrice" type="number" min="1" max="999" step="1" required placeholder="e.g. 19">
+          </label>
+        </div>
+        <label>Your name / seller name *<input id="sSeller" required maxlength="40" placeholder="e.g. Kedre"></label>
+        <label>Contact (Telegram or WhatsApp) *<input id="sContact" required maxlength="60" placeholder="e.g. @kedres or 0982923434"></label>
+        <label>Short description *<textarea id="sDesc" required maxlength="220" rows="3" placeholder="What does this code do? What is inside?"></textarea></label>
+        <label>Stripe Payment Link (optional — makes Buy go to Stripe)
+          <input id="sStripe" type="url" placeholder="https://buy.stripe.com/… — create it in your Stripe Dashboard → Payment Links">
+        </label>
+        <p class="hint">No Stripe link yet? Publish anyway — buyers will contact you, and KEDRE TECH can create the Stripe link for you. <a href="#stripe-help">How to create one in 2 minutes ↓</a></p>
+        <button class="btn btn-green btn-lg" type="submit">🚀 Publish my listing</button>
+        <p class="hint" id="sellMsg"></p>
+      </div>
+      <div class="sell-code">
+        <label>HTML<textarea id="sHtml" spellcheck="false" placeholder="&lt;h1&gt;Your page HTML here…&lt;/h1&gt;"></textarea></label>
+        <label>CSS<textarea id="sCss" spellcheck="false" placeholder="body { … }"></textarea></label>
+        <label>JavaScript<textarea id="sJs" spellcheck="false" placeholder="// your JS here (optional)"></textarea></label>
+        <button class="btn btn-outline" id="sPreviewBtn" type="button">👁 Preview my listing</button>
+        <div class="browser small">
+          <div class="browser-bar"><i></i><i></i><i></i><span>your listing preview</span></div>
+          <iframe id="sellFrame" title="Seller preview" sandbox="allow-scripts"></iframe>
+        </div>
+      </div>
+    </form>
+  </section>
+
+  <!-- HOW + STRIPE -->
+  <section class="wrap how" id="how">
+    <h2>How CodeSuq works</h2>
+    <div class="steps">
+      <div class="step"><b>1</b><h3>Browse &amp; preview</h3><p>Every listing shows a live screenshot-style demo. Open it, click around — the code really runs.</p></div>
+      <div class="step"><b>2</b><h3>Pay securely with Stripe</h3><p>Press Buy — Stripe checkout takes your card safely. KEDRE TECH never sees your card number.</p></div>
+      <div class="step"><b>3</b><h3>Get the full code</h3><p>After payment you receive the complete HTML, CSS &amp; JS files — ready to use on your own website.</p></div>
+      <div class="step"><b>4</b><h3>Sell your own code</h3><p>You set the price. Paste your code, publish, and buyers pay you through Stripe.</p></div>
+    </div>
+    <div class="stripe-box" id="stripe-help">
+      <div>
+        <h3>💳 Payments by Stripe</h3>
+        <p>CodeSuq checkout runs on <b>Stripe</b> — the same payment system used by millions of online stores. Card payments are encrypted and processed by Stripe; sellers receive payouts to their Stripe account.</p>
+        <p><b>Sellers — create your payment link in 2 minutes:</b> Stripe Dashboard → <b>Payment Links</b> → Create payment link → pick your product &amp; price → Copy link → paste it in the Sell form above. Your Buy button will then go straight to Stripe.</p>
+      </div>
+      <div class="stripe-card">
+        <span class="stripe-logo">stripe</span>
+        <p>Secure checkout<br>Visa • Mastercard • Amex</p>
+        <p class="small">Powered by Stripe • KEDRE TECH merchant account</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section class="wrap faq">
+    <h2>Questions</h2>
+    <details open><summary>What exactly do I get when I buy?</summary><p>The complete source code — HTML, CSS and JavaScript files — exactly as shown in the live demo. You can use it on your own website or project.</p></details>
+    <details><summary>Can I see the code before I pay?</summary><p>You see the full live demo running, plus a preview of the code structure. The complete downloadable source is delivered after Stripe payment, to protect sellers.</p></details>
+    <details><summary>How do I sell my code?</summary><p>Use the Sell form above: title, your own price in USD, your HTML/CSS/JS, and optionally your Stripe Payment Link. Your listing goes live immediately on this site.</p></details>
+    <details><summary>Who runs CodeSuq?</summary><p>CodeSuq is built and run by <b>KEDRE TECH</b> — Turning Ideas Into Digital Solutions. Website: kedre.tech • Phone: 0982923434 • Telegram: @kedres</p></details>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <div>
+      <span class="brand-name">Code<span>Suq</span></span>
+      <p>Buy &amp; sell website code — HTML • CSS • JS.<br>የዌብሳይት ኮድ ገበያ — በ Stripe ደህንነቱ በተጠበቀ ክፍያ</p>
+    </div>
+    <div>
+      <b>KEDRE TECH</b>
+      <p>🌐 <a href="https://kedre.tech" target="_blank" rel="noopener">kedre.tech</a><br>
+      📞 0982923434<br>
+      💬 Telegram <a href="https://t.me/kedres" target="_blank" rel="noopener">@kedres</a><br>
+      ✉️ kedretech@gmail.com</p>
+    </div>
+    <div>
+      <b>CodeSuq</b>
+      <p><a href="#market">Marketplace</a><br><a href="#playground">Live demo</a><br><a href="#sell">Sell code</a><br><a href="#how">How it works</a></p>
+    </div>
+  </div>
+  <p class="copy">© 2026 CodeSuq • Developed by KEDRE TECH — Turning Ideas Into Digital Solutions • Secure payments by Stripe</p>
+</footer>
+
+<!-- DETAIL MODAL -->
+<div class="modal hidden" id="detailModal" role="dialog" aria-modal="true">
+  <div class="modal-card">
+    <button class="modal-x" id="detailClose" type="button" aria-label="Close">✕</button>
+    <div class="modal-top">
+      <div class="browser">
+        <div class="browser-bar"><i></i><i></i><i></i><span id="dUrl">live demo</span></div>
+        <iframe id="detailFrame" title="Listing live demo" sandbox="allow-scripts"></iframe>
+      </div>
+      <div class="modal-info">
+        <span class="cat-tag" id="dCat"></span>
+        <h3 id="dTitle"></h3>
+        <p id="dDesc"></p>
+        <p class="meta" id="dMeta"></p>
+        <p class="price-big" id="dPrice"></p>
+        <button class="btn btn-green btn-lg" id="dBuy" type="button">💳 Buy now — pay with Stripe</button>
+        <button class="btn btn-outline" id="dDl" type="button">⬇ Download demo .html</button>
+        <p class="hint">After payment the seller sends the full source files. Questions? Telegram <a href="https://t.me/kedres" target="_blank" rel="noopener">@kedres</a></p>
+      </div>
+    </div>
+    <div class="tabs">
+      <button class="tab active" data-tab="html" type="button">HTML</button>
+      <button class="tab" data-tab="css" type="button">CSS</button>
+      <button class="tab" data-tab="js" type="button">JavaScript</button>
+      <button class="btn btn-ghost tab-copy" id="copyTab" type="button">Copy this code</button>
+    </div>
+    <pre class="codeview"><code id="codeView"></code></pre>
+  </div>
+</div>
+
+<!-- CHECKOUT MODAL -->
+<div class="modal hidden" id="buyModal" role="dialog" aria-modal="true">
+  <div class="modal-card small-card">
+    <button class="modal-x" id="buyClose" type="button" aria-label="Close">✕</button>
+    <h3>💳 Secure checkout — Stripe</h3>
+    <p id="buySummary"></p>
+    <div id="buyReady" class="hidden">
+      <p>You will be taken to <b>Stripe Checkout</b> to pay safely with your card. KEDRE TECH never sees your card number.</p>
+      <a class="btn btn-green btn-lg" id="buyGo" href="#" target="_blank" rel="noopener">Continue to Stripe →</a>
+    </div>
+    <div id="buyPending" class="hidden">
+      <p>⚠️ This seller has not connected a Stripe Payment Link yet.</p>
+      <p>To buy this code right now, contact the seller / KEDRE TECH and you will receive a Stripe payment link within 24 hours:</p>
+      <p class="buy-contacts" id="buyContacts"></p>
+      <a class="btn btn-dark" id="buyTelegram" href="https://t.me/kedres" target="_blank" rel="noopener">Message on Telegram @kedres</a>
+    </div>
+    <p class="hint">By buying you agree the code is for your own projects. Refunds: contact the seller within 7 days if the delivered code does not match the demo.</p>
+  </div>
+</div>
+
+<div class="toast hidden" id="toast"></div>
+<script src="app.js"></script>
+</body>
+</html>
