@@ -423,8 +423,12 @@
         esc(a.email) + " · " + when(a.created_at) + "</small></div>" +
         pill(a.status) + "</div>" +
         '<div class="verify-photos">' +
-        '<figure><img src="' + esc(a.id_image || "") + '" alt="ID card" loading="lazy" ' +
-        'data-lightbox="' + esc(a.name || a.email) + ' — ID card"><figcaption>🪪 ID card</figcaption></figure>' +
+        '<figure><img src="' + esc(a.id_image || "") + '" alt="ID card front" loading="lazy" ' +
+        'data-lightbox="' + esc(a.name || a.email) + ' — ID front"><figcaption>🪪 ID front</figcaption></figure>' +
+        (a.id_back_image
+          ? '<figure><img src="' + esc(a.id_back_image) + '" alt="ID card back" loading="lazy" ' +
+            'data-lightbox="' + esc(a.name || a.email) + ' — ID back"><figcaption>🪪 ID back</figcaption></figure>'
+          : '<figure class="verify-missing"><div>—</div><figcaption>🪪 ID back</figcaption></figure>') +
         '<figure><img src="' + esc(a.selfie_image || "") + '" alt="Selfie" loading="lazy" ' +
         'data-lightbox="' + esc(a.name || a.email) + ' — selfie"><figcaption>🤳 Selfie / face</figcaption></figure>' +
         "</div>" +

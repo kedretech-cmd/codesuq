@@ -251,7 +251,7 @@ tbody tr:hover{background:rgba(182,243,74,.03)}
 }
 .verify-head{display:flex;align-items:center;gap:12px;min-width:0}
 .verify-head .mini-main{flex:1}
-.verify-photos{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.verify-photos{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .verify-photos figure{min-width:0}
 .verify-photos img{
   width:100%;height:150px;object-fit:cover;border-radius:12px;cursor:zoom-in;
@@ -379,3 +379,4 @@ tbody tr:hover{background:rgba(182,243,74,.03)}
   .verify-photos img{height:128px}
   #refreshBtn{padding:8px 10px}
 }
+.verify-missing div{display:flex;align-items:center;justify-content:center;height:150px;border:1px dashed var(--line2,#2e3742);border-radius:12px;color:var(--faint);font-size:22px}
