@@ -34,10 +34,10 @@ module.exports = async (req, res) => {
     res.setHeader("Content-Security-Policy", "sandbox allow-scripts");
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Referrer-Policy", "no-referrer");
-    res.setHeader("Cache-Control", "public, max-age=300");
+    res.setHeader("Cache-Control", "public, s-maxage=3600, stale-while-revalidate=86400");
     return res.status(200).end(buildDemoDoc(listing));
   } catch (err) {
     console.error("GET /api/demo failed:", err);
-    return res.status(500).json({ error: "Could not load the demo. Please try again." });
+    return res.status(503).json({ error: "Could not load the demo. Please try again." });
   }
 };

@@ -174,6 +174,7 @@ async function listOrders(sql, req, res, user) {
 }
 
 module.exports = async (req, res) => {
+  res.setHeader("Cache-Control", "no-store"); /* personalized data — never cached */
   const sql = getSql();
   if (!sql) return fail(res, 503, "Ordering opens soon — the CodeMen database is being connected.");
   if (req.method !== "POST" && req.method !== "GET") {
@@ -192,6 +193,6 @@ module.exports = async (req, res) => {
     return await createOrder(sql, req, res, user);
   } catch (err) {
     console.error("/api/orders failed:", err);
-    return fail(res, 500, "Something went wrong. Please try again or contact us on Telegram @kedres.");
+    return fail(res, 503, "Something went wrong. Please try again or contact us on Telegram @kedres.");
   }
 };

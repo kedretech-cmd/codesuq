@@ -10,6 +10,7 @@ function fail(res, status, message) {
 }
 
 module.exports = async (req, res) => {
+  res.setHeader("Cache-Control", "no-store"); /* personalized data — never cached */
   const sql = getSql();
   if (!sql) return fail(res, 503, "Notifications open soon — the CodeMen database is being connected.");
   if (req.method !== "GET" && req.method !== "POST") {
@@ -59,6 +60,6 @@ module.exports = async (req, res) => {
     return res.status(200).json({ ok: true });
   } catch (err) {
     console.error("/api/notifications failed:", err);
-    return fail(res, 500, "Could not load notifications. Please try again.");
+    return fail(res, 503, "Could not load notifications. Please try again.");
   }
 };

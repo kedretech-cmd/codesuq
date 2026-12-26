@@ -15,6 +15,7 @@ function fail(res, status, message, extra) {
 }
 
 module.exports = async (req, res) => {
+  res.setHeader("Cache-Control", "no-store"); /* personalized data — never cached */
   if (req.method !== "GET") {
     res.setHeader("Allow", "GET");
     return fail(res, 405, "Method not allowed.");
@@ -78,6 +79,6 @@ module.exports = async (req, res) => {
       { seller_contact: listing.seller_contact || null });
   } catch (err) {
     console.error("GET /api/code failed:", err);
-    return fail(res, 500, "Could not load the code. Please try again.");
+    return fail(res, 503, "Could not load the code. Please try again.");
   }
 };

@@ -33,6 +33,7 @@ function validatePhoto(value, label) {
 }
 
 module.exports = async (req, res) => {
+  res.setHeader("Cache-Control", "no-store"); /* personalized data — never cached */
   const sql = getSql();
   if (!sql) return fail(res, 503, "Seller verification opens soon — the CodeMen database is being connected.");
   if (req.method !== "GET" && req.method !== "POST") {
@@ -147,6 +148,6 @@ module.exports = async (req, res) => {
     return res.status(200).json({ ok: true, status: "pending" });
   } catch (err) {
     console.error("/api/verify failed:", err);
-    return fail(res, 500, "Verification failed. Please try again.");
+    return fail(res, 503, "Verification failed. Please try again.");
   }
 };
