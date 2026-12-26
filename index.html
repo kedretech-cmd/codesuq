@@ -174,7 +174,7 @@
       <div class="step"><span class="step-n">01</span><h3>See the screenshots</h3><p>Every listing shows up to 5 screenshots of the real product. What you see is exactly what you get.</p></div>
       <div class="step"><span class="step-n">02</span><h3>Pay the seller</h3><p>Continue with Google, tap Buy, pay the seller's Telebirr, CBE or USDT account and send the screenshot.</p></div>
       <div class="step"><span class="step-n">03</span><h3>Seller approves, you download</h3><p>🔒 The ZIP stays locked until the seller approves your payment — then download it from <b>My purchases</b>.</p></div>
-      <div class="step"><span class="step-n">04</span><h3>Sell your own</h3><p>Verify your ID (ID card + selfie, approved by admin), upload up to 5 screenshots + your <b>code ZIP (any code, software, plugin or mobile app — max 30MB)</b>, set your own USD price, publish with the <b>✓ Verified Seller</b> badge.</p></div>
+      <div class="step"><span class="step-n">04</span><h3>Sell your own</h3><p>Verify your ID (ID card front + back + selfie, approved by admin), upload up to 5 screenshots + your <b>code ZIP (any code, software, plugin or mobile app — max 30MB)</b>, set your own USD price, publish with the <b>✓ Verified Seller</b> badge.</p></div>
     </div>
   </section>
 
@@ -182,7 +182,7 @@
   <section class="wrap section" id="sell">
     <p class="eyebrow">Sell on CodeMen</p>
     <h2>Your code. Your price.</h2>
-    <p class="sec-sub">Anyone can sell on CodeMen — after <b>ID verification</b>. Upload your ID card + selfie, the admin approves you as a <b>✓ Verified Seller</b>, then publish any code, software, plugin or mobile app as <b>one ZIP up to 30MB</b> with screenshots. Buyers pay <b>your</b> Telebirr, CBE or USDT account.</p>
+    <p class="sec-sub">Anyone can sell on CodeMen — after <b>ID verification</b>. Upload your ID card front + back + selfie, the admin approves you as a <b>✓ Verified Seller</b>, then publish any code, software, plugin or mobile app as <b>one ZIP up to 30MB</b> with screenshots. Buyers pay <b>your</b> Telebirr, CBE or USDT account.</p>
     <div class="sell-gate" id="sellGate">
       <p class="gate-title">Continue with Google to sell</p>
       <p class="muted">Sellers and buyers sign in with Google — no password to remember. Your listings and your payment account stay yours.</p>
@@ -193,36 +193,45 @@
     <!-- SELLER ID VERIFICATION (signed-in, not yet verified) -->
     <div class="sell-gate verify-gate hidden" id="verifyGate">
       <p class="gate-title">🪪 Verify your ID to sell</p>
-      <p class="muted">To protect buyers' money, every seller proves who they are: upload a clear photo of your <b>ID card</b> and a <b>selfie of your face</b>. The KEDRE TECH admin reviews them — only the admin sees these photos, never buyers. Once approved you get the <b>✓ Verified Seller</b> badge and can publish listings.</p>
+      <p class="muted">To protect buyers' money, every seller proves who they are: upload clear photos of the <b>front and back of your ID card</b> and a <b>selfie of your face</b>. The KEDRE TECH admin reviews them — only the admin sees these photos, never buyers. Once approved you get the <b>✓ Verified Seller</b> badge and can publish listings.</p>
       <div class="verify-pending hidden" id="verifyPending">
         <p class="done-big">⏳ Verification under admin review</p>
-        <p class="muted">Your ID and selfie were sent to the admin. You'll get a 🔔 notification here as soon as you're approved — then you can publish right away.</p>
+        <p class="muted">Your ID front, ID back and selfie were sent to the admin. You'll get a 🔔 notification here as soon as you're approved — then you can publish right away.</p>
       </div>
       <p class="verify-rejected hidden" id="verifyRejected"></p>
       <form id="verifyForm">
         <div class="verify-uploads">
           <div class="upload-box">
-            <p class="upload-title">🪪 ID card photo *</p>
+            <p class="upload-title">🪪 ID card FRONT *</p>
             <label class="dropzone" id="idDrop">
               <input id="vIdImage" type="file" accept="image/*" hidden>
               <span class="dropzone-icon">🪪</span>
-              <span><b>Tap to add your ID card</b><br><small>front side · name and photo readable</small></span>
+              <span><b>Tap to add ID front</b><br><small>front side · name and photo readable</small></span>
             </label>
             <div class="verify-preview hidden" id="idPreview"></div>
           </div>
           <div class="upload-box">
+            <p class="upload-title">🪪 ID card BACK *</p>
+            <label class="dropzone" id="idBackDrop">
+              <input id="vIdBackImage" type="file" accept="image/*" hidden>
+              <span class="dropzone-icon">🪪</span>
+              <span><b>Tap to add ID back</b><br><small>back side · all text readable</small></span>
+            </label>
+            <div class="verify-preview hidden" id="idBackPreview"></div>
+          </div>
+          <div class="upload-box">
             <p class="upload-title">🤳 Selfie / face photo *</p>
             <label class="dropzone" id="selfieDrop">
-              <input id="vSelfieImage" type="file" accept="image/*" capture="user" hidden>
+              <input id="vSelfieImage" type="file" accept="image/*" hidden>
               <span class="dropzone-icon">🤳</span>
-              <span><b>Tap to take a selfie</b><br><small>your face, clear and well-lit</small></span>
+              <span><b>Tap to add a selfie</b><br><small>camera or gallery · face clear and well-lit</small></span>
             </label>
             <div class="verify-preview hidden" id="selfiePreview"></div>
           </div>
         </div>
         <button class="btn btn-accent btn-lg btn-block" id="verifyBtn" type="submit">Send for admin approval →</button>
         <p class="form-msg" id="verifyMsg" role="status"></p>
-        <p class="hint">🔒 Your ID and selfie stay private — only the KEDRE TECH admin sees them for verification.</p>
+        <p class="hint">🔒 Your ID front, ID back and selfie stay private — only the KEDRE TECH admin sees them for verification.</p>
       </form>
     </div>
 
@@ -329,9 +338,9 @@
   <section class="wrap section hidden" id="adminVerify">
     <p class="eyebrow">Admin</p>
     <h2>🪪 Seller verification requests</h2>
-    <p class="sec-sub">Check the ID card matches the selfie, then approve. Approved sellers get the ✓ Verified Seller badge and can publish. Tap a photo to enlarge it.</p>
+    <p class="sec-sub">Check the ID card front and back match the selfie, then approve. Approved sellers get the ✓ Verified Seller badge and can publish. Tap a photo to enlarge it.</p>
     <div class="my-grid" id="verifyQueue"></div>
-    <p class="empty hidden" id="verifyQueueEmpty">No verification requests yet. When a seller uploads ID + selfie, it appears here for approval.</p>
+    <p class="empty hidden" id="verifyQueueEmpty">No verification requests yet. When a seller uploads ID front + back + selfie, it appears here for approval.</p>
   </section>
 
   <!-- FAQ -->
@@ -341,8 +350,8 @@
     <details open><summary>What exactly do I get when I buy?</summary><p>The seller's complete <b>ZIP file (up to 30MB)</b> — website code, mobile app code, a plugin, software, scripts or a UI kit — exactly as shown in the screenshots, ready to use in your own project.</p></details>
     <details><summary>How do I pay?</summary><p>With <b>Telebirr, CBE or USDT (TRC20)</b> — Continue with Google, tap Buy, copy the seller's account, pay, then send the screenshot or transaction ID to the seller (and/or Telegram @kedres). Prices: $1 = 100 ብር.</p></details>
     <details><summary>When do I get the code?</summary><p>🔒 After the <b>seller approves</b> your payment. Nobody can download the ZIP before that — it protects sellers from free copies. Once approved, the ZIP unlocks in <b>My purchases</b> on this page — download it right away.</p></details>
-    <details><summary>Can I sell my own code or software?</summary><p>Yes — <b>Continue with Google</b>, verify your ID (ID card photo + selfie, approved by the KEDRE TECH admin), then use the Sell form. Sell <b>any code, software, plugin or mobile app</b> as <b>one ZIP up to 30MB</b>: you set the price in USD, choose how buyers pay you (Telebirr, CBE or USDT — your own account), upload up to 5 screenshots + your ZIP, and your listing appears in the marketplace with your <b>✓ Verified Seller</b> badge. No need to write demo code.</p></details>
-    <details><summary>What is a ✓ Verified Seller?</summary><p>Every seller proves who they are with an <b>ID card photo and a selfie</b>, reviewed by the KEDRE TECH admin before they can publish. That way your money goes to a known, accountable person — not an anonymous account that can disappear. Look for the <b>✓ Verified</b> badge next to the seller's name. Your ID photos stay private: only the admin sees them.</p></details>
+    <details><summary>Can I sell my own code or software?</summary><p>Yes — <b>Continue with Google</b>, verify your ID (ID card front + back photos + selfie, approved by the KEDRE TECH admin), then use the Sell form. Sell <b>any code, software, plugin or mobile app</b> as <b>one ZIP up to 30MB</b>: you set the price in USD, choose how buyers pay you (Telebirr, CBE or USDT — your own account), upload up to 5 screenshots + your ZIP, and your listing appears in the marketplace with your <b>✓ Verified Seller</b> badge. No need to write demo code.</p></details>
+    <details><summary>What is a ✓ Verified Seller?</summary><p>Every seller proves who they are with <b>ID card front and back photos and a selfie</b>, reviewed by the KEDRE TECH admin before they can publish. That way your money goes to a known, accountable person — not an anonymous account that can disappear. Look for the <b>✓ Verified</b> badge next to the seller's name. Your ID photos stay private: only the admin sees them.</p></details>
     <details><summary>Who runs CodeMen?</summary><p><b>KEDRE TECH</b> in Addis Ababa — <a href="https://kedre.tech" target="_blank" rel="noopener">kedre.tech</a> • Telegram <a href="https://t.me/kedres" target="_blank" rel="noopener">@kedres</a> • 0982923434</p></details>
   </section>
 </main>

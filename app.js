@@ -67,7 +67,7 @@
   /* Seller ID verification state (GET /api/verify). dbDown = verify API
      503 (no database yet) -> sell form behaves as before (local save). */
   let verifyState = { status: "none", note: "", is_verified_seller: false, dbDown: false };
-  let verifyImages = { id: null, selfie: null };
+  let verifyImages = { id: null, idBack: null, selfie: null };
   let adminQueue = [];
 
   /* ---------- auth state ---------- */
@@ -248,7 +248,7 @@
       stopNotifPolling();
       notifications = []; unreadCount = 0; lastNotifId = null;
       verifyState = { status: "none", note: "", is_verified_seller: false, dbDown: false };
-      verifyImages = { id: null, selfie: null };
+      verifyImages = { id: null, idBack: null, selfie: null };
       adminQueue = [];
       renderBell();
     }
@@ -871,30 +871,57 @@
       ? "USDT TRC20 wallet address" : "e.g. 0911 234 567";
   });
 
-  /* Compress a screenshot in the browser: max width 1280px, JPEG 0.82.
-     Shrinks further if the data URL would exceed the server cap. */
-  function compressImage(file) {
-    return new Promise((resolve, reject) => {
-      const url = URL.createObjectURL(file);
-      const img = new Image();
-      img.onload = () => {
-        URL.revokeObjectURL(url);
-        const attempts = [[1280, 0.82], [1024, 0.72], [800, 0.62]];
-        let out = null;
-        for (const [maxW, quality] of attempts) {
-          const scale = Math.min(1, maxW / img.naturalWidth);
-          const canvas = document.createElement("canvas");
-          canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
-          canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
-          canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
-          out = canvas.toDataURL("image/jpeg", quality);
-          if (out.length <= 600 * 1024) break;
-        }
-        resolve(out);
-      };
-      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("bad image")); };
-      img.src = url;
-    });
+  /* Memory-safe image compression. Full-res camera photos (12MP+)
+     decoded at native size crash low-memory Android Chrome ("Unable
+     to complete previous operation due to low memory"), so decode
+     DOWNSCALED via createImageBitmap resize options when available —
+     the full bitmap never enters memory. Fallback: Image+objectURL.
+     Screenshots: max width 1280, JPEG 0.82, cap 600KB (server cap).
+     ID/selfie:  max width 1024, JPEG 0.8,  cap 900KB. */
+  async function compressImage(file, opts) {
+    const o = Object.assign({ maxDim: 1280, quality: 0.82, capKB: 600 }, opts || {});
+    const attempts = [
+      [o.maxDim, o.quality],
+      [Math.round(o.maxDim * 0.8), Math.max(0.6, o.quality - 0.1)],
+      [Math.round(o.maxDim * 0.625), Math.max(0.5, o.quality - 0.2)]
+    ];
+    let source = null, srcW = 0, srcH = 0, objectUrl = null;
+    try {
+      if (window.createImageBitmap) {
+        try {
+          source = await createImageBitmap(file, {
+            resizeWidth: o.maxDim, resizeQuality: "medium"
+          });
+        } catch (e) { source = null; /* fall through to Image */ }
+      }
+      if (!source) {
+        objectUrl = URL.createObjectURL(file);
+        source = await new Promise((resolve, reject) => {
+          const img = new Image();
+          img.onload = () => resolve(img);
+          img.onerror = () => reject(new Error("bad image"));
+          img.src = objectUrl;
+        });
+      }
+      srcW = source.width || source.naturalWidth;
+      srcH = source.height || source.naturalHeight;
+      if (!srcW || !srcH) throw new Error("bad image");
+      let out = null;
+      for (const [maxW, quality] of attempts) {
+        const scale = Math.min(1, maxW / srcW);
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(srcW * scale));
+        canvas.height = Math.max(1, Math.round(srcH * scale));
+        canvas.getContext("2d").drawImage(source, 0, 0, canvas.width, canvas.height);
+        out = canvas.toDataURL("image/jpeg", quality);
+        canvas.width = 0; canvas.height = 0; /* release bitmap memory */
+        if (out.length <= o.capKB * 1024) break;
+      }
+      return out;
+    } finally {
+      if (source && source.close) source.close(); /* ImageBitmap */
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    }
   }
 
   /* Small 640px cover thumbnail from the first screenshot's data URL,
@@ -1232,12 +1259,17 @@
     if (isAdminUser()) loadVerifyQueue();
   }
 
+  const VERIFY_BOXES = {
+    id: ["#idPreview", "ID card front"],
+    idBack: ["#idBackPreview", "ID card back"],
+    selfie: ["#selfiePreview", "Selfie"]
+  };
   function renderVerifyPreview(kind) {
-    const box = kind === "id" ? $("#idPreview") : $("#selfiePreview");
+    const box = $(VERIFY_BOXES[kind][0]);
     const src = verifyImages[kind];
     box.classList.toggle("hidden", !src);
     box.innerHTML = src
-      ? '<img src="' + src + '" alt="' + (kind === "id" ? "ID card" : "Selfie") + ' preview">' +
+      ? '<img src="' + src + '" alt="' + VERIFY_BOXES[kind][1] + ' preview">' +
         '<button class="shot-remove" type="button" data-vremove="' + kind +
         '" aria-label="Remove photo">✕</button>'
       : "";
@@ -1254,7 +1286,10 @@
       return;
     }
     try {
-      verifyImages[kind] = await compressImage(file);
+      /* 1024px decode-time downscale — full-res camera photos crash
+         low-memory phones when decoded at native size. */
+      verifyImages[kind] = await compressImage(file,
+        { maxDim: 1024, quality: 0.8, capKB: 900 });
       renderVerifyPreview(kind);
       setMsg("#verifyMsg", "", "");
     } catch (e) {
@@ -1265,6 +1300,10 @@
     pickVerifyPhoto("id", e.target.files && e.target.files[0]);
     e.target.value = "";
   });
+  $("#vIdBackImage").addEventListener("change", (e) => {
+    pickVerifyPhoto("idBack", e.target.files && e.target.files[0]);
+    e.target.value = "";
+  });
   $("#vSelfieImage").addEventListener("change", (e) => {
     pickVerifyPhoto("selfie", e.target.files && e.target.files[0]);
     e.target.value = "";
@@ -1272,8 +1311,9 @@
 
   $("#verifyForm").addEventListener("submit", async (e) => {
     e.preventDefault();
-    if (!verifyImages.id || !verifyImages.selfie) {
-      setMsg("#verifyMsg", "Add both photos: your ID card and your selfie.", "err");
+    if (!verifyImages.id || !verifyImages.idBack || !verifyImages.selfie) {
+      setMsg("#verifyMsg",
+        "Add all three photos: ID card front, ID card back and your selfie.", "err");
       return;
     }
     const btn = $("#verifyBtn");
@@ -1283,13 +1323,18 @@
       const r = await fetch("/api/verify", {
         method: "POST",
         headers: Object.assign({ "content-type": "application/json" }, authHeaders()),
-        body: JSON.stringify({ id_image: verifyImages.id, selfie_image: verifyImages.selfie })
+        body: JSON.stringify({
+          id_image: verifyImages.id,
+          id_back_image: verifyImages.idBack,
+          selfie_image: verifyImages.selfie
+        })
       });
       const data = await r.json().catch(() => ({}));
       if (r.ok) {
         verifyState.status = "pending"; verifyState.note = "";
-        verifyImages = { id: null, selfie: null };
-        renderVerifyPreview("id"); renderVerifyPreview("selfie");
+        verifyImages = { id: null, idBack: null, selfie: null };
+        renderVerifyPreview("id"); renderVerifyPreview("idBack");
+        renderVerifyPreview("selfie");
         renderSellState();
         toast("🪪 Sent — admin will review your ID");
         loadNotifications();
@@ -1330,8 +1375,14 @@
             (a.note ? '<p class="muted">' + esc(a.note) + "</p>" : "")) +
       '<div class="verify-photos">' +
       '<button class="verify-thumb" type="button" data-vimg="' + esc(a.user_id) +
-      '" data-kind="id_image" aria-label="Enlarge ID card"><img src="' + a.id_image +
-      '" alt="ID card"><span>🪪 ID card</span></button>' +
+      '" data-kind="id_image" aria-label="Enlarge ID card front"><img src="' + a.id_image +
+      '" alt="ID card front"><span>🪪 ID front</span></button>' +
+      (a.id_back_image
+        ? '<button class="verify-thumb" type="button" data-vimg="' + esc(a.user_id) +
+          '" data-kind="id_back_image" aria-label="Enlarge ID card back"><img src="' +
+          a.id_back_image + '" alt="ID card back"><span>🪪 ID back</span></button>'
+        : '<div class="verify-thumb verify-thumb-missing" aria-label="No ID back photo">' +
+          '<span>🪪 ID back —</span></div>') +
       '<button class="verify-thumb" type="button" data-vimg="' + esc(a.user_id) +
       '" data-kind="selfie_image" aria-label="Enlarge selfie"><img src="' + a.selfie_image +
       '" alt="Selfie"><span>🤳 Selfie</span></button>' +
@@ -1346,8 +1397,10 @@
       b.addEventListener("click", () => {
         const app = adminQueue.find((x) => String(x.user_id) === b.dataset.vimg);
         if (!app) return;
-        $("#imageTitle").textContent = (b.dataset.kind === "id_image" ? "🪪 ID card — " : "🤳 Selfie — ") +
-          (app.name || app.email);
+        $("#imageTitle").textContent =
+          (b.dataset.kind === "id_image" ? "🪪 ID front — "
+            : b.dataset.kind === "id_back_image" ? "🪪 ID back — "
+            : "🤳 Selfie — ") + (app.name || app.email);
         $("#imageFull").src = app[b.dataset.kind];
         show("#imageModal");
       }));
