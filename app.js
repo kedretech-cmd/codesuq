@@ -1,5 +1,8 @@
 /* CodeMen — multi-user marketplace frontend.
-   Sign-in: Continue with Google (Google Identity Services) -> POST /api/auth.
+   Sign-in: Continue with Google (Google Identity Services), redirect
+   mode -> POST /api/auth-google -> back to /#auth=<sessionToken>
+   (popup callback -> POST /api/auth kept as fallback). Redirect mode
+   avoids mobile Chrome stranding on a blank accounts.google.com page.
    Listings are screenshot-based: sellers upload 1–5 screenshots (first =
    cover) + an optional code file (ZIP) for delivery. GET /api/listings
    returns metadata + cover only; full screenshots via ?id= detail fetch.
@@ -177,6 +180,12 @@
         google.accounts.id.initialize({
           client_id: GOOGLE_CLIENT_ID,
           callback: onGoogleCredential,
+          /* Redirect mode: full-page round trip via /api/auth-google.
+             The popup flow can strand mobile Chrome on a blank
+             accounts.google.com page; redirect always comes back.
+             callback stays for any popup path GIS still chooses. */
+          ux_mode: "redirect",
+          login_uri: window.location.origin + "/api/auth-google",
           auto_select: false
         });
         const opts = { theme: "filled_black", text: "continue_with", shape: "pill", size: "large" };
@@ -288,6 +297,51 @@
     } catch (e) {}
   }
 
+  /* Return leg of the GIS redirect flow: /api/auth-google sends the
+     browser back to /#auth=<sessionToken> (or /#auth-error=<reason>).
+     Store the token under the same key as the popup flow, confirm it
+     with GET /api/auth, and scrub the hash so the token never lingers
+     in the address bar/history. Returns true if a hash was handled. */
+  function handleAuthHash() {
+    const hash = window.location.hash || "";
+    const cleanHash = () => {
+      try {
+        history.replaceState(null, "",
+          window.location.pathname + window.location.search);
+      } catch (e) {}
+    };
+    if (hash.startsWith("#auth-error=")) {
+      cleanHash();
+      toast("Sign-in failed — please try again");
+      return true;
+    }
+    if (!hash.startsWith("#auth=")) return false;
+    const token = decodeURIComponent(hash.slice("#auth=".length)).trim();
+    cleanHash();
+    if (!/^[a-f0-9]{64}$/i.test(token)) {
+      toast("Sign-in failed — please try again");
+      return true;
+    }
+    sessionToken = token;
+    try { localStorage.setItem("codemen_session", token); } catch (e) {}
+    (async () => {
+      try {
+        const r = await fetch("/api/auth", { headers: authHeaders() });
+        const data = await r.json().catch(() => ({}));
+        if (r.ok && data.user) {
+          saveSession(token, data.user);
+          toast("👋 Welcome, " + (data.user.name || "seller") + "!");
+          render(); renderMyListings(); loadOrders(); loadNotifications(); loadVerify();
+        } else if (r.status === 401) {
+          saveSession(null, null); render();
+          toast("Sign-in failed — please try again");
+        }
+        /* 503/network: keep the token; verifySession on next load retries */
+      } catch (e) { /* keep token, page keeps working */ }
+    })();
+    return true;
+  }
+
   /* ---------- load ---------- */
   async function load() {
     let source = null;
@@ -326,7 +380,7 @@
     const tags = (l.tags || []).slice(0, 3).map((t) => "<span>" + esc(t) + "</span>").join("");
     const cover = coverOf(l), count = imageCountOf(l);
     const thumb = cover
-      ? '<img class="thumb-img" src="' + cover + '" alt="' + esc(l.title) + ' screenshot" loading="lazy">' +
+      ? '<img class="thumb-img" src="' + cover + '" alt="' + esc(l.title) + ' screenshot" loading="lazy" decoding="async">' +
         (count > 1 ? '<span class="img-count">🖼 ' + count + "</span>" : "")
       : '<iframe title="Live preview of ' + esc(l.title) + '" sandbox="allow-scripts" loading="lazy"></iframe>' +
         '<span class="demo-tag">▶ live demo</span>';
@@ -435,7 +489,7 @@
     const thumbs = $("#galleryThumbs");
     thumbs.innerHTML = images.map((src, i) =>
       '<button class="gallery-thumb' + (i === 0 ? " active" : "") + '" type="button" data-gi="' + i +
-      '" aria-label="Screenshot ' + (i + 1) + '"><img src="' + src + '" alt=""></button>').join("");
+      '" aria-label="Screenshot ' + (i + 1) + '"><img src="' + src + '" alt="" loading="lazy" decoding="async"></button>').join("");
     thumbs.querySelectorAll("[data-gi]").forEach((b) => b.addEventListener("click", () => {
       main.src = images[Number(b.dataset.gi)];
       thumbs.querySelectorAll(".gallery-thumb").forEach((x) =>
@@ -807,6 +861,34 @@
     });
   }
 
+  /* Small 640px cover thumbnail from the first screenshot's data URL,
+     so the marketplace grid downloads a light image instead of the
+     full screenshot for every card. Best-effort: null on any failure,
+     the server then falls back to the first screenshot. */
+  function makeCoverThumb(dataUrl) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const attempts = [[640, 0.75], [480, 0.65], [360, 0.55]];
+          let out = null;
+          for (const [maxW, quality] of attempts) {
+            const scale = Math.min(1, maxW / img.naturalWidth);
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+            canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+            canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+            out = canvas.toDataURL("image/jpeg", quality);
+            if (out.length <= 150 * 1024) break;
+          }
+          resolve(out && out.length <= 150 * 1024 ? out : null);
+        } catch (err) { resolve(null); }
+      };
+      img.onerror = () => resolve(null);
+      img.src = dataUrl;
+    });
+  }
+
   function renderShotPreviews() {
     const box = $("#shotPreviews");
     box.innerHTML = sellImages.map((src, i) =>
@@ -931,6 +1013,7 @@
       setMsg("#sellMsg", "Please add your contact and your payment account — buyers pay you directly.", "err");
       return;
     }
+    payload.cover_thumb = await makeCoverThumb(payload.images[0]);
     const btn = $("#publishBtn");
     btn.disabled = true; btn.textContent = "Publishing…";
     setMsg("#sellMsg", "", "");
@@ -972,9 +1055,11 @@
         id: "local-" + Date.now(), user_id: currentUser.id, rating: null, sales: 0,
         seller_verified: !!(isAdminUser() || verifyState.is_verified_seller),
         tags: ["Your listing"], created_at: new Date().toISOString(),
-        cover_image: payload.images[0] || null, image_count: payload.images.length
+        cover_image: payload.cover_thumb || payload.images[0] || null,
+        image_count: payload.images.length
       });
       delete local.code_file;
+      delete local.cover_thumb; /* cover_image already carries the thumb */
       localListings.unshift(local);
       let savedNote = "";
       try {
@@ -1315,6 +1400,8 @@
   runPlay();
   renderAuth();
   initGoogle();
-  verifySession();
+  /* Redirect sign-in return (#auth=…) confirms itself; otherwise
+     re-confirm any restored session as before. */
+  if (!handleAuthHash()) verifySession();
   load();
 })();

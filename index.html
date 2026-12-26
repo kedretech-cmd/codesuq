@@ -17,8 +17,9 @@
 <meta name="theme-color" content="#0a0c0e">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230a0c0e'/%3E%3Ctext x='32' y='43' font-size='27' font-family='monospace' font-weight='bold' fill='%23b6f34a' text-anchor='middle'%3E%3C/%3E%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://accounts.google.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Noto+Serif+Ethiopic:wght@500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Noto+Serif+Ethiopic:wght@500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 <script type="application/ld+json">
 {
@@ -104,7 +105,7 @@
       <div class="hero-demo">
         <div class="window">
           <div class="window-bar"><i></i><i></i><i></i><span>codemen.cv — live demo</span><b class="live-tag">● LIVE</b></div>
-          <iframe id="heroFrame" title="Live demo preview" sandbox="allow-scripts"></iframe>
+          <iframe id="heroFrame" title="Live demo preview" sandbox="allow-scripts" loading="lazy"></iframe>
         </div>
         <p class="hero-cap">This is a real starter listing, running live. Seller listings show up to 5 screenshots.</p>
       </div>
@@ -391,9 +392,9 @@ button{background:#b6f34a;color:#0a0c0e;border:0;padding:13px 26px;border-radius
     <div class="modal-top">
       <div class="window">
         <div class="window-bar"><i></i><i></i><i></i><span id="dUrl">screenshots</span><b class="live-tag hidden" id="dLiveTag">● LIVE</b></div>
-        <iframe id="detailFrame" title="Listing live demo" sandbox="allow-scripts"></iframe>
+        <iframe id="detailFrame" title="Listing live demo" sandbox="allow-scripts" loading="lazy"></iframe>
         <div class="gallery hidden" id="detailGallery">
-          <img id="galleryMain" alt="Listing screenshot">
+          <img id="galleryMain" alt="Listing screenshot" decoding="async">
           <div class="gallery-thumbs" id="galleryThumbs"></div>
         </div>
       </div>
