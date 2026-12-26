@@ -126,7 +126,7 @@
     <h2>Demo first. Pay second. Ship today.</h2>
     <div class="steps">
       <div class="step"><span class="step-n">01</span><h3>See it running</h3><p>Every listing is a live, clickable demo — not a screenshot. What you test is exactly what you get.</p></div>
-      <div class="step"><span class="step-n">02</span><h3>Buy in one tap</h3><p>Pay securely through the seller's Stripe checkout, or send a quick order and we reply fast on Telegram.</p></div>
+      <div class="step"><span class="step-n">02</span><h3>Buy in one tap</h3><p>Pay with Telebirr, CBE or USDT — send the screenshot on Telegram or WhatsApp and get the full code.</p></div>
       <div class="step"><span class="step-n">03</span><h3>Get the full source</h3><p>Complete HTML, CSS &amp; JS files, clean and commented where it matters. Drop them into your project.</p></div>
       <div class="step"><span class="step-n">04</span><h3>Sell your own</h3><p>Paste your code, set your own USD price, publish. Your demo sells for you, 24/7.</p></div>
     </div>
@@ -171,7 +171,7 @@ button{background:#b6f34a;color:#0a0c0e;border:0;padding:13px 26px;border-radius
   <section class="wrap section" id="sell">
     <p class="eyebrow">Sell on CodeMen</p>
     <h2>Your code. Your price.</h2>
-    <p class="sec-sub">Publish in a minute. Buyers see your live demo, then pay through your Stripe Payment Link — or order directly and you close the sale.</p>
+    <p class="sec-sub">Publish in a minute. Buyers see your live demo, then pay with Telebirr, CBE or USDT — like Applywork.</p>
     <form class="sell-grid" id="sellForm">
       <div class="sell-fields">
         <label>Listing title *<input id="sTitle" required maxlength="100" placeholder="e.g. Modern Restaurant Landing Page"></label>
@@ -214,7 +214,7 @@ button{background:#b6f34a;color:#0a0c0e;border:0;padding:13px 26px;border-radius
     <p class="eyebrow">Questions</p>
     <h2>Good to know</h2>
     <details open><summary>What exactly do I get when I buy?</summary><p>The complete source — HTML, CSS and JavaScript files — exactly as shown in the live demo, ready to use in your own project.</p></details>
-    <details><summary>How do I pay?</summary><p>If the seller connected Stripe, Buy opens secure Stripe checkout. If not, send a quick order with your name and phone and KEDRE TECH / the seller replies with payment details.</p></details>
+    <details><summary>How do I pay?</summary><p>With <b>Telebirr, CBE or USDT (TRC20)</b> — tap Buy, copy the account, pay, then send the screenshot or transaction ID on Telegram (@kedres) or WhatsApp. You get the full code right away. Prices: $1 = 100 ብር.</p></details>
     <details><summary>Can I sell my own code?</summary><p>Yes — use the Sell form above. You set the price in USD, paste your code, and your listing appears in the marketplace with a live demo.</p></details>
     <details><summary>Who runs CodeMen?</summary><p><b>KEDRE TECH</b> in Addis Ababa — <a href="https://kedre.tech" target="_blank" rel="noopener">kedre.tech</a> • Telegram <a href="https://t.me/kedres" target="_blank" rel="noopener">@kedres</a> • 0982923434</p></details>
   </section>
@@ -285,13 +285,45 @@ button{background:#b6f34a;color:#0a0c0e;border:0;padding:13px 26px;border-radius
     <div id="buyStripe" class="hidden">
       <p class="muted">You'll pay securely on <b>Stripe Checkout</b>. CodeMen never sees your card number.</p>
       <a class="btn btn-accent btn-lg btn-block" id="buyGo" href="#" target="_blank" rel="noopener">Continue to Stripe →</a>
+      <p class="muted pay-or">— or pay with Telebirr / CBE / USDT below —</p>
     </div>
 
-    <form id="orderForm" class="hidden">
-      <p class="muted">Send your order — we reply fast with payment &amp; delivery details.</p>
+    <div class="pay-box">
+      <p class="pay-amount" id="payAmount"></p>
+      <button class="pay-row" type="button" data-copy="0982923434">
+        <span class="pay-name">📱 Telebirr</span>
+        <span class="pay-acct">0982923434</span>
+        <span class="pay-holder">Kedre · tap to copy</span>
+      </button>
+      <button class="pay-row" type="button" data-copy="1000189574804">
+        <span class="pay-name">🏦 CBE</span>
+        <span class="pay-acct">1000189574804</span>
+        <span class="pay-holder">Kedre Seman · tap to copy</span>
+      </button>
+      <button class="pay-row" type="button" data-copy="TLwB2hgehcmrNLysWUgdoF6J8om9xeEkUG">
+        <span class="pay-name">💵 USDT <small>TRC20 · Binance</small></span>
+        <span class="pay-acct small">TLwB2hgehcmrNLysWUgdoF6J8om9xeEkUG</span>
+        <span class="pay-holder">tap to copy address</span>
+      </button>
+      <ol class="pay-steps">
+        <li>Pay with Telebirr, CBE or USDT</li>
+        <li>Send the screenshot / transaction ID on Telegram or WhatsApp</li>
+        <li>Get the full HTML + CSS + JS code right away</li>
+      </ol>
+    </div>
+
+    <form id="orderForm">
+      <p class="muted">Send your order so we know who paid — then send your payment screenshot.</p>
       <label>Your name *<input id="oName" required maxlength="80" placeholder="e.g. Abebe Tesfaye" autocomplete="name"></label>
       <label>Phone / WhatsApp *<input id="oPhone" required maxlength="25" placeholder="e.g. 0911 234 567" autocomplete="tel"></label>
-      <label>Message <span class="opt">(optional)</span><textarea id="oMsg" maxlength="500" rows="2" placeholder="Any question for the seller?"></textarea></label>
+      <label>Payment method *
+        <select id="oMethod">
+          <option value="Telebirr">📱 Telebirr</option>
+          <option value="CBE">🏦 CBE</option>
+          <option value="USDT">💵 USDT (TRC20)</option>
+        </select>
+      </label>
+      <label>Message <span class="opt">(optional)</span><textarea id="oMsg" maxlength="500" rows="2" placeholder="Transaction ID or any question?"></textarea></label>
       <button class="btn btn-accent btn-lg btn-block" id="orderBtn" type="submit">Send order →</button>
       <p class="form-msg" id="orderMsg" role="status"></p>
     </form>
@@ -303,6 +335,7 @@ button{background:#b6f34a;color:#0a0c0e;border:0;padding:13px 26px;border-radius
 
     <div class="buy-contacts">
       <a class="btn btn-ghost" href="https://t.me/kedres" target="_blank" rel="noopener">💬 Telegram @kedres</a>
+      <a class="btn btn-ghost" href="https://wa.me/251908195656" target="_blank" rel="noopener">🟢 WhatsApp</a>
       <a class="btn btn-ghost" href="tel:+251982923434">📞 0982923434</a>
       <a class="btn btn-ghost" href="mailto:kedretech@gmail.com">✉️ Email</a>
     </div>

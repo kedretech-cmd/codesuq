@@ -18,6 +18,8 @@
   const esc = (s) => String(s == null ? "" : s)
     .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   const price = (l) => "$" + (Number.isInteger(Number(l.price_usd)) ? Number(l.price_usd) : Number(l.price_usd).toFixed(2));
+  const ETB_RATE = 100; /* $1 = 100 ብር, same as Applywork */
+  const birr = (l) => Math.round(Number(l.price_usd) * ETB_RATE).toLocaleString("en-US") + " ብር";
 
   function buildDoc(l) {
     return "<!doctype html><html><head><meta charset='utf-8'>" +
@@ -65,7 +67,7 @@
       '<div class="card-body"><h3>' + esc(l.title) + "</h3><p>" + esc(l.description) + "</p>" +
       (tags ? '<div class="tags">' + tags + "</div>" : "") +
       '<div class="card-meta">' + rating + sales + "<span>by <b>" + esc(l.seller_name) + "</b></span></div>" +
-      '<div class="card-foot"><span class="price">' + price(l) + " <small>one-time</small></span>" +
+      '<div class="card-foot"><span class="price">' + price(l) + " <small>· " + birr(l) + "</small></span>" +
       '<button class="btn btn-ghost btn-sm" data-act="demo" type="button">▶ Demo</button>' +
       '<button class="btn btn-accent btn-sm" data-act="buy" type="button">Buy →</button></div>' +
       "</div></article>";
@@ -118,8 +120,8 @@
       (l.rating != null ? "★ " + l.rating + "  •  " : "") +
       (l.sales ? l.sales + " sales  •  " : "") +
       "Seller: " + l.seller_name + (l.seller_contact ? "  •  " + l.seller_contact : "");
-    $("#dPrice").innerHTML = price(l) + " <small>one-time • HTML + CSS + JS included</small>";
-    $("#dBuy").textContent = l.stripe_link ? "💳 Buy with Stripe →" : "Buy now →";
+    $("#dPrice").innerHTML = price(l) + " <small>· " + birr(l) + " one-time • Telebirr / CBE / USDT</small>";
+    $("#dBuy").textContent = "Buy now →";
     $("#dUrl").textContent = "codemen.cv — " + l.title;
     $("#detailFrame").srcdoc = buildDoc(l);
     document.querySelectorAll(".tab[data-tab]").forEach((t) =>
@@ -152,17 +154,28 @@
   /* ---------- buy / order ---------- */
   function openBuy(l) {
     buyListing = l;
-    $("#buySummary").innerHTML = "<b>" + esc(l.title) + "</b> — <b>" + price(l) + "</b> one-time" +
+    $("#buySummary").innerHTML = "<b>" + esc(l.title) + "</b> — <b>" + price(l) + " · " + birr(l) + "</b> one-time" +
       '<br><span class="sub">Seller: ' + esc(l.seller_name) + " • Full HTML + CSS + JS after payment</span>";
+    $("#payAmount").innerHTML = "Pay <b>" + birr(l) + "</b> with Telebirr / CBE — or <b>" +
+      (Number.isInteger(Number(l.price_usd)) ? Number(l.price_usd) : Number(l.price_usd).toFixed(2)) + " USDT</b>";
     $("#buySeller").textContent = l.seller_contact ? "Seller contact: " + l.seller_contact : "";
     $("#buyStripe").classList.toggle("hidden", !l.stripe_link);
-    $("#orderForm").classList.toggle("hidden", !!l.stripe_link);
+    $("#orderForm").classList.remove("hidden");
     $("#buyDone").classList.add("hidden");
     if (l.stripe_link) $("#buyGo").href = l.stripe_link;
     setMsg("#orderMsg", "", "");
     show("#buyModal");
   }
   $("#buyClose").addEventListener("click", () => hide("#buyModal"));
+
+  /* tap a payment account -> copy only the number / address (like Applywork) */
+  document.querySelectorAll(".pay-row").forEach((row) => {
+    row.addEventListener("click", async () => {
+      const value = row.dataset.copy;
+      try { await navigator.clipboard.writeText(value); toast("Copied ✓ " + value); }
+      catch (e) { toast(value); }
+    });
+  });
 
   $("#orderForm").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -180,7 +193,7 @@
             listing_id: Number(buyListing.id),
             buyer_name: $("#oName").value.trim(),
             buyer_phone: $("#oPhone").value.trim(),
-            message: $("#oMsg").value.trim()
+            message: "[" + $("#oMethod").value + "] " + $("#oMsg").value.trim()
           })
         });
         const data = await r.json().catch(() => ({}));
@@ -193,8 +206,8 @@
     $("#orderForm").classList.add("hidden");
     $("#buyDone").classList.remove("hidden");
     $("#buyDoneText").textContent = sent
-      ? "Order saved — we'll contact you shortly with payment & delivery. Want it faster? Message us now:"
-      : "Almost there — send us a quick message so we can complete your order right away:";
+      ? "Order saved. Now pay with " + $("#oMethod").value + " using the account above, then send your screenshot / transaction ID on Telegram or WhatsApp — you get the full code right away:"
+      : "Almost there — pay with " + $("#oMethod").value + " using the account above, then send your screenshot / transaction ID on Telegram or WhatsApp:";
     toast(sent ? "✅ Order sent!" : "One tap left — message us to finish");
   });
 
