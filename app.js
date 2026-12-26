@@ -4,11 +4,14 @@
    (popup callback -> POST /api/auth kept as fallback). Redirect mode
    avoids mobile Chrome stranding on a blank accounts.google.com page.
    Listings are screenshot-based: sellers upload 1–5 screenshots (first =
-   cover) + an optional code file (ZIP) for delivery. GET /api/listings
+   cover) + ONE delivery ZIP ≤30MB — any code, software, plugin or
+   mobile app code — uploaded straight to Vercel Blob from the browser
+   (POST /api/upload issues the token; progress bar in the sell form).
+   GET /api/listings
    returns metadata + cover only; full screenshots via ?id= detail fetch.
    Starter/seed listings have no screenshots and keep the live demo
    iframe from GET /api/demo?id= (watermarked, sandboxed).
-   🔒 The code file / source is released by GET /api/code only after the
+   🔒 The ZIP / source is released by GET /api/code only after the
    seller approves the buyer's order (My purchases / Orders to approve).
    🪪 Selling requires ID verification: ID card + selfie reviewed by the
    KEDRE TECH admin (api/verify) -> ✓ Verified Seller badge. ID/selfie
@@ -51,7 +54,8 @@
   let myPurchases = [], sellerOrders = [];
   let codeData = null, codeTab = "html";
   let sellImages = [];      // compressed screenshot data URLs (max 5)
-  let sellCodeFile = null;  // { name, data_base64, size } or null
+  let sellZipFile = null;   // { file, name, size } — required delivery ZIP
+  let sellZipUploaded = null; // { key, url, name, size } once in Blob (retry-safe)
   let notifications = [], unreadCount = 0, lastNotifId = null, notifTimer = null;
   /* Seller ID verification state (GET /api/verify). dbDown = verify API
      503 (no database yet) -> sell form behaves as before (local save). */
@@ -443,6 +447,7 @@
       '<div class="my-card">' +
       "<div><h3>" + esc(l.title) + "</h3>" +
       '<p class="muted">' + esc(l.category) + " · " + price(l) + " · " + birr(l) +
+      (l.zip_size ? " · 📦 " + fmtSize(Number(l.zip_size)) : "") +
       (l.payment_method ? " · paid via " + esc(l.payment_method) : "") + "</p></div>" +
       '<button class="btn btn-ghost btn-sm my-del" data-del="' + esc(l.id) + '" type="button">🗑 Delete</button>' +
       "</div>").join("");
@@ -514,6 +519,12 @@
       "Seller: <b>" + esc(l.seller_name) + "</b>" + verifiedBadge(l) +
       (l.seller_contact ? "  •  " + esc(l.seller_contact) : "");
     $("#dVerified").classList.toggle("hidden", !sellerVerified(l));
+    const zipLine = $("#dZip");
+    if (l.zip_size) {
+      zipLine.textContent = "📦 " + (l.zip_name ? l.zip_name + " · " : "ZIP · ") +
+        fmtSize(Number(l.zip_size)) + " — download after seller approval";
+      zipLine.classList.remove("hidden");
+    } else zipLine.classList.add("hidden");
     $("#dPrice").innerHTML = price(l) + " <small>· " + birr(l) + " one-time • Telebirr / CBE / USDT</small>";
     $("#dBuy").textContent = "Buy now →";
     $("#dUrl").textContent = "codemen.cv — " + l.title;
@@ -555,7 +566,7 @@
     buyListing = l;
     $("#buySummary").innerHTML = "<b>" + esc(l.title) + "</b> — <b>" + price(l) + " · " + birr(l) + "</b> one-time" +
       '<br><span class="sub">Seller: ' + esc(l.seller_name) + verifiedBadge(l) +
-      " • 🔒 Code file unlocks after seller approval</span>";
+      " • 🔒 ZIP unlocks after seller approval</span>";
     $("#buyVerified").classList.toggle("hidden", !sellerVerified(l));
     $("#buySeller").textContent = l.seller_contact ? "Seller contact: " + l.seller_contact : "";
     $("#buyStripe").classList.toggle("hidden", !l.stripe_link);
@@ -581,7 +592,7 @@
         "<li>Pay the seller's " + esc(p.method) + " account above</li>" +
         "<li>Send the screenshot / transaction ID to the seller" +
         (l.seller_contact ? " (" + esc(l.seller_contact) + ")" : "") + " and/or @kedres</li>" +
-        "<li>Seller approves → download the full code from <b>My purchases</b></li>";
+        "<li>Seller approves → download the ZIP from <b>My purchases</b></li>";
       $("#oMethod").value = p.method;
     } else {
       /* Starter listing — KEDRE TECH accounts, all three methods. */
@@ -590,7 +601,7 @@
       $("#paySteps").innerHTML =
         "<li>Pay with Telebirr, CBE or USDT</li>" +
         "<li>Send the screenshot / transaction ID on Telegram or WhatsApp</li>" +
-        "<li>We approve → download the full code from <b>My purchases</b></li>";
+        "<li>We approve → download the ZIP from <b>My purchases</b></li>";
     }
     show("#buyModal");
   }
@@ -642,7 +653,7 @@
     $("#orderForm").classList.add("hidden");
     $("#buyDone").classList.remove("hidden");
     $("#buyDoneText").textContent = sent
-      ? "⏳ Seller approval pending. Pay with " + $("#oMethod").value + " using the account above and send your screenshot / transaction ID to the seller. After approval, download the code from My purchases:"
+      ? "⏳ Seller approval pending. Pay with " + $("#oMethod").value + " using the account above and send your screenshot / transaction ID to the seller. After approval, download the ZIP from My purchases:"
       : "Almost there — pay with " + $("#oMethod").value + " using the account above, then send your screenshot / transaction ID to the seller:";
     toast(sent ? "✅ Order sent — awaiting seller approval" : "One tap left — message us to finish");
     if (sent) { loadOrders(); loadNotifications(); }
@@ -768,17 +779,26 @@
   const fmtSize = (bytes) => bytes >= 1048576
     ? (bytes / 1048576).toFixed(1) + " MB"
     : Math.max(1, Math.round(bytes / 1024)) + " KB";
+  function startZipDownload(d) {
+    const a = document.createElement("a");
+    a.href = d.zip_url;
+    a.download = d.zip_name || "codemen-code.zip";
+    a.target = "_blank"; a.rel = "noopener";
+    document.body.appendChild(a); a.click(); a.remove();
+  }
   async function openCode(listingId) {
     try {
       codeData = await fetchCode(listingId);
       $("#codeTitle").textContent = codeData.title || "Your code";
-      if (codeData.data_base64) {
-        /* Seller-uploaded code file. */
+      if (codeData.zip_url || codeData.data_base64) {
+        /* Seller delivery ZIP (Blob) or legacy uploaded code file. */
         $("#codeFileBox").classList.remove("hidden");
         $("#codeLegacyBox").classList.add("hidden");
-        $("#codeFileTitle").textContent = codeData.file_name || "code file";
-        $("#codeFileMeta").textContent = "Your purchased code file · " +
-          fmtSize(Math.floor(codeData.data_base64.length * 3 / 4));
+        $("#codeFileTitle").textContent =
+          codeData.zip_name || codeData.file_name || "code.zip";
+        $("#codeFileMeta").textContent = "Your purchased ZIP · " +
+          (codeData.zip_size ? fmtSize(Number(codeData.zip_size))
+            : fmtSize(Math.floor(codeData.data_base64.length * 3 / 4)));
       } else {
         codeTab = "html";
         $("#codeFileBox").classList.add("hidden");
@@ -793,13 +813,16 @@
   async function downloadCode(listingId) {
     try {
       const d = await fetchCode(listingId);
-      if (d.data_base64) saveCodeFile(d);
+      if (d.zip_url) startZipDownload(d);
+      else if (d.data_base64) saveCodeFile(d);
       else download(slug(d.title) + ".html", buildDoc(d));
-      toast("Downloaded ✓ full source");
+      toast("Download started ✓");
     } catch (e) { toast(e.message); }
   }
   $("#dlCodeFile").addEventListener("click", () => {
-    if (codeData && codeData.data_base64) { saveCodeFile(codeData); toast("Downloaded ✓"); }
+    if (!codeData) return;
+    if (codeData.zip_url) { startZipDownload(codeData); toast("Download started ✓"); }
+    else if (codeData.data_base64) { saveCodeFile(codeData); toast("Downloaded ✓"); }
   });
   const slug = (t) => String(t || "codemen-code").replace(/[^a-z0-9]+/gi, "-").toLowerCase();
   function showCodeTab() {
@@ -936,40 +959,105 @@
   }));
   shotDrop.addEventListener("drop", (e) => addScreenshots(e.dataTransfer.files));
 
-  function renderCodeFile() {
-    const el = $("#codeFileName");
-    if (!sellCodeFile) { el.classList.add("hidden"); el.innerHTML = ""; return; }
+  /* Delivery ZIP: ONE .zip ≤30MB — any code, software, plugin or
+     mobile app code. The File object is kept as-is and uploaded
+     straight to Vercel Blob on publish (never base64 through the API). */
+  const MAX_ZIP_BYTES = 30 * 1024 * 1024;
+  function renderZipFile() {
+    const el = $("#zipFileName");
+    if (!sellZipFile) { el.classList.add("hidden"); el.innerHTML = ""; return; }
     el.classList.remove("hidden");
-    el.innerHTML = "📦 <b>" + esc(sellCodeFile.name) + "</b> · " + fmtSize(sellCodeFile.size) +
-      ' <button class="btn btn-ghost btn-sm" id="codeFileRemove" type="button">✕ Remove</button>';
-    $("#codeFileRemove").addEventListener("click", () => {
-      sellCodeFile = null; $("#sCodeFile").value = ""; renderCodeFile();
+    el.innerHTML = "📦 <b>" + esc(sellZipFile.name) + "</b> · " + fmtSize(sellZipFile.size) +
+      ' <button class="btn btn-ghost btn-sm" id="zipFileRemove" type="button">✕ Remove</button>';
+    $("#zipFileRemove").addEventListener("click", () => {
+      sellZipFile = null; sellZipUploaded = null;
+      $("#sZipFile").value = ""; renderZipFile();
     });
   }
-  $("#sCodeFile").addEventListener("change", (e) => {
-    const file = e.target.files && e.target.files[0];
-    e.target.value = "";
+  function pickZipFile(file) {
     if (!file) return;
-    if (!/\.(zip|html|rar|7z)$/i.test(file.name)) {
-      setMsg("#sellMsg", "Code file must be a .zip, .html, .rar or .7z file.", "err");
+    if (!/\.zip$/i.test(file.name)) {
+      setMsg("#sellMsg", "Delivery file must be a .zip file — zip your code, software, plugin or app first.", "err");
       return;
     }
-    if (file.size > 8 * 1024 * 1024) {
-      setMsg("#sellMsg", "Code file must be under 8 MB.", "err");
+    if (file.size > MAX_ZIP_BYTES) {
+      setMsg("#sellMsg", "ZIP must be 30 MB or smaller — yours is " + fmtSize(file.size) + ".", "err");
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      sellCodeFile = {
-        name: file.name, size: file.size,
-        data_base64: String(reader.result).split(",")[1] || ""
-      };
-      renderCodeFile();
-      setMsg("#sellMsg", "", "");
-    };
-    reader.onerror = () => setMsg("#sellMsg", "Code file could not be read — try again.", "err");
-    reader.readAsDataURL(file);
+    if (!file.size) {
+      setMsg("#sellMsg", "That ZIP is empty — please choose another file.", "err");
+      return;
+    }
+    sellZipFile = { file, name: file.name, size: file.size };
+    sellZipUploaded = null;
+    renderZipFile();
+    setMsg("#sellMsg", "", "");
+  }
+  $("#sZipFile").addEventListener("change", (e) => {
+    pickZipFile(e.target.files && e.target.files[0]);
+    e.target.value = ""; /* allow re-picking the same file */
   });
+  const zipDrop = $("#zipDrop");
+  ["dragenter", "dragover"].forEach((ev) => zipDrop.addEventListener(ev, (e) => {
+    e.preventDefault(); zipDrop.classList.add("dragging");
+  }));
+  ["dragleave", "drop"].forEach((ev) => zipDrop.addEventListener(ev, (e) => {
+    e.preventDefault(); zipDrop.classList.remove("dragging");
+  }));
+  zipDrop.addEventListener("drop", (e) =>
+    pickZipFile(e.dataTransfer.files && e.dataTransfer.files[0]));
+
+  function setZipProgress(pct, label) {
+    const box = $("#zipProgress");
+    if (pct == null) { box.classList.add("hidden"); return; }
+    box.classList.remove("hidden");
+    $("#zipBarFill").style.width = Math.max(0, Math.min(100, pct)) + "%";
+    $("#zipProgressText").textContent = label || ("Uploading ZIP… " + Math.round(pct) + "%");
+  }
+
+  /* Upload the ZIP browser -> Vercel Blob. @vercel/blob/client is
+     loaded on demand from CDN so the page itself stays light and
+     keeps working if the CDN is unreachable (clear error instead).
+     POST /api/upload checks sign-in + Verified Seller and issues the
+     token; the file bytes never pass through our API. */
+  async function uploadZipToBlob() {
+    const key = sellZipFile.name + ":" + sellZipFile.size + ":" +
+      (sellZipFile.file.lastModified || 0);
+    if (sellZipUploaded && sellZipUploaded.key === key)
+      return sellZipUploaded; /* retry after a publish error: no re-upload */
+    let upload;
+    try {
+      ({ upload } = await import("https://esm.sh/@vercel/blob/client"));
+    } catch (e) {
+      throw new Error("ZIP upload could not start — check your connection and try again.");
+    }
+    const safeName = sellZipFile.name.replace(/[^\w.\-]+/g, "_");
+    setZipProgress(0);
+    let blob;
+    try {
+      blob = await upload("listings/" + Date.now() + "-" + safeName, sellZipFile.file, {
+        access: "public",
+        handleUploadUrl: "/api/upload",
+        headers: authHeaders(),
+        onUploadProgress: (e) => {
+          if (e && e.percentage != null) setZipProgress(e.percentage);
+        }
+      });
+    } catch (e) {
+      setZipProgress(null);
+      const msg = String((e && e.message) || "");
+      if (/opens soon|503/i.test(msg))
+        throw new Error("ZIP upload opens soon — storage is being connected. Your listing was not published yet.");
+      if (/verif/i.test(msg))
+        throw new Error("🪪 Seller verification required before uploading your ZIP.");
+      throw new Error("ZIP upload failed — check your connection and try again.");
+    }
+    setZipProgress(100, "ZIP uploaded ✓");
+    sellZipUploaded = {
+      key, url: blob.url, name: sellZipFile.name, size: sellZipFile.size
+    };
+    return sellZipUploaded;
+  }
 
   $("#sellForm").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -995,10 +1083,7 @@
       payment_method: $("#sPayMethod").value,
       payment_account: $("#sPayAccount").value.trim(),
       payment_name: $("#sPayName").value.trim(),
-      images: sellImages.slice(),
-      code_file: sellCodeFile
-        ? { name: sellCodeFile.name, data_base64: sellCodeFile.data_base64 }
-        : null
+      images: sellImages.slice()
     };
     if (!payload.title || !payload.price_usd) {
       setMsg("#sellMsg", "Please add a title and your price.", "err");
@@ -1013,10 +1098,29 @@
       setMsg("#sellMsg", "Please add your contact and your payment account — buyers pay you directly.", "err");
       return;
     }
+    if (!sellZipFile) {
+      setMsg("#sellMsg", "Add your code ZIP — any code, software, plugin or mobile app, one .zip up to 30 MB.", "err");
+      $("#zipDrop").scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
     payload.cover_thumb = await makeCoverThumb(payload.images[0]);
     const btn = $("#publishBtn");
-    btn.disabled = true; btn.textContent = "Publishing…";
+    btn.disabled = true; btn.textContent = "Uploading ZIP…";
     setMsg("#sellMsg", "", "");
+
+    /* ZIP first (browser -> Blob with progress), then publish.
+       No ZIP uploaded = no publish — buyers must receive a file. */
+    try {
+      const uploaded = await uploadZipToBlob();
+      payload.zip_url = uploaded.url;
+      payload.zip_name = uploaded.name;
+      payload.zip_size = uploaded.size;
+    } catch (e) {
+      btn.disabled = false; btn.textContent = "Publish my listing →";
+      setMsg("#sellMsg", e.message, "err");
+      return;
+    }
+    btn.textContent = "Publishing…";
 
     let published = null, error = "";
     try {
@@ -1050,7 +1154,7 @@
     } else {
       /* DB down / API unreachable: save on this device. Screenshots are
          big for localStorage — keep them if they fit, else cover only,
-         else none. The code file is never stored locally. */
+         else none. The ZIP URL is never stored locally. */
       const local = Object.assign({}, payload, {
         id: "local-" + Date.now(), user_id: currentUser.id, rating: null, sales: 0,
         seller_verified: !!(isAdminUser() || verifyState.is_verified_seller),
@@ -1058,7 +1162,7 @@
         cover_image: payload.cover_thumb || payload.images[0] || null,
         image_count: payload.images.length
       });
-      delete local.code_file;
+      delete local.zip_url; /* locked download link never stored/shown publicly */
       delete local.cover_thumb; /* cover_image already carries the thumb */
       localListings.unshift(local);
       let savedNote = "";
@@ -1081,8 +1185,9 @@
       toast("✨ Listing saved — publishing opens soon");
     }
     e.target.reset();
-    sellImages = []; sellCodeFile = null;
-    renderShotPreviews(); updateShotHint(); renderCodeFile();
+    sellImages = []; sellZipFile = null; sellZipUploaded = null;
+    setZipProgress(null);
+    renderShotPreviews(); updateShotHint(); renderZipFile();
     $("#sSeller").value = currentUser.name || "";
     $("#sPayName").value = currentUser.name || "";
     activeCat = "all"; query = ""; $("#searchInput").value = "";
