@@ -7,15 +7,16 @@
    GET    /api/listings?id=123     -> one listing incl. full images array
    GET    /api/listings?q=coffee   -> search title/description/category/seller
    GET    /api/listings?category=Dashboards
-   POST   /api/listings            -> publish (signed-in sellers only; seller
-                                      sets price + own payment account,
-                                      uploads 1–5 screenshots + optional
-                                      code file ZIP for delivery)
+   POST   /api/listings            -> publish (Verified Sellers only —
+                                      ID verification approved by admin;
+                                      seller sets price + own payment
+                                      account, uploads 1–5 screenshots +
+                                      optional code file ZIP for delivery)
    DELETE /api/listings?id=123     -> delete own listing (owner only)
 
    Without DATABASE_URL: GET returns the 6 seed listings so the site works
    immediately; POST/DELETE return 503 until the database is connected. */
-const { getSql, ensureSchema, publicListing, getSessionUser, notify, CATEGORIES, PAYMENT_METHODS, SEED } = require("./_db");
+const { getSql, ensureSchema, publicListing, getSessionUser, notify, isAdmin, CATEGORIES, PAYMENT_METHODS, SEED } = require("./_db");
 
 const MAX_CODE = 60000;        // per legacy file (html/css/js), if sent
 const MAX_TOTAL_CODE = 150000; // all three together
@@ -165,10 +166,13 @@ module.exports = async (req, res) => {
         if (!Number.isInteger(detailId) || detailId <= 0)
           return fail(res, 400, "A valid listing id is required.");
         const rows = await sql`
-          SELECT id, user_id, title, category, price_usd, seller_name,
-            seller_contact, description, stripe_link, payment_method,
-            payment_account, payment_name, images, rating, sales, created_at
-          FROM listings WHERE id = ${detailId}`;
+          SELECT l.id, l.user_id, l.title, l.category, l.price_usd, l.seller_name,
+            l.seller_contact, l.description, l.stripe_link, l.payment_method,
+            l.payment_account, l.payment_name, l.images, l.rating, l.sales, l.created_at,
+            (l.user_id IS NULL OR COALESCE(u.is_verified_seller, false)) AS seller_verified
+          FROM listings l
+          LEFT JOIN users u ON u.id = l.user_id
+          WHERE l.id = ${detailId}`;
         if (!rows.length) return fail(res, 404, "That listing no longer exists.");
         const row = rows[0];
         return res.status(200).json({
@@ -179,16 +183,18 @@ module.exports = async (req, res) => {
       }
       const like = "%" + q + "%";
       const rows = await sql`
-        SELECT id, user_id, title, category, price_usd, seller_name,
-          seller_contact, description, stripe_link, payment_method,
-          payment_account, payment_name, rating, sales, created_at,
-          (images->>0) AS cover_image,
-          jsonb_array_length(images) AS image_count
-        FROM listings
-        WHERE (${category} = '' OR ${category} = 'all' OR category = ${category})
-          AND (${q} = '' OR title ILIKE ${like} OR description ILIKE ${like}
-               OR category ILIKE ${like} OR seller_name ILIKE ${like})
-        ORDER BY created_at DESC, id DESC
+        SELECT l.id, l.user_id, l.title, l.category, l.price_usd, l.seller_name,
+          l.seller_contact, l.description, l.stripe_link, l.payment_method,
+          l.payment_account, l.payment_name, l.rating, l.sales, l.created_at,
+          (l.images->>0) AS cover_image,
+          jsonb_array_length(l.images) AS image_count,
+          (l.user_id IS NULL OR COALESCE(u.is_verified_seller, false)) AS seller_verified
+        FROM listings l
+        LEFT JOIN users u ON u.id = l.user_id
+        WHERE (${category} = '' OR ${category} = 'all' OR l.category = ${category})
+          AND (${q} = '' OR l.title ILIKE ${like} OR l.description ILIKE ${like}
+               OR l.category ILIKE ${like} OR l.seller_name ILIKE ${like})
+        ORDER BY l.created_at DESC, l.id DESC
         LIMIT 200`;
       return res.status(200).json({ listings: rows.map(publicListing), source: "database" });
     } catch (err) {
@@ -203,6 +209,14 @@ module.exports = async (req, res) => {
       await ensureSchema(sql);
       const user = await getSessionUser(sql, req);
       if (!user) return fail(res, 401, "Continue with Google to sell on CodeMen.");
+      /* Only Verified Sellers publish (admin exempt): ID + selfie
+         reviewed by the KEDRE TECH admin first, so buyers' money
+         goes to a known, accountable person. */
+      if (!isAdmin(user) && !user.is_verified_seller)
+        return res.status(403).json({
+          error: "Seller verification required — upload your ID card and selfie and wait for admin approval before publishing.",
+          code: "verify_required"
+        });
       const v = validateListing(req.body, user);
       if (typeof v === "string") return fail(res, 400, v);
       const rows = await sql`
@@ -227,6 +241,7 @@ module.exports = async (req, res) => {
         "\"" + v.title + "\" is now in the marketplace at $" + v.price_usd +
           ". Buyers pay your " + v.payment_method + " account; approve orders to unlock their download.",
         rows[0].id, null);
+      rows[0].seller_verified = true; /* publisher passed the verified gate */
       return res.status(201).json({ listing: publicListing(rows[0]) });
     } catch (err) {
       console.error("POST /api/listings failed:", err);

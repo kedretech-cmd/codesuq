@@ -112,6 +112,24 @@ function ensureSchema(sql) {
           created_at TIMESTAMPTZ NOT NULL DEFAULT now()
         )`;
       await sql`CREATE INDEX IF NOT EXISTS notifications_user_idx ON notifications (user_id, is_read)`;
+      /* Seller ID verification: to sell, a user uploads an ID card photo
+         + a selfie; the admin reviews and approves, which flips
+         users.is_verified_seller and earns the Verified Seller badge.
+         This protects buyers' money — sellers are known people, not
+         anonymous accounts. ID/selfie images are PRIVATE: only the
+         applicant (own status, no images) and the admin review queue
+         ever see them; no public endpoint returns them. */
+      await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS is_verified_seller BOOLEAN NOT NULL DEFAULT false`;
+      await sql`
+        CREATE TABLE IF NOT EXISTS seller_verifications (
+          user_id      INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+          id_image     TEXT,
+          selfie_image TEXT,
+          status       TEXT NOT NULL DEFAULT 'pending',
+          note         TEXT NOT NULL DEFAULT '',
+          created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+          reviewed_at  TIMESTAMPTZ
+        )`;
 
       const rows = await sql`SELECT COUNT(*)::int AS n FROM listings`;
       if (rows[0].n === 0) {
@@ -153,6 +171,12 @@ function publicListing(r) {
     payment_name: r.payment_name || null,
     cover_image: imgs ? (imgs[0] || null) : (r.cover_image || null),
     image_count: imgs ? imgs.length : Number(r.image_count || 0),
+    /* Verified Seller badge: seed/KEDRE TECH listings (no seller
+       account) count as verified; seller listings carry the flag
+       from the users join in the listings queries. */
+    seller_verified: r.seller_verified == null
+      ? r.user_id == null
+      : !!r.seller_verified,
     rating: r.rating == null ? null : Number(r.rating),
     sales: r.sales == null ? 0 : Number(r.sales),
     tags: r.tags || [],
@@ -178,7 +202,11 @@ function buildDemoDoc(l) {
 }
 
 function publicUser(r) {
-  return { id: Number(r.id), name: r.name || "", email: r.email, picture: r.picture || null };
+  return {
+    id: Number(r.id), name: r.name || "", email: r.email,
+    picture: r.picture || null,
+    is_verified_seller: !!r.is_verified_seller
+  };
 }
 
 /* ---------- sessions ---------- */
@@ -197,7 +225,7 @@ async function getSessionUser(sql, req) {
   const token = bearerToken(req);
   if (!token) return null;
   const rows = await sql`
-    SELECT u.id, u.email, u.name, u.picture
+    SELECT u.id, u.email, u.name, u.picture, u.is_verified_seller
     FROM sessions s JOIN users u ON u.id = s.user_id
     WHERE s.token_hash = ${hashToken(token)} AND s.expires_at > now()
     LIMIT 1`;

@@ -63,7 +63,7 @@ module.exports = async (req, res) => {
         VALUES (${info.sub}, ${info.email}, ${info.name || ""}, ${info.picture || null})
         ON CONFLICT (google_sub) DO UPDATE
           SET email = EXCLUDED.email, name = EXCLUDED.name, picture = EXCLUDED.picture
-        RETURNING id, email, name, picture`;
+        RETURNING id, email, name, picture, is_verified_seller`;
       const user = publicUser(users[0]);
 
       const token = crypto.randomBytes(32).toString("hex");
