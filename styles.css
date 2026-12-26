@@ -454,3 +454,13 @@ footer{border-top:1px solid var(--line);margin-top:90px;background:var(--bg2)}
 /* hero slogan */
 .slogan{font-family:"Sora",sans-serif;font-weight:700;font-size:clamp(17px,2.6vw,22px);letter-spacing:.2px;color:var(--text);margin:14px 0 4px}
 .slogan span{color:var(--accent);font-family:"Noto Serif Ethiopic",serif}
+
+/* topbar never clips the Google button on narrow phones */
+.topbar-in{min-width:0}
+.brand{min-width:0;flex-shrink:1}
+.auth-area{flex-shrink:0}
+@media (max-width:400px){
+  .brand-mark{width:34px;height:34px;font-size:15px}
+  .brand-name{font-size:18px}
+  .topbar .btn{padding:8px 11px;font-size:13px}
+}
