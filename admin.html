@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CodeMen Admin — Dashboard</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0a0c0e">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230a0c0e'/%3E%3Ctext x='32' y='43' font-size='27' font-family='monospace' font-weight='bold' fill='%23b6f34a' text-anchor='middle'%3E%3C/%3E%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://accounts.google.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Noto+Serif+Ethiopic:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/admin.css">
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body>
+
+<!-- ======= login / access-denied screen ======= -->
+<div class="gate" id="gate">
+  <div class="gate-glow" aria-hidden="true"></div>
+  <div class="gate-card">
+    <div class="brand">
+      <span class="brand-mark">&lt;/&gt;</span>
+      <span class="brand-name">Code<em>Men</em></span>
+      <span class="brand-admin">ADMIN</span>
+    </div>
+    <h1>Admin dashboard</h1>
+    <p class="slogan">Your code. Your price. Your marketplace.
+      <span lang="am">ኮድዎ። ዋጋዎ። ገበያዎ።</span></p>
+
+    <div id="gateLoading" class="gate-state">
+      <div class="spinner" aria-hidden="true"></div>
+      <p>Checking your session…</p>
+    </div>
+
+    <div id="gateLogin" class="gate-state hidden">
+      <p class="gate-note">Sign in with the KEDRE TECH admin account
+        (<b>kedretech@gmail.com</b>) to manage sellers, orders and listings.</p>
+      <div id="googleBtn" class="google-btn"></div>
+      <p class="gate-hint" id="gateHint">Popup blocked or blank page?
+        <a href="/" target="_blank" rel="noopener">Sign in on codemen.cv first</a>,
+        then come back here — the same session opens this dashboard.</p>
+    </div>
+
+    <div id="gateDenied" class="gate-state hidden">
+      <div class="denied-icon" aria-hidden="true">🔒</div>
+      <h2>Access denied — admin only</h2>
+      <p class="gate-note">You are signed in as <b id="deniedEmail"></b>.
+        This dashboard is only for the KEDRE TECH admin.</p>
+      <button class="btn btn-ghost" id="deniedSignOut" type="button">Sign out</button>
+      <a class="btn btn-accent" href="/">Back to marketplace</a>
+    </div>
+  </div>
+</div>
+
+<!-- ======= dashboard shell ======= -->
+<div class="shell hidden" id="shell">
+  <aside class="sidebar">
+    <a class="brand" href="/admin" aria-label="CodeMen Admin">
+      <span class="brand-mark">&lt;/&gt;</span>
+      <span class="brand-name">Code<em>Men</em></span>
+      <span class="brand-admin">ADMIN</span>
+    </a>
+    <nav class="side-nav" id="sideNav">
+      <button type="button" data-view="overview" class="nav-item active">
+        <span class="nav-ico">▦</span><span class="nav-label">Overview</span>
+      </button>
+      <button type="button" data-view="verifications" class="nav-item">
+        <span class="nav-ico">🪪</span><span class="nav-label">Verifications</span>
+        <span class="nav-badge hidden" id="verifyBadge">0</span>
+      </button>
+      <button type="button" data-view="orders" class="nav-item">
+        <span class="nav-ico">🛒</span><span class="nav-label">Orders</span>
+        <span class="nav-badge hidden" id="ordersBadge">0</span>
+      </button>
+      <button type="button" data-view="listings" class="nav-item">
+        <span class="nav-ico">📦</span><span class="nav-label">Listings</span>
+      </button>
+      <button type="button" data-view="users" class="nav-item">
+        <span class="nav-ico">👥</span><span class="nav-label">Users</span>
+      </button>
+    </nav>
+    <div class="side-foot">
+      <a href="/" target="_blank" rel="noopener">↗ View site</a>
+      <span>codemen.cv/admin</span>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <h2 id="viewTitle">Overview</h2>
+      <div class="topbar-actions">
+        <button class="btn btn-ghost btn-sm" id="refreshBtn" type="button" title="Refresh">⟳ Refresh</button>
+        <a class="btn btn-ghost btn-sm topbar-site" href="/" target="_blank" rel="noopener">↗ View site</a>
+        <div class="admin-chip">
+          <img id="adminAvatar" alt="" referrerpolicy="no-referrer">
+          <span class="admin-meta">
+            <b id="adminName">Admin</b>
+            <small id="adminEmail"></small>
+          </span>
+        </div>
+        <button class="btn btn-accent btn-sm" id="signOutBtn" type="button">Sign out</button>
+      </div>
+    </header>
+
+    <main class="content" id="content">
+      <!-- Overview -->
+      <section class="view" id="view-overview">
+        <div class="stat-grid" id="statGrid"></div>
+        <div class="panel-grid">
+          <div class="panel">
+            <h3>Orders — last 7 days</h3>
+            <div class="chart" id="ordersChart"></div>
+          </div>
+          <div class="panel">
+            <h3>Listings by category</h3>
+            <div class="cat-bars" id="categoryBars"></div>
+          </div>
+        </div>
+        <div class="panel-grid">
+          <div class="panel">
+            <h3>Recent orders</h3>
+            <div id="recentOrders"></div>
+          </div>
+          <div class="panel">
+            <h3>Recent users</h3>
+            <div id="recentUsers"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Verifications -->
+      <section class="view hidden" id="view-verifications">
+        <div class="toolbar">
+          <input type="search" id="verifySearch" placeholder="Search name or email…" aria-label="Search verifications">
+          <div class="chip-row" id="verifyChips">
+            <button type="button" class="chip active" data-filter="pending">Pending</button>
+            <button type="button" class="chip" data-filter="all">All</button>
+            <button type="button" class="chip" data-filter="approved">Approved</button>
+            <button type="button" class="chip" data-filter="rejected">Rejected</button>
+          </div>
+        </div>
+        <div class="verify-grid" id="verifyGrid"></div>
+      </section>
+
+      <!-- Orders -->
+      <section class="view hidden" id="view-orders">
+        <div class="toolbar">
+          <input type="search" id="ordersSearch" placeholder="Search listing, buyer, seller, phone…" aria-label="Search orders">
+          <div class="chip-row" id="ordersChips">
+            <button type="button" class="chip active" data-filter="all">All</button>
+            <button type="button" class="chip" data-filter="pending">Pending</button>
+            <button type="button" class="chip" data-filter="approved">Approved</button>
+            <button type="button" class="chip" data-filter="rejected">Rejected</button>
+          </div>
+        </div>
+        <div id="ordersWrap"></div>
+      </section>
+
+      <!-- Listings -->
+      <section class="view hidden" id="view-listings">
+        <div class="toolbar">
+          <input type="search" id="listingsSearch" placeholder="Search title, category, seller…" aria-label="Search listings">
+        </div>
+        <div id="listingsWrap"></div>
+      </section>
+
+      <!-- Users -->
+      <section class="view hidden" id="view-users">
+        <div class="toolbar">
+          <input type="search" id="usersSearch" placeholder="Search name or email…" aria-label="Search users">
+          <div class="chip-row" id="usersChips">
+            <button type="button" class="chip active" data-filter="all">All</button>
+            <button type="button" class="chip" data-filter="verified">✓ Verified sellers</button>
+            <button type="button" class="chip" data-filter="unverified">Not verified</button>
+          </div>
+        </div>
+        <div id="usersWrap"></div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<!-- ======= image lightbox ======= -->
+<div class="modal hidden" id="lightbox" role="dialog" aria-modal="true" aria-label="Photo">
+  <button class="modal-x" id="lightboxX" type="button" aria-label="Close">✕</button>
+  <figure>
+    <img id="lightboxImg" alt="Verification photo">
+    <figcaption id="lightboxCap"></figcaption>
+  </figure>
+</div>
+
+<!-- ======= confirm dialog ======= -->
+<div class="modal hidden" id="confirmModal" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+  <div class="confirm-card">
+    <h3 id="confirmTitle">Are you sure?</h3>
+    <p id="confirmBody"></p>
+    <label class="confirm-note hidden" id="confirmNoteWrap">
+      <span id="confirmNoteLabel">Note (optional)</span>
+      <input type="text" id="confirmNote" maxlength="500" placeholder="Reason shown to the seller…">
+    </label>
+    <div class="confirm-actions">
+      <button class="btn btn-ghost" id="confirmCancel" type="button">Cancel</button>
+      <button class="btn btn-danger" id="confirmOk" type="button">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script src="/admin.js"></script>
+</body>
+</html>
