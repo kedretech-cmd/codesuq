@@ -1,16 +1,77 @@
-/* CodeMen service worker — Web Push only.
-   Shows phone notifications (pop-up + sound + vibration) for orders,
-   approvals and verification decisions, even when codemen.cv is
-   closed. Deliberately NO fetch caching: app.js/styles.css must
-   never be served stale. Served with Cache-Control: no-cache
-   (vercel.json) so updates to this file land immediately. */
+/* CodeMen service worker — installable PWA + Web Push.
+   - Push: phone notifications (pop-up + sound + vibration) for
+     orders, approvals and verification decisions, even when
+     codemen.cv is closed.
+   - Offline: app shell precached; navigations network-first with
+     cache fallback; static assets stale-while-revalidate so a
+     deploy is never stuck on a stale app.js (new copy lands in the
+     background, next load is fresh; skipWaiting + clients.claim +
+     the page's controllerchange reload guard finish the update).
+   - NEVER cached: /api/* (except /api/icon), auth, non-GET.
+   Served with Cache-Control: no-cache (vercel.json) so updates to
+   this file land immediately. Bump CACHE_VERSION on shell changes. */
+
+const CACHE_VERSION = "codemen-v2";
+const SHELL_CACHE = CACHE_VERSION + "-shell";
+const RUNTIME_CACHE = CACHE_VERSION + "-runtime";
+const APP_SHELL = ["/", "/index.html", "/styles.css", "/app.js", "/manifest.json", "/icon.svg"];
 
 self.addEventListener("install", (event) => {
-  self.skipWaiting();
+  event.waitUntil(
+    caches.open(SHELL_CACHE)
+      .then((cache) => cache.addAll(APP_SHELL))
+      .catch(() => {}) /* precache is best-effort; push still works */
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(
+        keys.filter((k) => k !== SHELL_CACHE && k !== RUNTIME_CACHE)
+          .map((k) => caches.delete(k))
+      ))
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener("fetch", (event) => {
+  const req = event.request;
+  if (req.method !== "GET") return; /* never cache POST/auth/mutations */
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return; /* fonts/Google: browser handles */
+  if (url.pathname.startsWith("/api/") && url.pathname !== "/api/icon") return; /* API/auth: network only */
+
+  /* Navigations: network-first, fall back to cached shell offline. */
+  if (req.mode === "navigate") {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          const copy = res.clone();
+          caches.open(SHELL_CACHE).then((c) => c.put("/index.html", copy)).catch(() => {});
+          return res;
+        })
+        .catch(() => caches.match("/index.html").then((hit) => hit || caches.match("/")))
+    );
+    return;
+  }
+
+  /* Static assets + icons: stale-while-revalidate. */
+  event.respondWith(
+    caches.match(req).then((hit) => {
+      const network = fetch(req)
+        .then((res) => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(RUNTIME_CACHE).then((c) => c.put(req, copy)).catch(() => {});
+          }
+          return res;
+        })
+        .catch(() => hit);
+      return hit || network;
+    })
+  );
 });
 
 self.addEventListener("push", (event) => {
@@ -19,8 +80,8 @@ self.addEventListener("push", (event) => {
   const title = data.title || "CodeMen";
   const options = {
     body: data.body || "You have a new notification on CodeMen.",
-    icon: "/icon.svg",
-    badge: "/icon.svg",
+    icon: "/api/icon?s=192",
+    badge: "/api/icon?s=192",
     vibrate: [200, 100, 200],
     silent: false, /* make a sound — owner's explicit direction */
     tag: data.tag || "codemen",
