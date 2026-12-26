@@ -475,3 +475,24 @@ footer{border-top:1px solid var(--line);margin-top:90px;background:var(--bg2)}
   .brand-name{font-size:18px}
   .topbar .btn{padding:8px 11px;font-size:13px}
 }
+
+/* topbar fits every phone — signed in and out, no overlap, no clipping */
+@media (max-width:640px){
+  .topbar .wrap{padding:0 14px}
+  .topbar-in{gap:8px;height:60px;min-height:60px;flex-wrap:nowrap}
+  .brand{gap:7px;flex-shrink:0}
+  .brand-mark{padding:3px 7px;font-size:13px;width:auto;height:auto}
+  .brand-name{font-size:18px;white-space:nowrap}
+  .topbar .btn{margin-left:auto;padding:8px 12px;font-size:13.5px;flex-shrink:0}
+  .auth-area{gap:8px;flex-shrink:0;margin-left:0}
+  .google-btn{min-height:38px;max-width:42px;overflow:hidden;border-radius:50%}
+  .bell{width:37px;height:37px;flex-shrink:0}
+  .user-chip{gap:0}
+  .user-chip img{width:34px;height:34px;cursor:pointer}
+  #signOutBtn{display:none}
+}
+@media (max-width:360px){
+  .brand-name{font-size:16.5px}
+  .topbar .btn{padding:7px 10px;font-size:13px}
+  .topbar-in{gap:6px}
+}
