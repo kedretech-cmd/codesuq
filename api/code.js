@@ -1,13 +1,17 @@
 /* GET /api/code?listing_id=<id>  (Authorization: Bearer <session>)
-   -> { title, html, css, js } — the full source code.
+   -> the purchased code, in one of two shapes:
+      { file_name, mime, data_base64 }  seller uploaded a code file (ZIP…)
+      { title, html, css, js }          legacy starter/seed listing
    Released ONLY to: the listing owner, the KEDRE TECH admin, or a buyer
    whose order for this listing the seller has APPROVED. Everyone else
    gets 403. This is the seller-approval lock: paying is not enough,
-   the seller must approve before any buyer can download the code. */
+   the seller must approve before any buyer can download the code.
+   If the seller uploaded no file and has no legacy code, 404 tells the
+   buyer the seller delivers via their contact. */
 const { getSql, ensureSchema, getSessionUser, isAdmin } = require("./_db");
 
-function fail(res, status, message) {
-  return res.status(status).json({ error: message });
+function fail(res, status, message, extra) {
+  return res.status(status).json(Object.assign({ error: message }, extra || {}));
 }
 
 module.exports = async (req, res) => {
@@ -28,7 +32,8 @@ module.exports = async (req, res) => {
     if (!user) return fail(res, 401, "Continue with Google to access your code.");
 
     const rows = await sql`
-      SELECT id, user_id, title, html, css, js FROM listings WHERE id = ${listingId}`;
+      SELECT id, user_id, title, seller_contact, html, css, js
+      FROM listings WHERE id = ${listingId}`;
     if (!rows.length) return fail(res, 404, "That listing no longer exists.");
     const listing = rows[0];
 
@@ -40,17 +45,37 @@ module.exports = async (req, res) => {
           AND status = 'approved'
         LIMIT 1`;
       if (!approved.length)
-        return fail(res, 403, "🔒 The full source code unlocks after the seller approves your payment.");
+        return fail(res, 403, "🔒 The code unlocks after the seller approves your payment.");
     }
 
     res.setHeader("Cache-Control", "private, no-store");
-    return res.status(200).json({
-      listing_id: listing.id,
-      title: listing.title,
-      html: listing.html || "",
-      css: listing.css || "",
-      js: listing.js || ""
-    });
+
+    const files = await sql`
+      SELECT file_name, mime, data_base64 FROM listing_files
+      WHERE listing_id = ${listingId}`;
+    if (files.length) {
+      return res.status(200).json({
+        listing_id: listing.id,
+        title: listing.title,
+        file_name: files[0].file_name,
+        mime: files[0].mime,
+        data_base64: files[0].data_base64
+      });
+    }
+
+    if ((listing.html || "").trim() || (listing.css || "").trim() || (listing.js || "").trim()) {
+      return res.status(200).json({
+        listing_id: listing.id,
+        title: listing.title,
+        html: listing.html || "",
+        css: listing.css || "",
+        js: listing.js || ""
+      });
+    }
+
+    return fail(res, 404,
+      "Seller delivers the code via contact — message the seller to receive your files.",
+      { seller_contact: listing.seller_contact || null });
   } catch (err) {
     console.error("GET /api/code failed:", err);
     return fail(res, 500, "Could not load the code. Please try again.");

@@ -79,6 +79,20 @@ function ensureSchema(sql) {
       await sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS seller_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL`;
       await sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'pending'`;
       await sql`UPDATE orders SET status = 'pending' WHERE status = 'new'`;
+      /* Screenshot listings: sellers upload 1–5 screenshots (data URLs in
+         JSONB; first = cover) instead of writing demo code, plus an
+         optional code file (ZIP etc.) delivered after approval. The file
+         lives in its own table so list queries never carry it. Seed
+         listings keep images '[]' and fall back to the live demo. */
+      await sql`ALTER TABLE listings ADD COLUMN IF NOT EXISTS images JSONB NOT NULL DEFAULT '[]'::jsonb`;
+      await sql`
+        CREATE TABLE IF NOT EXISTS listing_files (
+          listing_id  INTEGER PRIMARY KEY REFERENCES listings(id) ON DELETE CASCADE,
+          file_name   TEXT NOT NULL,
+          mime        TEXT NOT NULL DEFAULT 'application/octet-stream',
+          data_base64 TEXT NOT NULL,
+          created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+        )`;
       await sql`CREATE INDEX IF NOT EXISTS listings_category_idx ON listings (category)`;
       await sql`CREATE INDEX IF NOT EXISTS listings_user_idx ON listings (user_id)`;
       await sql`CREATE INDEX IF NOT EXISTS orders_listing_idx ON orders (listing_id)`;
@@ -118,9 +132,12 @@ function ensureSchema(sql) {
 }
 
 /* Normalise a DB row / seed object into the public API shape.
-   NEVER includes html/css/js — source code is released only via
-   GET /api/code after the seller approves the buyer's order. */
+   NEVER includes html/css/js or the code file — those are released only
+   via GET /api/code after the seller approves the buyer's order.
+   Screenshots: list shape carries cover_image + image_count only; the
+   full images array is added by GET /api/listings?id= (detail). */
 function publicListing(r) {
+  const imgs = Array.isArray(r.images) ? r.images : null;
   return {
     id: r.id,
     user_id: r.user_id == null ? null : Number(r.user_id),
@@ -134,6 +151,8 @@ function publicListing(r) {
     payment_method: r.payment_method || null,
     payment_account: r.payment_account || null,
     payment_name: r.payment_name || null,
+    cover_image: imgs ? (imgs[0] || null) : (r.cover_image || null),
+    image_count: imgs ? imgs.length : Number(r.image_count || 0),
     rating: r.rating == null ? null : Number(r.rating),
     sales: r.sales == null ? 0 : Number(r.sales),
     tags: r.tags || [],

@@ -1,19 +1,34 @@
-/* GET    /api/listings            -> all listings, metadata only
-                                      (NEVER html/css/js — code is released
-                                      via /api/code after seller approval;
-                                      live preview via /api/demo?id=)
+/* GET    /api/listings            -> all listings, metadata + cover_image
+                                      + image_count (NEVER html/css/js, the
+                                      full images array, or the code file —
+                                      code is released via /api/code after
+                                      seller approval; seed live preview via
+                                      /api/demo?id=)
+   GET    /api/listings?id=123     -> one listing incl. full images array
    GET    /api/listings?q=coffee   -> search title/description/category/seller
    GET    /api/listings?category=Dashboards
-   POST   /api/listings            -> publish (signed-in sellers only;
-                                      seller sets price + own payment account)
+   POST   /api/listings            -> publish (signed-in sellers only; seller
+                                      sets price + own payment account,
+                                      uploads 1–5 screenshots + optional
+                                      code file ZIP for delivery)
    DELETE /api/listings?id=123     -> delete own listing (owner only)
 
    Without DATABASE_URL: GET returns the 6 seed listings so the site works
    immediately; POST/DELETE return 503 until the database is connected. */
 const { getSql, ensureSchema, publicListing, getSessionUser, notify, CATEGORIES, PAYMENT_METHODS, SEED } = require("./_db");
 
-const MAX_CODE = 60000;        // per file (html/css/js)
+const MAX_CODE = 60000;        // per legacy file (html/css/js), if sent
 const MAX_TOTAL_CODE = 150000; // all three together
+const MAX_IMAGES = 5;
+const MAX_IMAGE_CHARS = 600 * 1024;          // per screenshot data URL
+const MAX_IMAGES_TOTAL = 2.5 * 1024 * 1024;  // all screenshots together
+const MAX_FILE_B64 = 11 * 1024 * 1024;       // ≈ 8 MB code file
+const FILE_MIME = {
+  zip: "application/zip",
+  html: "text/html",
+  rar: "application/vnd.rar",
+  "7z": "application/x-7z-compressed"
+};
 
 function fail(res, status, message) {
   return res.status(status).json({ error: message });
@@ -40,6 +55,47 @@ function validatePayment(b) {
   return { payment_method: method, payment_account: account, payment_name: name };
 }
 
+/* Validate 1–5 screenshots (compressed data URLs from the sell form).
+   Returns the images array or an error string. */
+function validateImages(b) {
+  const images = b.images;
+  if (!Array.isArray(images) || images.length < 1)
+    return "Add at least 1 screenshot — buyers need to see your code.";
+  if (images.length > MAX_IMAGES)
+    return "Maximum 5 screenshots per listing.";
+  let total = 0;
+  for (const img of images) {
+    if (typeof img !== "string" ||
+        !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(img))
+      return "Screenshots must be JPEG, PNG or WebP images.";
+    if (img.length > MAX_IMAGE_CHARS)
+      return "Each screenshot must be under 600 KB — try a smaller image.";
+    total += img.length;
+  }
+  if (total > MAX_IMAGES_TOTAL)
+    return "Screenshots are too large together (max 2.5 MB) — remove or shrink some.";
+  return images;
+}
+
+/* Validate the optional code file delivered after approval.
+   Returns null (none), { file_name, mime, data_base64 }, or error string. */
+function validateCodeFile(b) {
+  const f = b.code_file;
+  if (f == null) return null;
+  if (typeof f !== "object") return "Code file is invalid.";
+  const rawName = String(f.name || "").split(/[\\/]/).pop().trim();
+  const ext = (rawName.split(".").pop() || "").toLowerCase();
+  if (!FILE_MIME[ext])
+    return "Code file must be a .zip, .html, .rar or .7z file.";
+  const name = rawName.replace(/[^\w.\-]+/g, "_").slice(0, 120) || ("code." + ext);
+  const data = String(f.data_base64 || "");
+  if (!data || !/^[A-Za-z0-9+/=]+$/.test(data))
+    return "Code file could not be read — please choose it again.";
+  if (data.length > MAX_FILE_B64)
+    return "Code file must be under 8 MB.";
+  return { file_name: name, mime: FILE_MIME[ext], data_base64: data };
+}
+
 function validateListing(b, user) {
   if (!b || typeof b !== "object") return "Invalid request body.";
   const title = String(b.title || "").trim();
@@ -62,8 +118,13 @@ function validateListing(b, user) {
   } else stripe = null;
   const pay = validatePayment(b);
   if (typeof pay === "string") return pay;
+  const images = validateImages(b);
+  if (typeof images === "string") return images;
+  const codeFile = validateCodeFile(b);
+  if (typeof codeFile === "string") return codeFile;
+  /* Legacy inline code is no longer collected in the sell form; accept
+     it if sent (capped) but never require it — new listings store ''. */
   const html = String(b.html || ""), css = String(b.css || ""), js = String(b.js || "");
-  if (!html.trim()) return "HTML code is required — buyers need a demo to see.";
   if (html.length > MAX_CODE || css.length > MAX_CODE || js.length > MAX_CODE)
     return "Each code file must be under 60,000 characters.";
   if (html.length + css.length + js.length > MAX_TOTAL_CODE)
@@ -71,7 +132,7 @@ function validateListing(b, user) {
   return {
     title, category: b.category, price_usd: Math.round(price * 100) / 100,
     seller_name: seller, seller_contact: contact, description: desc,
-    stripe_link: stripe, html, css, js, ...pay
+    stripe_link: stripe, html, css, js, images, code_file: codeFile, ...pay
   };
 }
 
@@ -81,8 +142,17 @@ module.exports = async (req, res) => {
   if (req.method === "GET") {
     const q = String((req.query && req.query.q) || "").trim().toLowerCase();
     const category = String((req.query && req.query.category) || "").trim();
+    const detailId = req.query && req.query.id != null ? Number(req.query.id) : null;
     try {
       if (!sql) {
+        if (detailId != null) {
+          const seed = SEED.find((l) => Number(l.id) === detailId);
+          if (!seed) return fail(res, 404, "That listing no longer exists.");
+          return res.status(200).json({
+            listing: Object.assign(publicListing(seed), { images: [] }),
+            source: "seed"
+          });
+        }
         let list = SEED.map(publicListing);
         if (category && category !== "all") list = list.filter(l => l.category === category);
         if (q) list = list.filter(l =>
@@ -91,11 +161,29 @@ module.exports = async (req, res) => {
         return res.status(200).json({ listings: list, source: "seed" });
       }
       await ensureSchema(sql);
+      if (detailId != null) {
+        if (!Number.isInteger(detailId) || detailId <= 0)
+          return fail(res, 400, "A valid listing id is required.");
+        const rows = await sql`
+          SELECT id, user_id, title, category, price_usd, seller_name,
+            seller_contact, description, stripe_link, payment_method,
+            payment_account, payment_name, images, rating, sales, created_at
+          FROM listings WHERE id = ${detailId}`;
+        if (!rows.length) return fail(res, 404, "That listing no longer exists.");
+        const row = rows[0];
+        return res.status(200).json({
+          listing: Object.assign(publicListing(row),
+            { images: Array.isArray(row.images) ? row.images : [] }),
+          source: "database"
+        });
+      }
       const like = "%" + q + "%";
       const rows = await sql`
         SELECT id, user_id, title, category, price_usd, seller_name,
           seller_contact, description, stripe_link, payment_method,
-          payment_account, payment_name, rating, sales, created_at
+          payment_account, payment_name, rating, sales, created_at,
+          (images->>0) AS cover_image,
+          jsonb_array_length(images) AS image_count
         FROM listings
         WHERE (${category} = '' OR ${category} = 'all' OR category = ${category})
           AND (${q} = '' OR title ILIKE ${like} OR description ILIKE ${like}
@@ -120,11 +208,21 @@ module.exports = async (req, res) => {
       const rows = await sql`
         INSERT INTO listings (user_id, title, category, price_usd, seller_name,
           seller_contact, description, stripe_link, payment_method,
-          payment_account, payment_name, html, css, js)
+          payment_account, payment_name, html, css, js, images)
         VALUES (${user.id}, ${v.title}, ${v.category}, ${v.price_usd}, ${v.seller_name},
           ${v.seller_contact}, ${v.description}, ${v.stripe_link}, ${v.payment_method},
-          ${v.payment_account}, ${v.payment_name}, ${v.html}, ${v.css}, ${v.js})
+          ${v.payment_account}, ${v.payment_name}, ${v.html}, ${v.css}, ${v.js},
+          ${JSON.stringify(v.images)}::jsonb)
         RETURNING *`;
+      if (v.code_file) {
+        await sql`
+          INSERT INTO listing_files (listing_id, file_name, mime, data_base64)
+          VALUES (${rows[0].id}, ${v.code_file.file_name}, ${v.code_file.mime},
+            ${v.code_file.data_base64})
+          ON CONFLICT (listing_id) DO UPDATE
+            SET file_name = EXCLUDED.file_name, mime = EXCLUDED.mime,
+                data_base64 = EXCLUDED.data_base64`;
+      }
       await notify(sql, user.id, "listing_published", "🎉 Your listing is live",
         "\"" + v.title + "\" is now in the marketplace at $" + v.price_usd +
           ". Buyers pay your " + v.payment_method + " account; approve orders to unlock their download.",
