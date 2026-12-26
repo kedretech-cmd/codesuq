@@ -55,7 +55,6 @@
     </a>
     <nav class="nav">
       <a href="#market">Marketplace</a>
-      <a href="#playground">Playground</a>
       <a href="#how">How it works</a>
     </nav>
     <a class="btn btn-accent btn-sm" href="#sell">+ Sell<span class="sell-long"> your code</span></a>
@@ -179,41 +178,6 @@
     </div>
   </section>
 
-  <!-- PLAYGROUND -->
-  <section class="wrap section" id="playground">
-    <div class="sec-head">
-      <div>
-        <p class="eyebrow">Playground</p>
-        <h2>Try code right here</h2>
-        <p class="sec-sub">Paste HTML, CSS &amp; JS and press <b>Run</b> to test code right in your browser.</p>
-      </div>
-      <button class="btn btn-accent" id="runBtn" type="button">▶ Run demo</button>
-    </div>
-    <div class="play-grid">
-      <div class="editors">
-        <label class="editor"><span>HTML</span><textarea id="edHtml" spellcheck="false">&lt;h1&gt;Hello, CodeMen! 👋&lt;/h1&gt;
-&lt;p&gt;Edit this code, then press &lt;b&gt;Run demo&lt;/b&gt;.&lt;/p&gt;
-&lt;button onclick="sayHi()"&gt;Click me&lt;/button&gt;
-&lt;p id="out"&gt;&lt;/p&gt;</textarea></label>
-        <label class="editor"><span>CSS</span><textarea id="edCss" spellcheck="false">body{font-family:Arial,sans-serif;text-align:center;padding:44px 20px;background:#0a0c0e;color:#f4f6f8}
-h1{color:#b6f34a}
-button{background:#b6f34a;color:#0a0c0e;border:0;padding:13px 26px;border-radius:12px;font-size:16px;font-weight:700;cursor:pointer}</textarea></label>
-        <label class="editor"><span>JavaScript</span><textarea id="edJs" spellcheck="false">function sayHi(){
-  document.getElementById('out').textContent = '🎉 It works — your JS is running live.';
-}</textarea></label>
-        <div class="play-actions">
-          <button class="btn btn-accent" id="runBtn2" type="button">▶ Run demo</button>
-          <button class="btn btn-ghost" id="dlBtn" type="button">⬇ Download .html</button>
-          <button class="btn btn-ghost" id="copyBtn" type="button">Copy full code</button>
-        </div>
-      </div>
-      <div class="window play-window">
-        <div class="window-bar"><i></i><i></i><i></i><span>your code, running</span><b class="live-tag">● LIVE</b></div>
-        <iframe id="playFrame" title="Playground preview" sandbox="allow-scripts"></iframe>
-      </div>
-    </div>
-  </section>
-
   <!-- SELL -->
   <section class="wrap section" id="sell">
     <p class="eyebrow">Sell on CodeMen</p>
@@ -302,9 +266,6 @@ button{background:#b6f34a;color:#0a0c0e;border:0;padding:13px 26px;border-radius
           </label>
           <p class="hint">Buyers pay this account directly, then send you the screenshot. CodeMen never touches your money.</p>
         </div>
-        <label>Stripe Payment Link <span class="opt">(optional — Buy goes straight to Stripe)</span>
-          <input id="sStripe" type="url" placeholder="https://buy.stripe.com/…">
-        </label>
         <button class="btn btn-accent btn-lg btn-block" id="publishBtn" type="submit">Publish my listing →</button>
         <p class="form-msg" id="sellMsg" role="status"></p>
       </div>
@@ -397,7 +358,6 @@ button{background:#b6f34a;color:#0a0c0e;border:0;padding:13px 26px;border-radius
       <b>Marketplace</b>
       <a href="#market">Browse code</a>
       <a href="#sell">Sell your code</a>
-      <a href="#playground">Playground</a>
       <a href="#how">How it works</a>
     </div>
     <div>
@@ -447,12 +407,6 @@ button{background:#b6f34a;color:#0a0c0e;border:0;padding:13px 26px;border-radius
     <h3 id="buyTitle">Buy this code</h3>
     <p id="buySummary"></p>
     <p class="verified-line hidden" id="buyVerified">✓ ID-verified seller — safer to pay</p>
-
-    <div id="buyStripe" class="hidden">
-      <p class="muted">You'll pay securely on <b>Stripe Checkout</b>. CodeMen never sees your card number.</p>
-      <a class="btn btn-accent btn-lg btn-block" id="buyGo" href="#" target="_blank" rel="noopener">Continue to Stripe →</a>
-      <p class="muted pay-or">— or pay with Telebirr / CBE / USDT below —</p>
-    </div>
 
     <div class="pay-box">
       <p class="pay-amount" id="payAmount"></p>

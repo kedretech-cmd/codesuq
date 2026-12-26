@@ -584,8 +584,6 @@
       " • 🔒 ZIP unlocks after seller approval</span>";
     $("#buyVerified").classList.toggle("hidden", !sellerVerified(l));
     $("#buySeller").textContent = l.seller_contact ? "Seller contact: " + l.seller_contact : "";
-    $("#buyStripe").classList.toggle("hidden", !l.stripe_link);
-    if (l.stripe_link) $("#buyGo").href = l.stripe_link;
     /* Buyers must sign in first (order + download tie to their account).
        In no-DB fallback mode the guest order form stays, as before. */
     const gated = dbMode && !signedIn() && !!GOOGLE_CLIENT_ID;
@@ -1095,7 +1093,6 @@
       seller_name: $("#sSeller").value.trim() || currentUser.name || "",
       seller_contact: $("#sContact").value.trim(),
       description: $("#sDesc").value.trim(),
-      stripe_link: $("#sStripe").value.trim() || null,
       payment_method: $("#sPayMethod").value,
       payment_account: $("#sPayAccount").value.trim(),
       payment_name: $("#sPayName").value.trim(),
@@ -1669,14 +1666,6 @@
     toastTopT = setTimeout(() => t.classList.add("hidden"), 6000);
   }
 
-  /* ---------- playground ---------- */
-  const playDoc = () => buildDoc({ html: $("#edHtml").value, css: $("#edCss").value, js: $("#edJs").value });
-  const runPlay = () => { $("#playFrame").srcdoc = playDoc(); };
-  $("#runBtn").addEventListener("click", runPlay);
-  $("#runBtn2").addEventListener("click", runPlay);
-  $("#dlBtn").addEventListener("click", () => { download("codemen-demo.html", playDoc()); toast("Downloaded codemen-demo.html ✓"); });
-  $("#copyBtn").addEventListener("click", () => copyText(playDoc(), "Full code copied ✓"));
-
   /* ---------- helpers ---------- */
   function show(sel) { $(sel).classList.remove("hidden"); document.body.style.overflow = "hidden"; }
   function hide(sel, frameSel) {
@@ -1713,7 +1702,6 @@
   }
 
   /* ---------- init ---------- */
-  runPlay();
   renderAuth();
   initGoogle();
   /* Web Push: register the service worker early so the enable
