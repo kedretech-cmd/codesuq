@@ -1,10 +1,11 @@
-/* /api/verify — seller ID verification (face + ID card), admin-approved.
-   Selling on CodeMen requires verification so buyers' money is safe:
-   the seller uploads an ID card photo and a selfie, the KEDRE TECH
+/* /api/verify — seller ID verification (ID front + back + selfie),
+   admin-approved. Selling on CodeMen requires verification so
+   buyers' money is safe: the seller uploads ID front, ID back and
+   a selfie, the KEDRE TECH
    admin reviews them, and approval flips users.is_verified_seller
    (the ✓ Verified Seller badge + permission to publish).
 
-   POST { id_image, selfie_image }  (Bearer) apply / re-apply / replace
+   POST { id_image, id_back_image, selfie_image } (Bearer) apply
    GET                              (Bearer) own { status, note,
                                      is_verified_seller } — never images
    GET  ?admin=pending              (admin)  review queue WITH images
@@ -50,7 +51,8 @@ module.exports = async (req, res) => {
     if (req.method === "GET" && req.query && req.query.admin != null) {
       if (!isAdmin(user)) return fail(res, 403, "Only the KEDRE TECH admin can review verification requests.");
       const rows = await sql`
-        SELECT v.user_id, v.id_image, v.selfie_image, v.status, v.note,
+        SELECT v.user_id, v.id_image, v.id_back_image, v.selfie_image,
+               v.status, v.note,
                v.created_at, v.reviewed_at,
                u.name AS user_name, u.email AS user_email, u.picture AS user_picture
         FROM seller_verifications v
@@ -62,7 +64,8 @@ module.exports = async (req, res) => {
         applications: rows.map((r) => ({
           user_id: Number(r.user_id),
           name: r.user_name || "", email: r.user_email, picture: r.user_picture || null,
-          id_image: r.id_image, selfie_image: r.selfie_image,
+          id_image: r.id_image, id_back_image: r.id_back_image || null,
+          selfie_image: r.selfie_image,
           status: r.status, note: r.note || "",
           created_at: r.created_at, reviewed_at: r.reviewed_at || null
         }))
@@ -112,7 +115,7 @@ module.exports = async (req, res) => {
         await notify(sql, targetId, "verification_rejected",
           "❌ Verification rejected",
           (note ? note + " " : "") +
-            "Please upload a clear ID card photo and selfie and apply again.",
+            "Please upload clear ID card front and back photos and a selfie and apply again.",
           null, null);
       }
       return res.status(200).json({ ok: true, user_id: targetId, status });
@@ -126,24 +129,28 @@ module.exports = async (req, res) => {
       SELECT status FROM seller_verifications WHERE user_id = ${user.id} LIMIT 1`;
     if (existing.length && existing[0].status === "approved")
       return fail(res, 400, "You are already verified — you can publish listings.");
-    const idImage = validatePhoto(b.id_image, "ID card");
+    const idImage = validatePhoto(b.id_image, "ID card front");
     if (typeof idImage === "string" && !idImage.startsWith("data:image/"))
       return fail(res, 400, idImage);
+    const idBackImage = validatePhoto(b.id_back_image, "ID card back");
+    if (typeof idBackImage === "string" && !idBackImage.startsWith("data:image/"))
+      return fail(res, 400, idBackImage);
     const selfieImage = validatePhoto(b.selfie_image, "Selfie");
     if (typeof selfieImage === "string" && !selfieImage.startsWith("data:image/"))
       return fail(res, 400, selfieImage);
 
     await sql`
-      INSERT INTO seller_verifications (user_id, id_image, selfie_image, status, note, created_at, reviewed_at)
-      VALUES (${user.id}, ${idImage}, ${selfieImage}, 'pending', '', now(), NULL)
+      INSERT INTO seller_verifications (user_id, id_image, id_back_image, selfie_image, status, note, created_at, reviewed_at)
+      VALUES (${user.id}, ${idImage}, ${idBackImage}, ${selfieImage}, 'pending', '', now(), NULL)
       ON CONFLICT (user_id) DO UPDATE
         SET id_image = EXCLUDED.id_image,
+            id_back_image = EXCLUDED.id_back_image,
             selfie_image = EXCLUDED.selfie_image,
             status = 'pending', note = '',
             created_at = now(), reviewed_at = NULL`;
     await notifyAdmin(sql, "verification_request",
       "🪪 Seller verification request",
-      (user.name || "A seller") + " (" + user.email + ") uploaded ID + selfie for review.",
+      (user.name || "A seller") + " (" + user.email + ") uploaded ID front + back + selfie for review.",
       null, null);
     return res.status(200).json({ ok: true, status: "pending" });
   } catch (err) {

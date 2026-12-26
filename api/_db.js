@@ -158,14 +158,18 @@ function ensureSchema(sql) {
         sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS is_verified_seller BOOLEAN NOT NULL DEFAULT false`,
         sql`
         CREATE TABLE IF NOT EXISTS seller_verifications (
-          user_id      INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-          id_image     TEXT,
-          selfie_image TEXT,
-          status       TEXT NOT NULL DEFAULT 'pending',
-          note         TEXT NOT NULL DEFAULT '',
-          created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
-          reviewed_at  TIMESTAMPTZ
+          user_id       INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+          id_image      TEXT,
+          id_back_image TEXT,
+          selfie_image  TEXT,
+          status        TEXT NOT NULL DEFAULT 'pending',
+          note          TEXT NOT NULL DEFAULT '',
+          created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+          reviewed_at   TIMESTAMPTZ
         )`,
+        /* ID front AND back required (added 2026-12-27); older pending
+           rows have NULL back — admin UI shows "—" for those. */
+        sql`ALTER TABLE seller_verifications ADD COLUMN IF NOT EXISTS id_back_image TEXT`,
         /* Indexes for the hot query paths (marketplace grid, my orders,
            notifications bell, admin verification queue). */
         sql`CREATE INDEX IF NOT EXISTS listings_category_created_idx ON listings (category, created_at DESC)`,

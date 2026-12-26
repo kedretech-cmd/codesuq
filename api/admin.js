@@ -144,7 +144,8 @@ async function viewStats(sql, res) {
 
 async function viewVerifications(sql, res) {
   const rows = await sql`/*admin:verifications*/
-    SELECT v.user_id, v.id_image, v.selfie_image, v.status, v.note,
+    SELECT v.user_id, v.id_image, v.id_back_image, v.selfie_image,
+           v.status, v.note,
            v.created_at, v.reviewed_at,
            u.name AS user_name, u.email AS user_email, u.picture AS user_picture
     FROM seller_verifications v
@@ -157,7 +158,8 @@ async function viewVerifications(sql, res) {
       user_id: Number(r.user_id),
       name: r.user_name || "", email: r.user_email,
       picture: r.user_picture || null,
-      id_image: r.id_image, selfie_image: r.selfie_image,
+      id_image: r.id_image, id_back_image: r.id_back_image || null,
+      selfie_image: r.selfie_image,
       status: r.status, note: r.note || "",
       created_at: r.created_at, reviewed_at: r.reviewed_at || null
     }))
