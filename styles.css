@@ -496,3 +496,36 @@ footer{border-top:1px solid var(--line);margin-top:90px;background:var(--bg2)}
   .topbar .btn{padding:7px 10px;font-size:13px}
   .topbar-in{gap:6px}
 }
+
+/* phone notifications: enable banner, bell-panel row, top toast.
+   New notifications slide in from the TOP of the screen (owner
+   direction) with a chime — see toastTop()/chime() in app.js.
+   Real Web Push (sw.js) pops up on the phone even when closed. */
+.push-banner{position:sticky;top:66px;z-index:90;display:flex;align-items:center;
+  justify-content:space-between;gap:14px;flex-wrap:wrap;
+  background:linear-gradient(90deg,rgba(182,243,74,.16),rgba(182,243,74,.05));
+  border-bottom:1px solid rgba(182,243,74,.4);padding:11px 20px;font-size:14.5px}
+.push-banner-actions{display:flex;gap:8px;flex:none}
+.notif-push{border:1px solid rgba(182,243,74,.4);background:rgba(182,243,74,.06);
+  border-radius:var(--radius-sm);padding:11px 13px;margin-bottom:10px}
+.notif-push p{font-size:13.5px;color:var(--muted);line-height:1.45;margin-bottom:9px}
+.notif-push p:last-child{margin-bottom:0}
+.notif-push .btn{width:100%}
+.toast-top{position:fixed;top:78px;left:50%;transform:translateX(-50%);z-index:210;
+  width:min(440px,calc(100vw - 24px));background:var(--bg2);color:var(--text);
+  border:1px solid rgba(182,243,74,.55);border-radius:16px;box-shadow:var(--shadow);
+  padding:14px 18px;animation:toastTopIn .32s cubic-bezier(.2,.9,.3,1.2)}
+.toast-top b{display:block;font-size:15.5px;margin-bottom:2px}
+.toast-top span{display:block;color:var(--muted);font-size:14px;line-height:1.45}
+@keyframes toastTopIn{from{opacity:0;transform:translate(-50%,-26px)}to{opacity:1;transform:translate(-50%,0)}}
+@media (max-width:640px){
+  .push-banner{top:60px;padding:10px 14px;font-size:13.5px}
+  .toast-top{top:70px}
+}
+
+/* fix: Google button clipping applies to header icon only, never sell/buy gates */
+@media (max-width:640px){
+  .google-btn{max-width:none;overflow:visible;border-radius:0}
+  .topbar .google-btn{max-width:44px;min-width:40px;overflow:hidden;border-radius:50%;display:flex;justify-content:center}
+  .topbar .google-btn iframe{margin:0 auto}
+}
