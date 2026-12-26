@@ -55,7 +55,7 @@
   let codeData = null, codeTab = "html";
   let sellImages = [];      // compressed screenshot data URLs (max 5)
   let sellZipFile = null;   // { file, name, size } — required delivery ZIP
-  let sellZipUploaded = null; // { key, url, name, size } once in Blob (retry-safe)
+  let sellZipUploaded = null; // { key, url, pathname, name, size } once in Blob (retry-safe)
   let notifications = [], unreadCount = 0, lastNotifId = null, notifTimer = null;
   /* Seller ID verification state (GET /api/verify). dbDown = verify API
      503 (no database yet) -> sell form behaves as before (local save). */
@@ -270,6 +270,11 @@
         " Please upload clearer photos and apply again.";
     }
   }
+
+  /* Phone: Sign out button hidden for space — tapping avatar signs out. */
+  $("#userAvatar").addEventListener("click", () => {
+    if (window.innerWidth <= 640 && confirm("Sign out of CodeMen?")) $("#signOutBtn").click();
+  });
 
   $("#signOutBtn").addEventListener("click", async () => {
     const token = sessionToken;
@@ -1027,7 +1032,7 @@
       return sellZipUploaded; /* retry after a publish error: no re-upload */
     let upload;
     try {
-      ({ upload } = await import("https://esm.sh/@vercel/blob/client"));
+      ({ upload } = await import("https://esm.sh/@vercel/blob@3/client"));
     } catch (e) {
       throw new Error("ZIP upload could not start — check your connection and try again.");
     }
@@ -1036,7 +1041,7 @@
     let blob;
     try {
       blob = await upload("listings/" + Date.now() + "-" + safeName, sellZipFile.file, {
-        access: "public",
+        access: "private", /* private store: download only via signed URL after approval */
         handleUploadUrl: "/api/upload",
         headers: authHeaders(),
         onUploadProgress: (e) => {
@@ -1054,7 +1059,8 @@
     }
     setZipProgress(100, "ZIP uploaded ✓");
     sellZipUploaded = {
-      key, url: blob.url, name: sellZipFile.name, size: sellZipFile.size
+      key, url: blob.url, pathname: blob.pathname,
+      name: sellZipFile.name, size: sellZipFile.size
     };
     return sellZipUploaded;
   }
@@ -1113,6 +1119,7 @@
     try {
       const uploaded = await uploadZipToBlob();
       payload.zip_url = uploaded.url;
+      payload.zip_pathname = uploaded.pathname;
       payload.zip_name = uploaded.name;
       payload.zip_size = uploaded.size;
     } catch (e) {
