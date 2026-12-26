@@ -1,9 +1,12 @@
 /* CodeMen — multi-user marketplace frontend.
    Sign-in: Continue with Google (Google Identity Services) -> POST /api/auth.
-   Data: GET /api/listings (metadata only — NEVER source code).
-   Demos run in iframes from GET /api/demo?id= (watermarked, sandboxed).
-   🔒 Source code is released by GET /api/code only after the seller
-   approves the buyer's order (My purchases / Orders to approve).
+   Listings are screenshot-based: sellers upload 1–5 screenshots (first =
+   cover) + an optional code file (ZIP) for delivery. GET /api/listings
+   returns metadata + cover only; full screenshots via ?id= detail fetch.
+   Starter/seed listings have no screenshots and keep the live demo
+   iframe from GET /api/demo?id= (watermarked, sandboxed).
+   🔒 The code file / source is released by GET /api/code only after the
+   seller approves the buyer's order (My purchases / Orders to approve).
    Fallbacks so the page never breaks:
    - GOOGLE_CLIENT_ID empty / DB not connected -> "sign-in opens soon" note,
      seed listings + order form keep working.
@@ -41,6 +44,8 @@
   let dbMode = false;       // true when listings came from the database API
   let myPurchases = [], sellerOrders = [];
   let codeData = null, codeTab = "html";
+  let sellImages = [];      // compressed screenshot data URLs (max 5)
+  let sellCodeFile = null;  // { name, data_base64, size } or null
   let notifications = [], unreadCount = 0, lastNotifId = null, notifTimer = null;
 
   /* ---------- auth state ---------- */
@@ -61,6 +66,9 @@
   const birr = (l) => Math.round(Number(l.price_usd) * ETB_RATE).toLocaleString("en-US") + " ብር";
   const isMine = (l) => String(l.id).startsWith("local-") ||
     (signedIn() && l.user_id != null && Number(l.user_id) === Number(currentUser.id));
+  const coverOf = (l) => l.cover_image || (Array.isArray(l.images) && l.images[0]) || null;
+  const imageCountOf = (l) => Array.isArray(l.images) && l.images.length
+    ? l.images.length : Number(l.image_count || 0);
 
   function buildDoc(l) {
     return "<!doctype html><html><head><meta charset='utf-8'>" +
@@ -249,7 +257,9 @@
       note.classList.remove("hidden");
     }
     dbMode = source === "database";
-    if (listings.length) setDemoFrame($("#heroFrame"), listings[0]);
+    /* Hero keeps a live demo: prefer a starter listing (no screenshots). */
+    const heroListing = listings.find((l) => !l.cover_image && !(l.images && l.images.length)) || listings[0];
+    if (heroListing) setDemoFrame($("#heroFrame"), heroListing);
     render();
     renderMyListings();
     if (signedIn()) { loadOrders(); loadNotifications(); }
@@ -261,15 +271,21 @@
     const rating = l.rating != null ? '<span><span class="star">★</span> <b>' + esc(l.rating) + "</b></span>" : "";
     const sales = l.sales ? "<span><b>" + esc(l.sales) + "</b> sales</span>" : "";
     const tags = (l.tags || []).slice(0, 3).map((t) => "<span>" + esc(t) + "</span>").join("");
+    const cover = coverOf(l), count = imageCountOf(l);
+    const thumb = cover
+      ? '<img class="thumb-img" src="' + cover + '" alt="' + esc(l.title) + ' screenshot" loading="lazy">' +
+        (count > 1 ? '<span class="img-count">🖼 ' + count + "</span>" : "")
+      : '<iframe title="Live preview of ' + esc(l.title) + '" sandbox="allow-scripts" loading="lazy"></iframe>' +
+        '<span class="demo-tag">▶ live demo</span>';
     return '<article class="card" data-id="' + esc(l.id) + '" tabindex="0" role="button" aria-label="Open ' + esc(l.title) + '">' +
-      '<div class="thumb"><iframe title="Live preview of ' + esc(l.title) + '" sandbox="allow-scripts" loading="lazy"></iframe>' +
+      '<div class="thumb">' + thumb +
       '<span class="badge' + (mine ? " new" : "") + '">' + (mine ? "✨ YOURS" : esc(l.category)) + "</span>" +
-      '<span class="demo-tag">▶ live demo</span></div>' +
+      "</div>" +
       '<div class="card-body"><h3>' + esc(l.title) + "</h3><p>" + esc(l.description) + "</p>" +
       (tags ? '<div class="tags">' + tags + "</div>" : "") +
       '<div class="card-meta">' + rating + sales + "<span>by <b>" + esc(l.seller_name) + "</b></span></div>" +
       '<div class="card-foot"><span class="price">' + price(l) + " <small>· " + birr(l) + "</small></span>" +
-      '<button class="btn btn-ghost btn-sm" data-act="demo" type="button">▶ Demo</button>' +
+      '<button class="btn btn-ghost btn-sm" data-act="demo" type="button">' + (cover ? "🖼 View" : "▶ Demo") + "</button>" +
       '<button class="btn btn-accent btn-sm" data-act="buy" type="button">Buy →</button></div>' +
       "</div></article>";
   }
@@ -354,8 +370,33 @@
     }
   }
 
-  /* ---------- detail modal (demo only — code stays locked) ---------- */
-  function openDetail(l) {
+  /* ---------- detail modal (screenshots, or seed live demo) ---------- */
+  function showGallery(images) {
+    const gallery = $("#detailGallery"), frame = $("#detailFrame");
+    frame.classList.add("hidden");
+    frame.removeAttribute("src"); frame.srcdoc = "";
+    gallery.classList.remove("hidden");
+    $("#dLiveTag").classList.add("hidden");
+    const main = $("#galleryMain");
+    main.src = images[0];
+    const thumbs = $("#galleryThumbs");
+    thumbs.innerHTML = images.map((src, i) =>
+      '<button class="gallery-thumb' + (i === 0 ? " active" : "") + '" type="button" data-gi="' + i +
+      '" aria-label="Screenshot ' + (i + 1) + '"><img src="' + src + '" alt=""></button>').join("");
+    thumbs.querySelectorAll("[data-gi]").forEach((b) => b.addEventListener("click", () => {
+      main.src = images[Number(b.dataset.gi)];
+      thumbs.querySelectorAll(".gallery-thumb").forEach((x) =>
+        x.classList.toggle("active", x === b));
+    }));
+  }
+  function showDetailDemo(l) {
+    $("#detailGallery").classList.add("hidden");
+    const frame = $("#detailFrame");
+    frame.classList.remove("hidden");
+    $("#dLiveTag").classList.remove("hidden");
+    setDemoFrame(frame, l);
+  }
+  async function openDetail(l) {
     current = l;
     $("#dCat").textContent = l.category;
     $("#dTitle").textContent = l.title;
@@ -367,8 +408,26 @@
     $("#dPrice").innerHTML = price(l) + " <small>· " + birr(l) + " one-time • Telebirr / CBE / USDT</small>";
     $("#dBuy").textContent = "Buy now →";
     $("#dUrl").textContent = "codemen.cv — " + l.title;
-    setDemoFrame($("#detailFrame"), l);
     show("#detailModal");
+    const localImages = Array.isArray(l.images) ? l.images.filter(Boolean) : [];
+    if (localImages.length) { showGallery(localImages); return; }
+    if (coverOf(l) || imageCountOf(l) > 0) {
+      /* Show the cover now, then load the full gallery. */
+      showGallery([coverOf(l)].filter(Boolean));
+      if (dbMode && Number.isInteger(Number(l.id))) {
+        try {
+          const r = await fetch("/api/listings?id=" + encodeURIComponent(l.id));
+          if (r.ok) {
+            const data = await r.json();
+            const imgs = data.listing && Array.isArray(data.listing.images)
+              ? data.listing.images.filter(Boolean) : [];
+            if (imgs.length && current === l) showGallery(imgs);
+          }
+        } catch (e) { /* cover stays */ }
+      }
+      return;
+    }
+    showDetailDemo(l);
   }
   $("#detailClose").addEventListener("click", () => hide("#detailModal", "#detailFrame"));
   $("#dBuy").addEventListener("click", () => { if (current) { hide("#detailModal", "#detailFrame"); openBuy(current); } });
@@ -386,7 +445,7 @@
   function openBuy(l) {
     buyListing = l;
     $("#buySummary").innerHTML = "<b>" + esc(l.title) + "</b> — <b>" + price(l) + " · " + birr(l) + "</b> one-time" +
-      '<br><span class="sub">Seller: ' + esc(l.seller_name) + " • 🔒 Full HTML + CSS + JS unlocks after seller approval</span>";
+      '<br><span class="sub">Seller: ' + esc(l.seller_name) + " • 🔒 Code file unlocks after seller approval</span>";
     $("#buySeller").textContent = l.seller_contact ? "Seller contact: " + l.seller_contact : "";
     $("#buyStripe").classList.toggle("hidden", !l.stripe_link);
     if (l.stripe_link) $("#buyGo").href = l.stripe_link;
@@ -516,8 +575,8 @@
       (STATUS_CHIP[o.status] || esc(o.status)) + "</div>" +
       (o.status === "approved"
         ? '<div class="order-actions">' +
-          '<button class="btn btn-accent btn-sm" data-code="' + esc(o.listing_id) + '" type="button">👁 View code</button>' +
-          '<button class="btn btn-ghost btn-sm" data-dlcode="' + esc(o.listing_id) + '" type="button">⬇ Download .html</button></div>'
+          '<button class="btn btn-accent btn-sm" data-dlcode="' + esc(o.listing_id) + '" type="button">⬇ Download code</button>' +
+          '<button class="btn btn-ghost btn-sm" data-code="' + esc(o.listing_id) + '" type="button">👁 View</button></div>'
         : o.status === "pending"
           ? '<p class="muted order-hint">Pay the seller + send your screenshot —<br>code unlocks here after approval 🔒</p>'
           : '<p class="muted order-hint">Contact the seller or @kedres<br>if you already paid.</p>') +
@@ -570,33 +629,67 @@
     }
   }
 
-  /* ---------- approved code delivery ---------- */
+  /* ---------- approved code delivery (file ZIP or legacy source) ---------- */
   async function fetchCode(listingId) {
     const r = await fetch("/api/code?listing_id=" + encodeURIComponent(listingId), {
       headers: authHeaders()
     });
     const data = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(data.error || "Code is still locked.");
+    if (!r.ok) {
+      const contact = data.seller_contact ? " Seller contact: " + data.seller_contact : "";
+      throw new Error((data.error || "Code is still locked.") + contact);
+    }
     return data;
   }
+  function downloadBlob(name, blob) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
+  function saveCodeFile(d) {
+    const bin = atob(d.data_base64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    downloadBlob(d.file_name || "codemen-code.zip",
+      new Blob([bytes], { type: d.mime || "application/octet-stream" }));
+  }
+  const fmtSize = (bytes) => bytes >= 1048576
+    ? (bytes / 1048576).toFixed(1) + " MB"
+    : Math.max(1, Math.round(bytes / 1024)) + " KB";
   async function openCode(listingId) {
     try {
       codeData = await fetchCode(listingId);
-      codeTab = "html";
       $("#codeTitle").textContent = codeData.title || "Your code";
-      document.querySelectorAll(".tab[data-ctab]").forEach((t) =>
-        t.classList.toggle("active", t.dataset.ctab === "html"));
-      showCodeTab();
+      if (codeData.data_base64) {
+        /* Seller-uploaded code file. */
+        $("#codeFileBox").classList.remove("hidden");
+        $("#codeLegacyBox").classList.add("hidden");
+        $("#codeFileTitle").textContent = codeData.file_name || "code file";
+        $("#codeFileMeta").textContent = "Your purchased code file · " +
+          fmtSize(Math.floor(codeData.data_base64.length * 3 / 4));
+      } else {
+        codeTab = "html";
+        $("#codeFileBox").classList.add("hidden");
+        $("#codeLegacyBox").classList.remove("hidden");
+        document.querySelectorAll(".tab[data-ctab]").forEach((t) =>
+          t.classList.toggle("active", t.dataset.ctab === "html"));
+        showCodeTab();
+      }
       show("#codeModal");
     } catch (e) { toast(e.message); }
   }
   async function downloadCode(listingId) {
     try {
       const d = await fetchCode(listingId);
-      download(slug(d.title) + ".html", buildDoc(d));
+      if (d.data_base64) saveCodeFile(d);
+      else download(slug(d.title) + ".html", buildDoc(d));
       toast("Downloaded ✓ full source");
     } catch (e) { toast(e.message); }
   }
+  $("#dlCodeFile").addEventListener("click", () => {
+    if (codeData && codeData.data_base64) { saveCodeFile(codeData); toast("Downloaded ✓"); }
+  });
   const slug = (t) => String(t || "codemen-code").replace(/[^a-z0-9]+/gi, "-").toLowerCase();
   function showCodeTab() {
     if (!codeData) return;
@@ -625,16 +718,118 @@
     if (codeData) download("script.js", codeData.js || "", "text/javascript");
   });
 
-  /* ---------- sell ---------- */
-  function sellPreview() {
-    $("#sellFrame").srcdoc = buildDoc({
-      html: $("#sHtml").value, css: $("#sCss").value, js: $("#sJs").value
-    });
-  }
-  ["sHtml", "sCss", "sJs"].forEach((id) => $("#" + id).addEventListener("input", sellPreview));
+  /* ---------- sell: screenshots + code file upload ---------- */
   $("#sPayMethod").addEventListener("change", (e) => {
     $("#sPayAccount").placeholder = e.target.value === "USDT"
       ? "USDT TRC20 wallet address" : "e.g. 0911 234 567";
+  });
+
+  /* Compress a screenshot in the browser: max width 1280px, JPEG 0.82.
+     Shrinks further if the data URL would exceed the server cap. */
+  function compressImage(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        const attempts = [[1280, 0.82], [1024, 0.72], [800, 0.62]];
+        let out = null;
+        for (const [maxW, quality] of attempts) {
+          const scale = Math.min(1, maxW / img.naturalWidth);
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+          canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+          canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+          out = canvas.toDataURL("image/jpeg", quality);
+          if (out.length <= 600 * 1024) break;
+        }
+        resolve(out);
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("bad image")); };
+      img.src = url;
+    });
+  }
+
+  function renderShotPreviews() {
+    const box = $("#shotPreviews");
+    box.innerHTML = sellImages.map((src, i) =>
+      '<div class="shot-preview"><img src="' + src + '" alt="Screenshot ' + (i + 1) + '">' +
+      (i === 0 ? '<span class="shot-cover">COVER</span>' : "") +
+      '<button class="shot-remove" type="button" data-shot="' + i +
+      '" aria-label="Remove screenshot ' + (i + 1) + '">✕</button></div>').join("");
+    box.querySelectorAll("[data-shot]").forEach((b) => b.addEventListener("click", () => {
+      sellImages.splice(Number(b.dataset.shot), 1);
+      renderShotPreviews(); updateShotHint();
+    }));
+  }
+  function updateShotHint() {
+    $("#shotHint").textContent = sellImages.length
+      ? sellImages.length + " of 5 screenshots added" +
+        (sellImages.length < 5 ? " — you can add " + (5 - sellImages.length) + " more." : " — maximum reached ✓")
+      : "Show buyers exactly what they get — home page, dashboard, mobile view…";
+  }
+  async function addScreenshots(fileList) {
+    const files = Array.from(fileList || []).filter((f) => f.type.startsWith("image/"));
+    if (!files.length) { setMsg("#sellMsg", "Please choose image files (JPG, PNG…).", "err"); return; }
+    for (const file of files) {
+      if (sellImages.length >= 5) {
+        setMsg("#sellMsg", "Maximum 5 screenshots per listing.", "err");
+        break;
+      }
+      try {
+        sellImages.push(await compressImage(file));
+      } catch (e) {
+        setMsg("#sellMsg", "One image could not be read — try another file.", "err");
+      }
+      renderShotPreviews(); updateShotHint();
+    }
+  }
+  $("#sShots").addEventListener("change", (e) => {
+    addScreenshots(e.target.files);
+    e.target.value = ""; /* allow re-picking the same file */
+  });
+  const shotDrop = $("#shotDrop");
+  ["dragenter", "dragover"].forEach((ev) => shotDrop.addEventListener(ev, (e) => {
+    e.preventDefault(); shotDrop.classList.add("dragging");
+  }));
+  ["dragleave", "drop"].forEach((ev) => shotDrop.addEventListener(ev, (e) => {
+    e.preventDefault(); shotDrop.classList.remove("dragging");
+  }));
+  shotDrop.addEventListener("drop", (e) => addScreenshots(e.dataTransfer.files));
+
+  function renderCodeFile() {
+    const el = $("#codeFileName");
+    if (!sellCodeFile) { el.classList.add("hidden"); el.innerHTML = ""; return; }
+    el.classList.remove("hidden");
+    el.innerHTML = "📦 <b>" + esc(sellCodeFile.name) + "</b> · " + fmtSize(sellCodeFile.size) +
+      ' <button class="btn btn-ghost btn-sm" id="codeFileRemove" type="button">✕ Remove</button>';
+    $("#codeFileRemove").addEventListener("click", () => {
+      sellCodeFile = null; $("#sCodeFile").value = ""; renderCodeFile();
+    });
+  }
+  $("#sCodeFile").addEventListener("change", (e) => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = "";
+    if (!file) return;
+    if (!/\.(zip|html|rar|7z)$/i.test(file.name)) {
+      setMsg("#sellMsg", "Code file must be a .zip, .html, .rar or .7z file.", "err");
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      setMsg("#sellMsg", "Code file must be under 8 MB.", "err");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      sellCodeFile = {
+        name: file.name, size: file.size,
+        data_base64: String(reader.result).split(",")[1] || ""
+      };
+      renderCodeFile();
+      setMsg("#sellMsg", "", "");
+    };
+    reader.onerror = () => setMsg("#sellMsg", "Code file could not be read — try again.", "err");
+    reader.readAsDataURL(file);
   });
 
   $("#sellForm").addEventListener("submit", async (e) => {
@@ -655,10 +850,18 @@
       payment_method: $("#sPayMethod").value,
       payment_account: $("#sPayAccount").value.trim(),
       payment_name: $("#sPayName").value.trim(),
-      html: $("#sHtml").value, css: $("#sCss").value, js: $("#sJs").value
+      images: sellImages.slice(),
+      code_file: sellCodeFile
+        ? { name: sellCodeFile.name, data_base64: sellCodeFile.data_base64 }
+        : null
     };
-    if (!payload.title || !payload.price_usd || !payload.html.trim()) {
-      setMsg("#sellMsg", "Please add a title, your price and at least some HTML code.", "err");
+    if (!payload.title || !payload.price_usd) {
+      setMsg("#sellMsg", "Please add a title and your price.", "err");
+      return;
+    }
+    if (!payload.images.length) {
+      setMsg("#sellMsg", "Add at least 1 screenshot — buyers need to see your code.", "err");
+      $("#shotDrop").scrollIntoView({ behavior: "smooth", block: "center" });
       return;
     }
     if (!payload.seller_contact || !payload.payment_account || !payload.payment_name) {
@@ -694,19 +897,40 @@
       toast("🎉 Live — " + price(published) + " • " + published.title);
       loadNotifications();
     } else {
+      /* DB down / API unreachable: save on this device. Screenshots are
+         big for localStorage — keep them if they fit, else cover only,
+         else none. The code file is never stored locally. */
       const local = Object.assign({}, payload, {
         id: "local-" + Date.now(), user_id: currentUser.id, rating: null, sales: 0,
-        tags: ["Your listing"], created_at: new Date().toISOString()
+        tags: ["Your listing"], created_at: new Date().toISOString(),
+        cover_image: payload.images[0] || null, image_count: payload.images.length
       });
+      delete local.code_file;
       localListings.unshift(local);
-      try { localStorage.setItem("codemen_my", JSON.stringify(localListings)); } catch (err) {}
-      setMsg("#sellMsg", "Saved on this device ✓ — public publishing opens very soon, and your listing is already showing in the marketplace above.", "ok");
+      let savedNote = "";
+      try {
+        localStorage.setItem("codemen_my", JSON.stringify(localListings));
+      } catch (err) {
+        local.images = payload.images.slice(0, 1);
+        local.image_count = local.images.length;
+        try {
+          localStorage.setItem("codemen_my", JSON.stringify(localListings));
+          savedNote = " (cover screenshot only — device storage is full)";
+        } catch (err2) {
+          local.images = []; local.cover_image = null; local.image_count = 0;
+          try { localStorage.setItem("codemen_my", JSON.stringify(localListings)); } catch (err3) {}
+          savedNote = " (without screenshots — device storage is full)";
+        }
+      }
+      setMsg("#sellMsg", "Saved on this device ✓" + savedNote +
+        " — public publishing opens very soon, and your listing is already showing in the marketplace above.", "ok");
       toast("✨ Listing saved — publishing opens soon");
     }
     e.target.reset();
+    sellImages = []; sellCodeFile = null;
+    renderShotPreviews(); updateShotHint(); renderCodeFile();
     $("#sSeller").value = currentUser.name || "";
     $("#sPayName").value = currentUser.name || "";
-    $("#sellFrame").srcdoc = "";
     activeCat = "all"; query = ""; $("#searchInput").value = "";
     document.querySelectorAll(".cat").forEach((c) => c.classList.toggle("active", c.dataset.cat === "all"));
     render(); renderMyListings();
