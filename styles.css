@@ -450,3 +450,7 @@ footer{border-top:1px solid var(--line);margin-top:90px;background:var(--bg2)}
   #signOutBtn{padding:8px 10px;font-size:13px}
 }
 @media (max-width:640px){.sell-long{display:none}}
+
+/* hero slogan */
+.slogan{font-family:"Sora",sans-serif;font-weight:700;font-size:clamp(17px,2.6vw,22px);letter-spacing:.2px;color:var(--text);margin:14px 0 4px}
+.slogan span{color:var(--accent);font-family:"Noto Serif Ethiopic",serif}
