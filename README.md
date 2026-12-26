@@ -1,42 +1,54 @@
 # CodeMen — Buy & Sell Website Code
 
-Code marketplace by **KEDRE TECH** — Turning Ideas Into Digital Solutions.
+Code marketplace by **KEDRE TECH** — https://codemen.cv
 
-- Buy ready-made website code (HTML + CSS + JS) with a **live demo** before you pay
-- Every listing shows a screenshot-style live preview (the demo really runs)
-- Sellers set their **own price** and publish instantly from the Sell form
-- Payments via **Stripe** (Payment Links)
+- Buy ready-made website code (HTML + CSS + JS) — **live demo first**, pay second
+- Sellers publish their own code at **their own USD price**
+- Buy via the seller's **Stripe Payment Link**, or send an order (name + phone)
+- Playground: paste HTML/CSS/JS, run it live, download as one `.html`
 
-## Live site
+## Stack
 
-Target: **https://codemen.cv** (Vercel project `codemen`)
+- **Frontend:** static `index.html` + `styles.css` + `app.js` (no build step)
+- **Backend:** Vercel serverless functions in `api/`
+  - `GET /api/listings` — list/search (`?q=`) / filter (`?category=`)
+  - `POST /api/listings` — publish a listing (validated, code size capped)
+  - `POST /api/orders` — buyer order/inquiry, saved to DB
+- **Database:** Neon Postgres via `@neondatabase/serverless`
+  - Tables `listings` and `orders` are created on first use
+  - The 6 starter listings from `seed.json` are inserted if the table is empty
+- **No DB yet?** `GET /api/listings` serves the seed listings read-only and
+  writes return `503`; the frontend falls back gracefully (seller listings
+  save to localStorage with a "publishing opens soon" notice).
 
-## Deploy on Vercel
+## Deploy (Vercel)
 
-1. Vercel Dashboard → Add New → Project → Import this repo (`kedretech-cmd/codemen`)
-2. Framework: **Other** (static site, no build step) — root files `index.html`, `styles.css`, `app.js`
-3. Deploy. The project name `codemen` gives `codemen.cv`.
+1. Import the repo as project `codemen` (framework: Other, no build command).
+2. Add the **Neon** integration (or set `DATABASE_URL` manually) in the
+   Vercel project — this enables publishing + orders for everyone.
+3. Attach domain `codemen.cv` and set the DNS records Vercel shows.
+4. Redeploy. Tables + seed listings appear automatically on first API call.
 
-## Stripe setup (2 minutes, in the Stripe Dashboard)
+## Stripe
 
-Stripe Dashboard → **Payment Links** → Create payment link → pick the product
-and price → Copy link → paste it:
-
-- For a seed listing: add it in `app.js` → `STRIPE_LINKS` (e.g. `"landing-business": "https://buy.stripe.com/..."`), redeploy.
-- For a seller listing: paste the link in the **Sell form** field “Stripe Payment Link”.
-
-Until a link is set, the Buy button shows the buyer how to contact the seller /
-KEDRE TECH (Telegram @kedres, 0982923434) instead of a dead checkout.
+Sellers paste their own Stripe Payment Link (`https://buy.stripe.com/…`)
+in the Sell form — the Buy button then goes straight to Stripe checkout.
+Listings without a link use the order form + Telegram/phone follow-up.
+No fake checkout anywhere.
 
 ## Files
 
-- `index.html` — marketplace, playground, sell form, Stripe + FAQ sections
-- `styles.css` — white / green / black KEDRE TECH theme
-- `app.js` — listings, live-demo iframes, search/filter/sort, sell form (localStorage)
+- `index.html` — hero, marketplace, how-it-works, playground, sell form, FAQ
+- `styles.css` — premium dark theme (charcoal + lime), fully responsive
+- `app.js` — marketplace logic, demo modals, buy/order flow, sell + playground
+- `seed.json` — the 6 starter listings (also the API/DB seed source)
+- `api/_db.js` — Neon connection, schema creation, seeding
+- `api/listings.js`, `api/orders.js` — API routes
+- `robots.txt`, `sitemap.xml` — SEO
 
 ## Contacts
 
 - Website: https://kedre.tech
-- Phone: 0982923434
 - Telegram: @kedres
 - Email: kedretech@gmail.com
+- Phone: 0982923434

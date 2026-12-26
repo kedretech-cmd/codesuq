@@ -4,89 +4,110 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CodeMen — Buy &amp; Sell Website Code | HTML • CSS • JS</title>
-<meta name="description" content="CodeMen by KEDRE TECH — buy and sell ready-made website code. Every listing has a live demo, real HTML/CSS/JS source and secure Stripe checkout.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2300a651'/%3E%3Ctext x='32' y='42' font-size='28' font-family='monospace' font-weight='bold' fill='white' text-anchor='middle'%3E%3C/%3E%3C/text%3E%3C/svg%3E">
+<meta name="description" content="CodeMen by KEDRE TECH — the marketplace for ready-made website code. See every HTML, CSS &amp; JavaScript listing running live before you buy, or sell your own code at your own price.">
+<link rel="canonical" href="https://codemen.cv/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CodeMen">
+<meta property="og:title" content="CodeMen — Buy &amp; Sell Website Code | HTML • CSS • JS">
+<meta property="og:description" content="See the code running live before you buy. Ready-made landing pages, dashboards, shops and portfolios — or sell your own code at your own price.">
+<meta property="og:url" content="https://codemen.cv/">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="CodeMen — Buy &amp; Sell Website Code">
+<meta name="twitter:description" content="Live-demo marketplace for HTML, CSS &amp; JavaScript website code, by KEDRE TECH.">
+<meta name="theme-color" content="#0a0c0e">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230a0c0e'/%3E%3Ctext x='32' y='43' font-size='27' font-family='monospace' font-weight='bold' fill='%23b6f34a' text-anchor='middle'%3E%3C/%3E%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Noto+Serif+Ethiopic:wght@500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  "name": "CodeMen",
+  "url": "https://codemen.cv/",
+  "description": "Marketplace to buy and sell ready-made website code (HTML, CSS, JavaScript) with a live demo on every listing.",
+  "publisher": {
+    "@type": "Organization",
+    "name": "KEDRE TECH",
+    "url": "https://kedre.tech",
+    "email": "kedretech@gmail.com",
+    "telephone": "+251982923434"
+  }
+}
+</script>
 </head>
 <body>
 
 <header class="topbar">
   <div class="wrap topbar-in">
-    <a class="brand" href="#top">
+    <a class="brand" href="#top" aria-label="CodeMen home">
       <span class="brand-mark">&lt;/&gt;</span>
-      <span class="brand-name">Code<span>Suq</span></span>
+      <span class="brand-name">Code<em>Men</em></span>
       <span class="brand-by">by KEDRE TECH</span>
     </a>
     <nav class="nav">
       <a href="#market">Marketplace</a>
-      <a href="#playground">Live Demo</a>
-      <a href="#sell">Sell Code</a>
+      <a href="#playground">Playground</a>
       <a href="#how">How it works</a>
     </nav>
-    <div class="top-actions">
-      <button class="btn btn-ghost" id="myListingsBtn" type="button">My listings <b id="myCount">0</b></button>
-      <a class="btn btn-dark" href="#sell">+ Sell your code</a>
-    </div>
+    <a class="btn btn-accent btn-sm" href="#sell">+ Sell your code</a>
   </div>
 </header>
 
 <main id="top">
-  <!-- HERO -->
-  <section class="hero wrap">
-    <div class="hero-copy">
-      <span class="pill">🛒 Ethiopia's code marketplace • Secure payments by <b>Stripe</b></span>
-      <h1>Buy website code.<br><span class="green">See it running first.</span></h1>
-      <p class="lead">Every listing on CodeMen is real <b>HTML, CSS &amp; JavaScript</b> — with a live demo, a screenshot-style preview and the full source after you pay. No surprises, no broken files.</p>
-      <p class="lead-am">የዌብሳይት ኮድ ይግዙ እና ይሽጡ — HTML • CSS • JS • በ Stripe ደህንነቱ በተጠበቀ ክፍያ</p>
-      <div class="hero-cta">
-        <a class="btn btn-green btn-lg" href="#market">Browse the marketplace ↓</a>
-        <a class="btn btn-outline btn-lg" href="#playground">▶ Try the live demo</a>
-      </div>
-      <div class="hero-stats">
-        <div><b id="statListings">6</b><span>ready listings</span></div>
-        <div><b>100%</b><span>live demo before you pay</span></div>
-        <div><b>Stripe</b><span>secure checkout</span></div>
-        <div><b>24h</b><span>code delivery</span></div>
-      </div>
-    </div>
-    <div class="hero-demo">
-      <div class="browser">
-        <div class="browser-bar"><i></i><i></i><i></i><span>codemen.cv — live preview</span></div>
-        <iframe id="heroFrame" title="Live demo preview" sandbox="allow-scripts"></iframe>
-      </div>
-      <p class="hero-demo-cap">▲ This is a <b>real running demo</b> — the same code you buy. Click any listing to open its demo full-screen.</p>
-    </div>
-  </section>
 
-  <!-- TRUST BAR -->
-  <section class="trust wrap">
-    <span>✓ Live demo on every listing</span>
-    <span>✓ Full HTML • CSS • JS source</span>
-    <span>✓ Pay securely with Stripe</span>
-    <span>✓ Seller sets their own price</span>
-    <span>✓ Built by KEDRE TECH</span>
+  <!-- HERO -->
+  <section class="hero">
+    <div class="hero-glow" aria-hidden="true"></div>
+    <div class="wrap hero-grid">
+      <div class="hero-copy">
+        <span class="pill"><span class="dot"></span> Live-demo code marketplace</span>
+        <h1>Buy website code.<br><span class="accent">See it running first.</span></h1>
+        <p class="lead">Real <b>HTML, CSS &amp; JavaScript</b> you can click, test and explore before you pay a cent. Landing pages, dashboards, shops, portfolios — ready to drop into your project.</p>
+        <p class="lead-am" lang="am">የዌብሳይት ኮድ ይግዙ እና ይሽጡ — ከመግዛትዎ በፊት ህያው ዴሞውን ይመልከቱ</p>
+        <div class="hero-cta">
+          <a class="btn btn-accent btn-lg" href="#market">Browse code ↓</a>
+          <a class="btn btn-ghost btn-lg" href="#sell">Sell yours — set your price</a>
+        </div>
+        <ul class="hero-points">
+          <li><b id="statListings">6</b> listings live now</li>
+          <li>Demo before payment</li>
+          <li>Full source included</li>
+        </ul>
+      </div>
+      <div class="hero-demo">
+        <div class="window">
+          <div class="window-bar"><i></i><i></i><i></i><span>codemen.cv — live demo</span><b class="live-tag">● LIVE</b></div>
+          <iframe id="heroFrame" title="Live demo preview" sandbox="allow-scripts"></iframe>
+        </div>
+        <p class="hero-cap">This is a real listing, running live. Every card below works the same way.</p>
+      </div>
+    </div>
   </section>
 
   <!-- MARKETPLACE -->
-  <section class="wrap" id="market">
+  <section class="wrap section" id="market">
     <div class="sec-head">
       <div>
-        <h2>Marketplace</h2>
-        <p>Click a card to see the live demo and the full code. <b>Buy</b> pays securely through Stripe.</p>
+        <p class="eyebrow">Marketplace</p>
+        <h2>Fresh code, ready to ship</h2>
+        <p class="sec-sub">Tap a card for the full live demo and source preview. One tap on <b>Buy</b> — done.</p>
       </div>
       <div class="market-tools">
-        <input id="searchInput" type="search" placeholder="Search code… e.g. landing, dashboard" aria-label="Search listings">
+        <label class="search">
+          <span aria-hidden="true">⌕</span>
+          <input id="searchInput" type="search" placeholder="Search landing, dashboard, shop…" aria-label="Search listings">
+        </label>
         <select id="sortSelect" aria-label="Sort listings">
           <option value="popular">Most popular</option>
+          <option value="newest">Newest first</option>
           <option value="price-low">Price: low → high</option>
           <option value="price-high">Price: high → low</option>
-          <option value="newest">Newest</option>
         </select>
       </div>
     </div>
-    <div class="cats" id="catRow">
+    <div class="cats" id="catRow" role="tablist" aria-label="Categories">
       <button class="cat active" data-cat="all" type="button">All</button>
       <button class="cat" data-cat="Landing Pages" type="button">Landing Pages</button>
       <button class="cat" data-cat="Dashboards" type="button">Dashboards</button>
@@ -94,59 +115,66 @@
       <button class="cat" data-cat="Portfolios" type="button">Portfolios</button>
       <button class="cat" data-cat="Forms & UI" type="button">Forms &amp; UI</button>
     </div>
-    <div class="grid" id="grid"></div>
-    <p class="empty hidden" id="emptyMsg">No listings match that search yet — try another word, or <a href="#sell">sell your own code</a>.</p>
+    <div class="grid" id="grid" aria-live="polite"></div>
+    <p class="empty hidden" id="emptyMsg">Nothing matches that yet. Try another word — or <a href="#sell">be the first to sell it</a>.</p>
+    <p class="db-note hidden" id="dbNote"></p>
+  </section>
+
+  <!-- HOW IT WORKS -->
+  <section class="wrap section" id="how">
+    <p class="eyebrow">How it works</p>
+    <h2>Demo first. Pay second. Ship today.</h2>
+    <div class="steps">
+      <div class="step"><span class="step-n">01</span><h3>See it running</h3><p>Every listing is a live, clickable demo — not a screenshot. What you test is exactly what you get.</p></div>
+      <div class="step"><span class="step-n">02</span><h3>Buy in one tap</h3><p>Pay securely through the seller's Stripe checkout, or send a quick order and we reply fast on Telegram.</p></div>
+      <div class="step"><span class="step-n">03</span><h3>Get the full source</h3><p>Complete HTML, CSS &amp; JS files, clean and commented where it matters. Drop them into your project.</p></div>
+      <div class="step"><span class="step-n">04</span><h3>Sell your own</h3><p>Paste your code, set your own USD price, publish. Your demo sells for you, 24/7.</p></div>
+    </div>
   </section>
 
   <!-- PLAYGROUND -->
-  <section class="play wrap" id="playground">
+  <section class="wrap section" id="playground">
     <div class="sec-head">
       <div>
-        <h2>Live demo playground</h2>
-        <p>Paste any HTML, CSS and JS — press <b>Run demo</b> and watch it run instantly. This is exactly how every listing's demo works.</p>
+        <p class="eyebrow">Playground</p>
+        <h2>Try code right here</h2>
+        <p class="sec-sub">Paste HTML, CSS &amp; JS and press <b>Run</b> — this is exactly how every listing demo works.</p>
       </div>
-      <button class="btn btn-dark" id="runBtn" type="button">▶ Run demo</button>
+      <button class="btn btn-accent" id="runBtn" type="button">▶ Run demo</button>
     </div>
     <div class="play-grid">
       <div class="editors">
-        <label>HTML<textarea id="edHtml" spellcheck="false">&lt;h1&gt;Hello, CodeMen! 👋&lt;/h1&gt;
+        <label class="editor"><span>HTML</span><textarea id="edHtml" spellcheck="false">&lt;h1&gt;Hello, CodeMen! 👋&lt;/h1&gt;
 &lt;p&gt;Edit this code, then press &lt;b&gt;Run demo&lt;/b&gt;.&lt;/p&gt;
-&lt;button id="hi" onclick="sayHi()"&gt;Click me&lt;/button&gt;
+&lt;button onclick="sayHi()"&gt;Click me&lt;/button&gt;
 &lt;p id="out"&gt;&lt;/p&gt;</textarea></label>
-        <label>CSS<textarea id="edCss" spellcheck="false">body{font-family:Arial,sans-serif;text-align:center;padding:40px;background:#f0fdf4;color:#111}
-h1{color:#00a651}
-button{background:#00a651;color:#fff;border:0;padding:12px 22px;border-radius:10px;font-size:16px;cursor:pointer}
-button:hover{background:#008f46}</textarea></label>
-        <label>JavaScript<textarea id="edJs" spellcheck="false">function sayHi(){
-  document.getElementById('out').textContent = '🎉 It works! Your JS is running live.';
+        <label class="editor"><span>CSS</span><textarea id="edCss" spellcheck="false">body{font-family:Arial,sans-serif;text-align:center;padding:44px 20px;background:#0a0c0e;color:#f4f6f8}
+h1{color:#b6f34a}
+button{background:#b6f34a;color:#0a0c0e;border:0;padding:13px 26px;border-radius:12px;font-size:16px;font-weight:700;cursor:pointer}</textarea></label>
+        <label class="editor"><span>JavaScript</span><textarea id="edJs" spellcheck="false">function sayHi(){
+  document.getElementById('out').textContent = '🎉 It works — your JS is running live.';
 }</textarea></label>
         <div class="play-actions">
-          <button class="btn btn-green" id="runBtn2" type="button">▶ Run demo</button>
-          <button class="btn btn-outline" id="dlBtn" type="button">⬇ Download as .html</button>
+          <button class="btn btn-accent" id="runBtn2" type="button">▶ Run demo</button>
+          <button class="btn btn-ghost" id="dlBtn" type="button">⬇ Download .html</button>
           <button class="btn btn-ghost" id="copyBtn" type="button">Copy full code</button>
         </div>
       </div>
-      <div class="preview-col">
-        <div class="browser">
-          <div class="browser-bar"><i></i><i></i><i></i><span>live preview — your code, running</span></div>
-          <iframe id="playFrame" title="Playground preview" sandbox="allow-scripts"></iframe>
-        </div>
-        <p class="hint">The preview runs in a safe sandbox — your code never leaves this page until you download or publish it.</p>
+      <div class="window play-window">
+        <div class="window-bar"><i></i><i></i><i></i><span>your code, running</span><b class="live-tag">● LIVE</b></div>
+        <iframe id="playFrame" title="Playground preview" sandbox="allow-scripts"></iframe>
       </div>
     </div>
   </section>
 
   <!-- SELL -->
-  <section class="wrap sell" id="sell">
-    <div class="sec-head">
-      <div>
-        <h2>Sell your code — you set the price</h2>
-        <p>Fill the form, paste your HTML, CSS &amp; JS, watch the live preview, then publish. Your listing appears in the marketplace instantly. Buyers pay through <b>Stripe</b> — paste your Stripe Payment Link and the Buy button goes straight to Stripe checkout.</p>
-      </div>
-    </div>
+  <section class="wrap section" id="sell">
+    <p class="eyebrow">Sell on CodeMen</p>
+    <h2>Your code. Your price.</h2>
+    <p class="sec-sub">Publish in a minute. Buyers see your live demo, then pay through your Stripe Payment Link — or order directly and you close the sale.</p>
     <form class="sell-grid" id="sellForm">
       <div class="sell-fields">
-        <label>Listing title *<input id="sTitle" required maxlength="70" placeholder="e.g. Modern Restaurant Landing Page"></label>
+        <label>Listing title *<input id="sTitle" required maxlength="100" placeholder="e.g. Modern Restaurant Landing Page"></label>
         <div class="two">
           <label>Category *
             <select id="sCat">
@@ -154,94 +182,76 @@ button:hover{background:#008f46}</textarea></label>
               <option>Portfolios</option><option>Forms &amp; UI</option>
             </select>
           </label>
-          <label>Your price (USD) * — you decide
-            <input id="sPrice" type="number" min="1" max="999" step="1" required placeholder="e.g. 19">
+          <label>Your price (USD) *
+            <input id="sPrice" type="number" min="1" max="9999" step="1" required placeholder="e.g. 19">
           </label>
         </div>
-        <label>Your name / seller name *<input id="sSeller" required maxlength="40" placeholder="e.g. Kedre"></label>
-        <label>Contact (Telegram or WhatsApp) *<input id="sContact" required maxlength="60" placeholder="e.g. @kedres or 0982923434"></label>
-        <label>Short description *<textarea id="sDesc" required maxlength="220" rows="3" placeholder="What does this code do? What is inside?"></textarea></label>
-        <label>Stripe Payment Link (optional — makes Buy go to Stripe)
-          <input id="sStripe" type="url" placeholder="https://buy.stripe.com/… — create it in your Stripe Dashboard → Payment Links">
+        <div class="two">
+          <label>Your name *<input id="sSeller" required maxlength="60" placeholder="e.g. Kedre"></label>
+          <label>Contact *<input id="sContact" required maxlength="80" placeholder="@telegram or phone"></label>
+        </div>
+        <label>Short description<textarea id="sDesc" maxlength="500" rows="3" placeholder="What does this code do? What's inside?"></textarea></label>
+        <label>Stripe Payment Link <span class="opt">(optional — Buy goes straight to Stripe)</span>
+          <input id="sStripe" type="url" placeholder="https://buy.stripe.com/…">
         </label>
-        <p class="hint">No Stripe link yet? Publish anyway — buyers will contact you, and KEDRE TECH can create the Stripe link for you. <a href="#stripe-help">How to create one in 2 minutes ↓</a></p>
-        <button class="btn btn-green btn-lg" type="submit">🚀 Publish my listing</button>
-        <p class="hint" id="sellMsg"></p>
+        <button class="btn btn-accent btn-lg btn-block" id="publishBtn" type="submit">Publish my listing →</button>
+        <p class="form-msg" id="sellMsg" role="status"></p>
       </div>
       <div class="sell-code">
-        <label>HTML<textarea id="sHtml" spellcheck="false" placeholder="&lt;h1&gt;Your page HTML here…&lt;/h1&gt;"></textarea></label>
-        <label>CSS<textarea id="sCss" spellcheck="false" placeholder="body { … }"></textarea></label>
-        <label>JavaScript<textarea id="sJs" spellcheck="false" placeholder="// your JS here (optional)"></textarea></label>
-        <button class="btn btn-outline" id="sPreviewBtn" type="button">👁 Preview my listing</button>
-        <div class="browser small">
-          <div class="browser-bar"><i></i><i></i><i></i><span>your listing preview</span></div>
+        <label class="editor"><span>HTML *</span><textarea id="sHtml" spellcheck="false" placeholder="&lt;h1&gt;Your page HTML…&lt;/h1&gt;"></textarea></label>
+        <label class="editor"><span>CSS</span><textarea id="sCss" spellcheck="false" placeholder="body { … }"></textarea></label>
+        <label class="editor"><span>JavaScript</span><textarea id="sJs" spellcheck="false" placeholder="// optional"></textarea></label>
+        <div class="window sell-window">
+          <div class="window-bar"><i></i><i></i><i></i><span>buyer's view — live preview</span></div>
           <iframe id="sellFrame" title="Seller preview" sandbox="allow-scripts"></iframe>
         </div>
       </div>
     </form>
   </section>
 
-  <!-- HOW + STRIPE -->
-  <section class="wrap how" id="how">
-    <h2>How CodeMen works</h2>
-    <div class="steps">
-      <div class="step"><b>1</b><h3>Browse &amp; preview</h3><p>Every listing shows a live screenshot-style demo. Open it, click around — the code really runs.</p></div>
-      <div class="step"><b>2</b><h3>Pay securely with Stripe</h3><p>Press Buy — Stripe checkout takes your card safely. KEDRE TECH never sees your card number.</p></div>
-      <div class="step"><b>3</b><h3>Get the full code</h3><p>After payment you receive the complete HTML, CSS &amp; JS files — ready to use on your own website.</p></div>
-      <div class="step"><b>4</b><h3>Sell your own code</h3><p>You set the price. Paste your code, publish, and buyers pay you through Stripe.</p></div>
-    </div>
-    <div class="stripe-box" id="stripe-help">
-      <div>
-        <h3>💳 Payments by Stripe</h3>
-        <p>CodeMen checkout runs on <b>Stripe</b> — the same payment system used by millions of online stores. Card payments are encrypted and processed by Stripe; sellers receive payouts to their Stripe account.</p>
-        <p><b>Sellers — create your payment link in 2 minutes:</b> Stripe Dashboard → <b>Payment Links</b> → Create payment link → pick your product &amp; price → Copy link → paste it in the Sell form above. Your Buy button will then go straight to Stripe.</p>
-      </div>
-      <div class="stripe-card">
-        <span class="stripe-logo">stripe</span>
-        <p>Secure checkout<br>Visa • Mastercard • Amex</p>
-        <p class="small">Powered by Stripe • KEDRE TECH merchant account</p>
-      </div>
-    </div>
-  </section>
-
   <!-- FAQ -->
-  <section class="wrap faq">
-    <h2>Questions</h2>
-    <details open><summary>What exactly do I get when I buy?</summary><p>The complete source code — HTML, CSS and JavaScript files — exactly as shown in the live demo. You can use it on your own website or project.</p></details>
-    <details><summary>Can I see the code before I pay?</summary><p>You see the full live demo running, plus a preview of the code structure. The complete downloadable source is delivered after Stripe payment, to protect sellers.</p></details>
-    <details><summary>How do I sell my code?</summary><p>Use the Sell form above: title, your own price in USD, your HTML/CSS/JS, and optionally your Stripe Payment Link. Your listing goes live immediately on this site.</p></details>
-    <details><summary>Who runs CodeMen?</summary><p>CodeMen is built and run by <b>KEDRE TECH</b> — Turning Ideas Into Digital Solutions. Website: kedre.tech • Phone: 0982923434 • Telegram: @kedres</p></details>
+  <section class="wrap section faq">
+    <p class="eyebrow">Questions</p>
+    <h2>Good to know</h2>
+    <details open><summary>What exactly do I get when I buy?</summary><p>The complete source — HTML, CSS and JavaScript files — exactly as shown in the live demo, ready to use in your own project.</p></details>
+    <details><summary>How do I pay?</summary><p>If the seller connected Stripe, Buy opens secure Stripe checkout. If not, send a quick order with your name and phone and KEDRE TECH / the seller replies with payment details.</p></details>
+    <details><summary>Can I sell my own code?</summary><p>Yes — use the Sell form above. You set the price in USD, paste your code, and your listing appears in the marketplace with a live demo.</p></details>
+    <details><summary>Who runs CodeMen?</summary><p><b>KEDRE TECH</b> in Addis Ababa — <a href="https://kedre.tech" target="_blank" rel="noopener">kedre.tech</a> • Telegram <a href="https://t.me/kedres" target="_blank" rel="noopener">@kedres</a> • 0982923434</p></details>
   </section>
 </main>
 
 <footer>
   <div class="wrap foot">
+    <div class="foot-brand">
+      <span class="brand-name">Code<em>Men</em></span>
+      <p>Buy &amp; sell website code — HTML • CSS • JS, demo first.</p>
+      <p class="am" lang="am">የዌብሳይት ኮድ ገበያ — ከመግዛትዎ በፊት ዴሞውን ይመልከቱ</p>
+    </div>
     <div>
-      <span class="brand-name">Code<span>Suq</span></span>
-      <p>Buy &amp; sell website code — HTML • CSS • JS.<br>የዌብሳይት ኮድ ገበያ — በ Stripe ደህንነቱ በተጠበቀ ክፍያ</p>
+      <b>Marketplace</b>
+      <a href="#market">Browse code</a>
+      <a href="#sell">Sell your code</a>
+      <a href="#playground">Playground</a>
+      <a href="#how">How it works</a>
     </div>
     <div>
       <b>KEDRE TECH</b>
-      <p>🌐 <a href="https://kedre.tech" target="_blank" rel="noopener">kedre.tech</a><br>
-      📞 0982923434<br>
-      💬 Telegram <a href="https://t.me/kedres" target="_blank" rel="noopener">@kedres</a><br>
-      ✉️ kedretech@gmail.com</p>
-    </div>
-    <div>
-      <b>CodeMen</b>
-      <p><a href="#market">Marketplace</a><br><a href="#playground">Live demo</a><br><a href="#sell">Sell code</a><br><a href="#how">How it works</a></p>
+      <a href="https://kedre.tech" target="_blank" rel="noopener">kedre.tech</a>
+      <a href="https://t.me/kedres" target="_blank" rel="noopener">Telegram @kedres</a>
+      <a href="mailto:kedretech@gmail.com">kedretech@gmail.com</a>
+      <span>📞 0982923434</span>
     </div>
   </div>
-  <p class="copy">© 2026 CodeMen • Developed by KEDRE TECH — Turning Ideas Into Digital Solutions • Secure payments by Stripe</p>
+  <p class="copy">© 2026 CodeMen • by KEDRE TECH — Turning Ideas Into Digital Solutions</p>
 </footer>
 
 <!-- DETAIL MODAL -->
-<div class="modal hidden" id="detailModal" role="dialog" aria-modal="true">
+<div class="modal hidden" id="detailModal" role="dialog" aria-modal="true" aria-labelledby="dTitle">
   <div class="modal-card">
     <button class="modal-x" id="detailClose" type="button" aria-label="Close">✕</button>
     <div class="modal-top">
-      <div class="browser">
-        <div class="browser-bar"><i></i><i></i><i></i><span id="dUrl">live demo</span></div>
+      <div class="window">
+        <div class="window-bar"><i></i><i></i><i></i><span id="dUrl">live demo</span><b class="live-tag">● LIVE</b></div>
         <iframe id="detailFrame" title="Listing live demo" sandbox="allow-scripts"></iframe>
       </div>
       <div class="modal-info">
@@ -250,42 +260,57 @@ button:hover{background:#008f46}</textarea></label>
         <p id="dDesc"></p>
         <p class="meta" id="dMeta"></p>
         <p class="price-big" id="dPrice"></p>
-        <button class="btn btn-green btn-lg" id="dBuy" type="button">💳 Buy now — pay with Stripe</button>
-        <button class="btn btn-outline" id="dDl" type="button">⬇ Download demo .html</button>
-        <p class="hint">After payment the seller sends the full source files. Questions? Telegram <a href="https://t.me/kedres" target="_blank" rel="noopener">@kedres</a></p>
+        <button class="btn btn-accent btn-lg btn-block" id="dBuy" type="button">Buy now →</button>
+        <button class="btn btn-ghost btn-block" id="dDl" type="button">⬇ Download demo .html</button>
+        <p class="hint">Full source is delivered after payment. Questions? <a href="https://t.me/kedres" target="_blank" rel="noopener">Telegram @kedres</a></p>
       </div>
     </div>
     <div class="tabs">
       <button class="tab active" data-tab="html" type="button">HTML</button>
       <button class="tab" data-tab="css" type="button">CSS</button>
       <button class="tab" data-tab="js" type="button">JavaScript</button>
-      <button class="btn btn-ghost tab-copy" id="copyTab" type="button">Copy this code</button>
+      <button class="btn btn-ghost btn-sm tab-copy" id="copyTab" type="button">Copy code</button>
     </div>
     <pre class="codeview"><code id="codeView"></code></pre>
   </div>
 </div>
 
-<!-- CHECKOUT MODAL -->
-<div class="modal hidden" id="buyModal" role="dialog" aria-modal="true">
+<!-- BUY / ORDER MODAL -->
+<div class="modal hidden" id="buyModal" role="dialog" aria-modal="true" aria-labelledby="buyTitle">
   <div class="modal-card small-card">
     <button class="modal-x" id="buyClose" type="button" aria-label="Close">✕</button>
-    <h3>💳 Secure checkout — Stripe</h3>
+    <h3 id="buyTitle">Buy this code</h3>
     <p id="buySummary"></p>
-    <div id="buyReady" class="hidden">
-      <p>You will be taken to <b>Stripe Checkout</b> to pay safely with your card. KEDRE TECH never sees your card number.</p>
-      <a class="btn btn-green btn-lg" id="buyGo" href="#" target="_blank" rel="noopener">Continue to Stripe →</a>
+
+    <div id="buyStripe" class="hidden">
+      <p class="muted">You'll pay securely on <b>Stripe Checkout</b>. CodeMen never sees your card number.</p>
+      <a class="btn btn-accent btn-lg btn-block" id="buyGo" href="#" target="_blank" rel="noopener">Continue to Stripe →</a>
     </div>
-    <div id="buyPending" class="hidden">
-      <p>⚠️ This seller has not connected a Stripe Payment Link yet.</p>
-      <p>To buy this code right now, contact the seller / KEDRE TECH and you will receive a Stripe payment link within 24 hours:</p>
-      <p class="buy-contacts" id="buyContacts"></p>
-      <a class="btn btn-dark" id="buyTelegram" href="https://t.me/kedres" target="_blank" rel="noopener">Message on Telegram @kedres</a>
+
+    <form id="orderForm" class="hidden">
+      <p class="muted">Send your order — we reply fast with payment &amp; delivery details.</p>
+      <label>Your name *<input id="oName" required maxlength="80" placeholder="e.g. Abebe Tesfaye" autocomplete="name"></label>
+      <label>Phone / WhatsApp *<input id="oPhone" required maxlength="25" placeholder="e.g. 0911 234 567" autocomplete="tel"></label>
+      <label>Message <span class="opt">(optional)</span><textarea id="oMsg" maxlength="500" rows="2" placeholder="Any question for the seller?"></textarea></label>
+      <button class="btn btn-accent btn-lg btn-block" id="orderBtn" type="submit">Send order →</button>
+      <p class="form-msg" id="orderMsg" role="status"></p>
+    </form>
+
+    <div id="buyDone" class="hidden">
+      <p class="done-big">✅ Order sent!</p>
+      <p class="muted" id="buyDoneText">We'll contact you shortly. Want it faster? Message us now:</p>
     </div>
-    <p class="hint">By buying you agree the code is for your own projects. Refunds: contact the seller within 7 days if the delivered code does not match the demo.</p>
+
+    <div class="buy-contacts">
+      <a class="btn btn-ghost" href="https://t.me/kedres" target="_blank" rel="noopener">💬 Telegram @kedres</a>
+      <a class="btn btn-ghost" href="tel:+251982923434">📞 0982923434</a>
+      <a class="btn btn-ghost" href="mailto:kedretech@gmail.com">✉️ Email</a>
+    </div>
+    <p class="hint" id="buySeller"></p>
   </div>
 </div>
 
-<div class="toast hidden" id="toast"></div>
+<div class="toast hidden" id="toast" role="status"></div>
 <script src="app.js"></script>
 </body>
 </html>
