@@ -7,8 +7,8 @@ Code marketplace by **KEDRE TECH** — https://codemen.cv
 - Sellers (ID-verified) publish at **their own USD price** and deliver
   **one ZIP up to 30MB** (uploaded browser → Vercel Blob, unlocked after
   the seller approves payment)
-- Buy via the seller's **Stripe Payment Link**, or send an order (name + phone)
-- Playground: paste HTML/CSS/JS, run it live, download as one `.html`
+- Buyers pay the seller's **Telebirr / CBE / USDT** account, send the
+  payment screenshot, and download after the seller approves
 
 ## Stack
 
@@ -34,18 +34,16 @@ Code marketplace by **KEDRE TECH** — https://codemen.cv
 3. Attach domain `codemen.cv` and set the DNS records Vercel shows.
 4. Redeploy. Tables + seed listings appear automatically on first API call.
 
-## Stripe
+## Payments
 
-Sellers paste their own Stripe Payment Link (`https://buy.stripe.com/…`)
-in the Sell form — the Buy button then goes straight to Stripe checkout.
-Listings without a link use the order form + Telegram/phone follow-up.
-No fake checkout anywhere.
+Telebirr / CBE / USDT only — each seller lists their own account, buyers
+pay it directly and send the screenshot for approval. No fake checkout.
 
 ## Files
 
-- `index.html` — hero, marketplace, how-it-works, playground, sell form, FAQ
+- `index.html` — hero, marketplace, how-it-works, sell form, FAQ
 - `styles.css` — premium dark theme (charcoal + lime), fully responsive
-- `app.js` — marketplace logic, demo modals, buy/order flow, sell + playground
+- `app.js` — marketplace logic, demo modals, buy/order flow, sell
 - `seed.json` — the 6 starter listings (also the API/DB seed source)
 - `api/_db.js` — Neon connection, schema creation, seeding
 - `api/listings.js`, `api/orders.js` — API routes

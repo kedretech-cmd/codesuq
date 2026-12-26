@@ -139,14 +139,8 @@ select:focus,input:focus,textarea:focus{border-color:var(--accent);box-shadow:0 
 .step h3{font-size:19px;margin:12px 0 8px}
 .step p{color:var(--muted);font-size:14.5px}
 
-/* playground + sell */
-.play-grid,.sell-grid{display:grid;grid-template-columns:1fr 1fr;gap:26px;align-items:start}
-.editors,.sell-code{display:flex;flex-direction:column;gap:16px}
-.editor{display:block}
-.editor span{display:block;font:700 12px var(--mono);letter-spacing:.12em;color:var(--accent);margin-bottom:8px}
-.editor textarea{font:13.5px/1.55 var(--mono);min-height:104px;resize:vertical;background:#0d1013}
-.play-actions{display:flex;gap:12px;flex-wrap:wrap}
-.play-window iframe{height:100%;min-height:480px}
+/* sell */
+.sell-grid{display:grid;grid-template-columns:1fr 1fr;gap:26px;align-items:start}
 .sell-fields{display:flex;flex-direction:column;gap:16px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:26px}
 .sell-fields label,#orderForm label{display:block;font-weight:600;font-size:14.5px}
 .sell-fields input,.sell-fields select,.sell-fields textarea,
@@ -156,7 +150,6 @@ select:focus,input:focus,textarea:focus{border-color:var(--accent);box-shadow:0 
 .form-msg{font-size:14.5px;min-height:22px}
 .form-msg.ok{color:var(--accent)}
 .form-msg.err{color:#ff8a7a}
-.sell-window iframe{height:260px}
 
 /* faq */
 .faq details{background:var(--card);border:1px solid var(--line);border-radius:var(--radius-sm);padding:18px 22px;margin-top:14px}
@@ -219,11 +212,10 @@ footer{border-top:1px solid var(--line);margin-top:90px;background:var(--bg2)}
 
 /* responsive — phone first checks */
 @media (max-width:960px){
-  .hero-grid,.play-grid,.sell-grid,.modal-top{grid-template-columns:1fr}
+  .hero-grid,.sell-grid,.modal-top{grid-template-columns:1fr}
   .hero{padding-top:48px}
   .window iframe{height:320px}
   .modal-top .window iframe{height:340px}
-  .play-window iframe{min-height:340px}
   .foot{grid-template-columns:1fr 1fr}
   .nav{display:none}
   .brand-by{display:none}
@@ -254,7 +246,6 @@ footer{border-top:1px solid var(--line);margin-top:90px;background:var(--bg2)}
 .pay-box{border:1px solid rgba(182,243,74,.35);border-radius:16px;padding:14px;margin:14px 0;background:rgba(182,243,74,.05)}
 .pay-amount{margin:0 0 10px;font-size:16px}
 .pay-amount b{color:#b6f34a}
-.pay-or{text-align:center;margin:10px 0 0}
 .pay-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;width:100%;text-align:left;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:10px 12px;margin:0 0 8px;cursor:pointer;color:inherit;font:inherit}
 .pay-row:hover{border-color:#b6f34a}
 .pay-name{font-weight:700;min-width:118px}
