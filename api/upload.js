@@ -5,6 +5,10 @@
    The file never passes through this function, so the serverless
    payload limit does not apply at 30MB.
 
+   The Blob store is PRIVATE: the client uploads with
+   access:'private' (@vercel/blob v3), and buyers later download via
+   a short-lived signed URL minted by GET /api/code after approval —
+   the stored URL alone never downloads.
    Flow (sell form): upload() from @vercel/blob/client -> this endpoint
    (blob.generate-client-token, auth + verified-seller checked here)
    -> browser PUTs the ZIP to Blob -> Vercel calls back
@@ -74,8 +78,8 @@ module.exports = async (req, res) => {
             "application/octet-stream"
           ],
           maximumSizeInBytes: MAX_ZIP_BYTES,
-          /* Unguessable URL: the ZIP link is only released to a buyer
-             after seller approval (GET /api/code), never listed publicly. */
+          /* Private blob + random suffix: no public download at all;
+             GET /api/code signs a 1-hour URL only after approval. */
           addRandomSuffix: true,
           tokenPayload: JSON.stringify({
             userId: authedUser ? authedUser.id : null

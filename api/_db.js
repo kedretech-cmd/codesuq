@@ -113,6 +113,11 @@ function ensureSchema(sql) {
         sql`ALTER TABLE listings ADD COLUMN IF NOT EXISTS zip_url TEXT`,
         sql`ALTER TABLE listings ADD COLUMN IF NOT EXISTS zip_name TEXT`,
         sql`ALTER TABLE listings ADD COLUMN IF NOT EXISTS zip_size BIGINT`,
+        /* Blob store is PRIVATE: zip_url alone cannot download.
+           zip_pathname is the blob pathname used to mint a short-lived
+           signed download URL in GET /api/code after approval.
+           Never exposed publicly, same as zip_url. */
+        sql`ALTER TABLE listings ADD COLUMN IF NOT EXISTS zip_pathname TEXT`,
         /* Category expansion (HTML/CSS/JS-only -> any code/software):
            remap pre-expansion rows onto the new category set.
            Idempotent — after the first run no old names remain. */

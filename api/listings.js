@@ -114,11 +114,14 @@ function validateCoverThumb(b) {
 
 /* Validate the required delivery ZIP (any code, software, plugin or
    mobile app code — one .zip, max 30MB). The browser uploads it
-   straight to Vercel Blob (POST /api/upload issues the token), so the
-   publish body only carries the resulting URL + name + size.
-   The URL must be an https Vercel Blob URL — sellers cannot point a
-   listing at an arbitrary external file. Returns
-   { zip_url, zip_name, zip_size } or an error string. */
+   straight to the PRIVATE Vercel Blob store (POST /api/upload issues
+   the token), so the publish body only carries the resulting URL +
+   pathname + name + size. The URL must be an https Vercel Blob URL
+   (private or public host) — sellers cannot point a listing at an
+   arbitrary external file. zip_pathname (from the upload result) is
+   what GET /api/code signs into a short-lived download URL after
+   approval; derived from the URL path when not sent.
+   Returns { zip_url, zip_pathname, zip_name, zip_size } or error. */
 function validateZip(b) {
   const url = String(b.zip_url || "").trim();
   if (!url)
@@ -126,9 +129,18 @@ function validateZip(b) {
   let u;
   try { u = new URL(url); } catch { return "ZIP upload did not finish — please publish again."; }
   if (u.protocol !== "https:" ||
-      !(u.hostname.endsWith(".public.blob.vercel-storage.com") ||
+      !(u.hostname.endsWith(".private.blob.vercel-storage.com") ||
+        u.hostname.endsWith(".public.blob.vercel-storage.com") ||
         u.hostname.endsWith(".blob.vercel-storage.com")))
     return "ZIP must be uploaded through CodeMen — please publish again.";
+  let pathname = String(b.zip_pathname || "").trim().replace(/^\/+/, "");
+  if (!pathname) {
+    try { pathname = decodeURIComponent(u.pathname).replace(/^\/+/, ""); }
+    catch { pathname = u.pathname.replace(/^\/+/, ""); }
+  }
+  if (!pathname || pathname.length > 300 ||
+      pathname.split("/").includes("..") || !/\.zip$/i.test(pathname))
+    return "ZIP upload did not finish — please publish again.";
   const rawName = String(b.zip_name || "").split(/[\\/]/).pop().trim();
   if (!/\.zip$/i.test(rawName))
     return "Delivery file must be a .zip file.";
@@ -138,7 +150,7 @@ function validateZip(b) {
     return "ZIP size is missing — please publish again.";
   if (size > MAX_ZIP_BYTES)
     return "ZIP must be 30 MB or smaller.";
-  return { zip_url: url, zip_name: name, zip_size: size };
+  return { zip_url: url, zip_pathname: pathname, zip_name: name, zip_size: size };
 }
 
 /* Validate the optional legacy code file delivered after approval
@@ -203,7 +215,8 @@ function validateListing(b, user) {
     title, category: b.category, price_usd: Math.round(price * 100) / 100,
     seller_name: seller, seller_contact: contact, description: desc,
     stripe_link: stripe, html, css, js, images, cover_thumb: coverThumb,
-    zip_url: zip.zip_url, zip_name: zip.zip_name, zip_size: zip.zip_size,
+    zip_url: zip.zip_url, zip_pathname: zip.zip_pathname,
+    zip_name: zip.zip_name, zip_size: zip.zip_size,
     code_file: codeFile, ...pay
   };
 }
@@ -302,12 +315,12 @@ module.exports = async (req, res) => {
         INSERT INTO listings (user_id, title, category, price_usd, seller_name,
           seller_contact, description, stripe_link, payment_method,
           payment_account, payment_name, html, css, js, images, cover_thumb,
-          zip_url, zip_name, zip_size)
+          zip_url, zip_pathname, zip_name, zip_size)
         VALUES (${user.id}, ${v.title}, ${v.category}, ${v.price_usd}, ${v.seller_name},
           ${v.seller_contact}, ${v.description}, ${v.stripe_link}, ${v.payment_method},
           ${v.payment_account}, ${v.payment_name}, ${v.html}, ${v.css}, ${v.js},
           ${JSON.stringify(v.images)}::jsonb, ${v.cover_thumb},
-          ${v.zip_url}, ${v.zip_name}, ${v.zip_size})
+          ${v.zip_url}, ${v.zip_pathname}, ${v.zip_name}, ${v.zip_size})
         RETURNING *`;
       if (v.code_file) {
         await sql`
@@ -338,7 +351,7 @@ module.exports = async (req, res) => {
       await ensureSchema(sql);
       const user = await getSessionUser(sql, req);
       if (!user) return fail(res, 401, "Continue with Google to manage your listings.");
-      const found = await sql`SELECT id, user_id, zip_url FROM listings WHERE id = ${id}`;
+      const found = await sql`SELECT id, user_id, zip_url, zip_pathname FROM listings WHERE id = ${id}`;
       if (!found.length) return fail(res, 404, "That listing no longer exists.");
       if (Number(found[0].user_id) !== user.id)
         return fail(res, 403, "You can only delete your own listings.");
@@ -346,10 +359,11 @@ module.exports = async (req, res) => {
       /* Best-effort: remove the delivery ZIP from Vercel Blob so deleted
          listings don't leave downloadable files behind. A failure here
          (no token yet, module absent, network) must not fail the delete. */
-      if (found[0].zip_url && process.env.BLOB_READ_WRITE_TOKEN) {
+      if ((found[0].zip_pathname || found[0].zip_url) &&
+          process.env.BLOB_READ_WRITE_TOKEN) {
         try {
           const { del } = require("@vercel/blob");
-          await del(found[0].zip_url);
+          await del(found[0].zip_pathname || found[0].zip_url);
         } catch (err) {
           console.error("blob delete failed:", err && err.message);
         }

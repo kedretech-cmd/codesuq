@@ -1,7 +1,7 @@
 {
  "dependencies": {
   "@neondatabase/serverless": "^0.10.4",
-  "@vercel/blob": "^1.0.0"
+  "@vercel/blob": "^3.0.1"
  },
  "description": "CodeMen by KEDRE TECH \u2014 buy & sell any code & software (websites, mobile apps, plugins, tools) delivered as ZIP. codemen.cv",
  "engines": {
