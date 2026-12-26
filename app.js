@@ -1701,6 +1701,77 @@
     clearTimeout(toastT); toastT = setTimeout(() => t.classList.add("hidden"), 3400);
   }
 
+  /* ---------- install app (PWA) ----------
+     Android/Chrome: capture beforeinstallprompt, show a bottom-sheet
+     banner; Install fires the native prompt. iOS Safari has no
+     prompt API -> show Share -> Add to Home Screen instructions.
+     Never shown when already running standalone; dismiss snoozes
+     the banner for 7 days. Footer "📱 Install app" reopens it. */
+  let deferredInstallPrompt = null;
+  const isStandaloneApp = () =>
+    window.matchMedia("(display-mode: standalone)").matches ||
+    window.navigator.standalone === true;
+  const isIOS = () =>
+    /iphone|ipad|ipod/i.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+  function installDismissedRecently() {
+    try {
+      const until = Number(localStorage.getItem("codemen_install_dismissed_until") || 0);
+      return Date.now() < until;
+    } catch (e) { return false; }
+  }
+  function snoozeInstallBanner() {
+    try {
+      localStorage.setItem("codemen_install_dismissed_until",
+        String(Date.now() + 7 * 24 * 60 * 60 * 1000));
+    } catch (e) {}
+    $("#installBanner").classList.add("hidden");
+  }
+  function showInstallBanner(force) {
+    if (isStandaloneApp()) return;
+    if (!force && installDismissedRecently()) return;
+    if (!deferredInstallPrompt && !isIOS()) return; /* nothing actionable yet */
+    $("#installText").textContent = deferredInstallPrompt
+      ? "Faster, notifications with sound, works offline."
+      : "Tap Share ⬆ then “Add to Home Screen” — faster, notifications with sound, works offline.";
+    $("#installBtn").textContent = deferredInstallPrompt ? "Install" : "Got it";
+    $("#installBanner").classList.remove("hidden");
+  }
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    showInstallBanner(false);
+  });
+  window.addEventListener("appinstalled", () => {
+    deferredInstallPrompt = null;
+    $("#installBanner").classList.add("hidden");
+    toast("🎉 CodeMen app installed — open it from your home screen");
+  });
+  $("#installBtn").addEventListener("click", async () => {
+    if (!deferredInstallPrompt) { snoozeInstallBanner(); return; } /* iOS instructions */
+    const promptEvent = deferredInstallPrompt;
+    deferredInstallPrompt = null;
+    $("#installBanner").classList.add("hidden");
+    try {
+      await promptEvent.prompt();
+      const choice = await promptEvent.userChoice;
+      if (choice && choice.outcome === "accepted")
+        toast("🎉 Installing CodeMen…");
+      else snoozeInstallBanner();
+    } catch (e) { snoozeInstallBanner(); }
+  });
+  $("#installLater").addEventListener("click", snoozeInstallBanner);
+  $("#installAppLink").addEventListener("click", (e) => {
+    e.preventDefault();
+    if (isStandaloneApp()) { toast("✅ CodeMen app is already installed"); return; }
+    if (deferredInstallPrompt || isIOS()) showInstallBanner(true);
+    else toast("📱 Open your browser menu ⋮ → “Install app” / “Add to Home Screen”");
+  });
+  /* iOS: no beforeinstallprompt — offer instructions after a short delay. */
+  if (isIOS() && !isStandaloneApp())
+    setTimeout(() => showInstallBanner(false), 4000);
+
   /* ---------- init ---------- */
   renderAuth();
   initGoogle();
@@ -1709,6 +1780,17 @@
      site is open also refreshes the bell + top toast immediately. */
   registerServiceWorker();
   if ("serviceWorker" in navigator) {
+    /* New SW took control after a deploy: reload once so the page
+       never runs a stale app.js against a fresh shell. Guarded:
+       only when this load was already controlled (not first visit),
+       and only once per page. */
+    const hadController = !!navigator.serviceWorker.controller;
+    let swReloaded = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (!hadController || swReloaded) return;
+      swReloaded = true;
+      window.location.reload();
+    });
     navigator.serviceWorker.addEventListener("message", (e) => {
       if (e.data && e.data.type === "codemen-push") loadNotifications(true);
     });

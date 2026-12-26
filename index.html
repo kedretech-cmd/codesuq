@@ -16,7 +16,7 @@
 <meta name="twitter:description" content="Marketplace for any code &amp; software — websites, mobile apps, plugins, tools — delivered as ZIP up to 30MB, by KEDRE TECH.">
 <meta name="theme-color" content="#0a0c0e">
 <link rel="manifest" href="/manifest.json">
-<link rel="apple-touch-icon" href="/icon.svg">
+<link rel="apple-touch-icon" href="/api/icon?s=apple">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -359,6 +359,7 @@
       <a href="#market">Browse code</a>
       <a href="#sell">Sell your code</a>
       <a href="#how">How it works</a>
+      <a href="#" id="installAppLink">📱 Install app</a>
     </div>
     <div>
       <b>KEDRE TECH</b>
@@ -496,6 +497,19 @@
 
 <div class="toast hidden" id="toast" role="status"></div>
 <div class="toast-top hidden" id="toastTop" role="alert"></div>
+
+<!-- INSTALL APP BANNER (PWA — bottom sheet on phone) -->
+<div class="install-banner hidden" id="installBanner" role="dialog" aria-label="Install CodeMen app">
+  <img class="install-icon" src="/api/icon?s=192" alt="" width="54" height="54">
+  <div class="install-copy">
+    <b>Install CodeMen app</b>
+    <span id="installText">Faster, notifications with sound, works offline.</span>
+  </div>
+  <span class="install-actions">
+    <button class="btn btn-accent btn-sm" id="installBtn" type="button">Install</button>
+    <button class="btn btn-ghost btn-sm" id="installLater" type="button">Later</button>
+  </span>
+</div>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="app.js"></script>
 </body>
