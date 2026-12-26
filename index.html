@@ -15,6 +15,11 @@
 <meta name="twitter:title" content="CodeMen — Buy &amp; Sell Code &amp; Software">
 <meta name="twitter:description" content="Marketplace for any code &amp; software — websites, mobile apps, plugins, tools — delivered as ZIP up to 30MB, by KEDRE TECH.">
 <meta name="theme-color" content="#0a0c0e">
+<script>/* theme before first paint (no flash): stored choice, else OS preference */
+try{var _t=localStorage.getItem("codemen_theme");
+if(_t==="light"||(!_t&&window.matchMedia("(prefers-color-scheme: light)").matches)){
+document.documentElement.dataset.theme="light";
+document.querySelector('meta[name="theme-color"]').content="#f6f7f4";}}catch(e){}</script>
 <link rel="manifest" href="/manifest.json">
 <link rel="apple-touch-icon" href="/api/icon?s=apple">
 <meta name="mobile-web-app-capable" content="yes">
@@ -54,10 +59,10 @@
       <span class="brand-by">by KEDRE TECH</span>
     </a>
     <nav class="nav">
-      <a href="#market">Marketplace</a>
-      <a href="#how">How it works</a>
+      <a href="#market" data-i18n="nav_market">Marketplace</a>
+      <a href="#how" data-i18n="nav_how">How it works</a>
     </nav>
-    <a class="btn btn-accent btn-sm" href="#sell">+ Sell<span class="sell-long"> your code</span></a>
+    <a class="btn btn-accent btn-sm" href="#sell"><span data-i18n="sell_btn">+ Sell</span><span class="sell-long" data-i18n="sell_your_code"> your code</span></a>
     <div class="auth-area" id="authArea">
       <div id="googleBtn" class="google-btn"></div>
       <span class="auth-soon hidden" id="authSoon">Sign-in opens soon</span>
@@ -67,7 +72,7 @@
       <div class="user-chip hidden" id="userChip">
         <img id="userAvatar" alt="" referrerpolicy="no-referrer">
         <span id="userName"></span>
-        <button class="btn btn-ghost btn-sm" id="signOutBtn" type="button">Sign out</button>
+        <button class="btn btn-ghost btn-sm" id="signOutBtn" type="button" data-i18n="sign_out">Sign out</button>
       </div>
     </div>
   </div>
@@ -103,14 +108,14 @@
     <div class="hero-glow" aria-hidden="true"></div>
     <div class="wrap hero-grid">
       <div class="hero-copy">
-        <span class="pill"><span class="dot"></span> Code &amp; software marketplace — buy &amp; sell</span>
-        <h1>Buy &amp; sell<br>code &amp; software.<br><span class="accent">One marketplace.</span></h1>
+        <span class="pill"><span class="dot"></span> <span data-i18n="hero_pill">Code &amp; software marketplace — buy &amp; sell</span></span>
+        <h1 data-i18n-html="hero_h1">Buy &amp; sell<br>code &amp; software.<br><span class="accent">One marketplace.</span></h1>
         <p class="slogan">Your code. Your price. Your marketplace. <span lang="am">ኮድዎ። ዋጋዎ። ገበያዎ።</span></p>
         <p class="lead"><b>CodeMen</b> is where developers <b>sell</b> any code — <b>website code, mobile app code</b> (Flutter, React Native, Android, iOS), <b>plugins, software &amp; tools, scripts &amp; bots, UI kits</b> — upload screenshots + one <b>ZIP up to 30MB</b>, set your own price. Buyers <b>buy</b> with confidence: see the screenshots first, pay with <b>Telebirr, CBE or USDT</b>, download the ZIP after the seller approves.</p>
         <p class="lead-am" lang="am">የዌብሳይት ኮድ፣ የሞባይል አፕ፣ ፕለጊን እና ሶፍትዌር መግዣም መሸጫም — በZIP ፋይል (እስከ 30MB)፣ ከመግዛትዎ በፊት screenshots ይመልከቱ</p>
         <div class="hero-cta">
-          <a class="btn btn-accent btn-lg" href="#market">Browse code ↓</a>
-          <a class="btn btn-ghost btn-lg" href="#sell">Sell yours — set your price</a>
+          <a class="btn btn-accent btn-lg" href="#market" data-i18n="browse_btn">Browse code ↓</a>
+          <a class="btn btn-ghost btn-lg" href="#sell" data-i18n="sell_yours_btn">Sell yours — set your price</a>
         </div>
         <ul class="hero-points">
           <li><b id="statListings">6</b> listings live now</li>
@@ -135,8 +140,8 @@
   <section class="wrap section" id="market">
     <div class="sec-head">
       <div>
-        <p class="eyebrow">Marketplace</p>
-        <h2>Fresh code &amp; software, ready to ship</h2>
+        <p class="eyebrow" data-i18n="market_eyebrow">Marketplace</p>
+        <h2 data-i18n="market_h2">Fresh code &amp; software, ready to ship</h2>
         <p class="sec-sub">Websites, mobile apps, plugins, software, scripts, UI kits. Tap a card to see its screenshots. One tap on <b>Buy</b> — pay the seller, get approved, download the ZIP.</p>
       </div>
       <div class="market-tools">
@@ -168,8 +173,8 @@
 
   <!-- HOW IT WORKS -->
   <section class="wrap section" id="how">
-    <p class="eyebrow">How it works</p>
-    <h2>Screenshots first. Pay second. Ship today.</h2>
+    <p class="eyebrow" data-i18n="how_eyebrow">How it works</p>
+    <h2 data-i18n="how_h2">Screenshots first. Pay second. Ship today.</h2>
     <div class="steps">
       <div class="step"><span class="step-n">01</span><h3>See the screenshots</h3><p>Every listing shows up to 5 screenshots of the real product. What you see is exactly what you get.</p></div>
       <div class="step"><span class="step-n">02</span><h3>Pay the seller</h3><p>Continue with Google, tap Buy, pay the seller's Telebirr, CBE or USDT account and send the screenshot.</p></div>
@@ -180,8 +185,8 @@
 
   <!-- SELL -->
   <section class="wrap section" id="sell">
-    <p class="eyebrow">Sell on CodeMen</p>
-    <h2>Your code. Your price.</h2>
+    <p class="eyebrow" data-i18n="sell_eyebrow">Sell on CodeMen</p>
+    <h2 data-i18n="sell_h2">Your code. Your price.</h2>
     <p class="sec-sub">Anyone can sell on CodeMen — after <b>ID verification</b>. Upload your ID card front + back + selfie, the admin approves you as a <b>✓ Verified Seller</b>, then publish any code, software, plugin or mobile app as <b>one ZIP up to 30MB</b> with screenshots. Buyers pay <b>your</b> Telebirr, CBE or USDT account.</p>
     <div class="sell-gate" id="sellGate">
       <p class="gate-title">Continue with Google to sell</p>
@@ -238,49 +243,49 @@
     <p class="verified-chip hidden" id="sellVerifiedChip">✓ Verified Seller — ID checked by admin</p>
     <form class="sell-grid hidden" id="sellForm">
       <div class="sell-fields">
-        <label>Listing title *<input id="sTitle" required maxlength="100" placeholder="e.g. Flutter Food Delivery App / WordPress Booking Plugin"></label>
+        <label><span data-i18n="s_title">Listing title *</span><input id="sTitle" required maxlength="100" placeholder="e.g. Flutter Food Delivery App / WordPress Booking Plugin"></label>
         <div class="two">
-          <label>Category *
+          <label><span data-i18n="s_category">Category *</span>
             <select id="sCat">
               <option>Website Code</option><option>Mobile Apps</option><option>Plugins</option>
               <option>Software &amp; Tools</option><option>Scripts &amp; Bots</option>
               <option>UI Kits &amp; Templates</option>
             </select>
           </label>
-          <label>Your price (USD) *
+          <label><span data-i18n="s_price">Your price (USD) *</span>
             <input id="sPrice" type="number" min="1" max="9999" step="1" required placeholder="e.g. 19">
           </label>
         </div>
         <div class="two">
-          <label>Your name *<input id="sSeller" required maxlength="60" placeholder="e.g. Kedre"></label>
-          <label>Contact *<input id="sContact" required maxlength="80" placeholder="@telegram or phone"></label>
+          <label><span data-i18n="s_name">Your name *</span><input id="sSeller" required maxlength="60" placeholder="e.g. Kedre"></label>
+          <label><span data-i18n="s_contact">Contact *</span><input id="sContact" required maxlength="80" placeholder="@telegram or phone"></label>
         </div>
-        <label>Short description<textarea id="sDesc" maxlength="500" rows="3" placeholder="What is it — website, mobile app, plugin, software? What's inside the ZIP?"></textarea></label>
+        <label><span data-i18n="s_desc">Short description</span><textarea id="sDesc" maxlength="500" rows="3" placeholder="What is it — website, mobile app, plugin, software? What's inside the ZIP?"></textarea></label>
         <div class="pay-fields">
-          <p class="pay-fields-title">💳 How buyers pay you *</p>
+          <p class="pay-fields-title" data-i18n="pay_title">💳 How buyers pay you *</p>
           <div class="two">
-            <label>Payment method *
+            <label><span data-i18n="pay_method">Payment method *</span>
               <select id="sPayMethod">
                 <option value="Telebirr">📱 Telebirr</option>
                 <option value="CBE">🏦 CBE</option>
                 <option value="USDT">💵 USDT (TRC20)</option>
               </select>
             </label>
-            <label>Account / wallet address *
+            <label><span data-i18n="pay_account">Account / wallet address *</span>
               <input id="sPayAccount" required maxlength="64" placeholder="e.g. 0911 234 567">
             </label>
           </div>
-          <label>Account holder name *
+          <label><span data-i18n="pay_name">Account holder name *</span>
             <input id="sPayName" required maxlength="60" placeholder="Name buyers see when paying">
           </label>
           <p class="hint">Buyers pay this account directly, then send you the screenshot. CodeMen never touches your money.</p>
         </div>
-        <button class="btn btn-accent btn-lg btn-block" id="publishBtn" type="submit">Publish my listing →</button>
+        <button class="btn btn-accent btn-lg btn-block" id="publishBtn" type="submit" data-i18n="publish_btn">Publish my listing →</button>
         <p class="form-msg" id="sellMsg" role="status"></p>
       </div>
       <div class="sell-uploads">
         <div class="upload-box">
-          <p class="upload-title">🖼 Screenshots * <span class="opt">(1–5 · first one is the cover)</span></p>
+          <p class="upload-title"><span data-i18n="shots_title">🖼 Screenshots *</span> <span class="opt" data-i18n="shots_opt">(1–5 · first one is the cover)</span></p>
           <label class="dropzone" id="shotDrop">
             <input id="sShots" type="file" accept="image/*" multiple hidden>
             <span class="dropzone-icon">🖼</span>
@@ -290,7 +295,7 @@
           <p class="hint" id="shotHint">Show buyers exactly what they get — home page, dashboard, mobile view…</p>
         </div>
         <div class="upload-box">
-          <p class="upload-title">📦 Code ZIP * <span class="opt">(one .zip · max 30MB)</span></p>
+          <p class="upload-title"><span data-i18n="zip_title">📦 Code ZIP *</span> <span class="opt" data-i18n="zip_opt">(one .zip · max 30MB)</span></p>
           <label class="dropzone" id="zipDrop">
             <input id="sZipFile" type="file" accept=".zip,application/zip" hidden>
             <span class="dropzone-icon">📦</span>
@@ -309,8 +314,8 @@
 
   <!-- MY LISTINGS (signed-in sellers) -->
   <section class="wrap section hidden" id="myListings">
-    <p class="eyebrow">Your shop</p>
-    <h2>My listings</h2>
+    <p class="eyebrow" data-i18n="shop_eyebrow">Your shop</p>
+    <h2 data-i18n="my_listings_h2">My listings</h2>
     <p class="sec-sub">Listings you published. Buyers pay your account directly.</p>
     <div class="my-grid" id="myGrid"></div>
     <p class="empty hidden" id="myEmpty">You have not published anything yet — <a href="#sell">sell your first code</a>.</p>
@@ -318,8 +323,8 @@
 
   <!-- MY PURCHASES (signed-in buyers) -->
   <section class="wrap section hidden" id="myPurchases">
-    <p class="eyebrow">Your downloads</p>
-    <h2>My purchases</h2>
+    <p class="eyebrow" data-i18n="downloads_eyebrow">Your downloads</p>
+    <h2 data-i18n="my_purchases_h2">My purchases</h2>
     <p class="sec-sub">Your ZIP unlocks here after the seller approves your payment.</p>
     <div class="my-grid" id="purchaseGrid"></div>
     <p class="empty hidden" id="purchaseEmpty">No purchases yet — <a href="#market">browse the marketplace</a>.</p>
@@ -327,11 +332,115 @@
 
   <!-- ORDERS TO APPROVE (signed-in sellers) -->
   <section class="wrap section hidden" id="sellerOrders">
-    <p class="eyebrow">Seller dashboard</p>
-    <h2>Orders to approve</h2>
+    <p class="eyebrow" data-i18n="seller_dash_eyebrow">Seller dashboard</p>
+    <h2 data-i18n="orders_h2">Orders to approve</h2>
     <p class="sec-sub">Buyers who ordered your code or software. Check the payment screenshot they sent you, then approve to unlock their ZIP download.</p>
     <div class="my-grid" id="orderGrid"></div>
     <p class="empty hidden" id="orderEmpty">No orders yet. When someone buys your code, it appears here for approval.</p>
+  </section>
+
+  <!-- PROFILE (signed-in users) -->
+  <section class="wrap section hidden" id="profile">
+    <p class="eyebrow" data-i18n="profile_eyebrow">Profile</p>
+    <h2 data-i18n="profile_h2">My profile</h2>
+
+    <div class="profile-card">
+      <img class="profile-avatar" id="profileAvatar" alt="" referrerpolicy="no-referrer">
+      <div class="profile-id">
+        <h3 id="profileName"></h3>
+        <p class="muted" id="profileEmail"></p>
+        <p class="hint" id="profileSince"></p>
+        <p class="profile-badges" id="profileBadges"></p>
+        <p class="verify-rejected hidden" id="profileVerifyNote"></p>
+        <p class="profile-verify-action hidden" id="profileVerifyAction">
+          <a class="btn btn-accent btn-sm" href="#sell" id="profileVerifyBtn"></a>
+        </p>
+      </div>
+    </div>
+
+    <div class="profile-stats">
+      <div class="profile-stat"><b id="statMyListings">0</b><span data-i18n="stat_listings">My listings</span></div>
+      <div class="profile-stat"><b id="statOrdersPending">0</b><span data-i18n="stat_orders">Orders to approve</span></div>
+      <div class="profile-stat"><b id="statPurchases">0</b><span data-i18n="stat_purchases">My purchases</span></div>
+      <div class="profile-stat"><b id="statSales">0</b><span data-i18n="stat_sales">Approved sales</span></div>
+    </div>
+
+    <div class="profile-grid">
+      <form class="profile-box" id="profileForm">
+        <h3 data-i18n="edit_title">✏️ Edit profile</h3>
+        <label><span data-i18n="edit_name">Display name *</span><input id="pName" required maxlength="60" autocomplete="name"></label>
+        <label><span data-i18n="edit_contact">Contact (Telegram / phone)</span><input id="pContact" maxlength="80" placeholder="@telegram or phone"></label>
+        <p class="pay-fields-title" data-i18n="edit_pay_title">💳 Default payment — how buyers pay you</p>
+        <div class="two">
+          <label><span data-i18n="pay_method">Payment method</span>
+            <select id="pPayMethod">
+              <option value="" data-i18n="pay_none">— Not set —</option>
+              <option value="Telebirr">📱 Telebirr</option>
+              <option value="CBE">🏦 CBE</option>
+              <option value="USDT">💵 USDT (TRC20)</option>
+            </select>
+          </label>
+          <label><span data-i18n="pay_account">Account / wallet address</span>
+            <input id="pPayAccount" maxlength="64" placeholder="e.g. 0911 234 567">
+          </label>
+        </div>
+        <label><span data-i18n="pay_name">Account holder name</span>
+          <input id="pPayName" maxlength="60" placeholder="Name buyers see when paying">
+        </label>
+        <p class="hint" data-i18n="edit_hint">Saved defaults prefill the sell form — buyers pay your account directly.</p>
+        <button class="btn btn-accent btn-block" id="profileSaveBtn" type="submit" data-i18n="save_profile">Save profile</button>
+        <p class="form-msg" id="profileMsg" role="status"></p>
+      </form>
+
+      <div class="profile-box">
+        <h3 data-i18n="settings_title">⚙️ Settings</h3>
+        <div class="setting-row">
+          <div>
+            <b data-i18n="set_notif">🔔 Phone notifications</b>
+            <p class="hint" id="profilePushStatus"></p>
+          </div>
+          <button class="btn btn-ghost btn-sm" id="profilePushBtn" type="button"></button>
+        </div>
+        <div class="setting-row">
+          <div>
+            <b data-i18n="set_sound">🔊 Notification sound</b>
+            <p class="hint" data-i18n="set_sound_hint">Chime when an alert arrives while CodeMen is open.</p>
+          </div>
+          <label class="switch" aria-label="Notification sound">
+            <input type="checkbox" id="soundToggle" checked>
+            <span class="switch-track"></span>
+          </label>
+        </div>
+        <div class="setting-row">
+          <div>
+            <b data-i18n="set_lang">🌐 Language / ቋንቋ</b>
+            <p class="hint" data-i18n="set_lang_hint">English or Amharic interface.</p>
+          </div>
+          <select id="langSelect" aria-label="Language">
+            <option value="en">English</option>
+            <option value="am">አማርኛ</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <div>
+            <b data-i18n="set_theme">🌓 Theme</b>
+            <p class="hint" data-i18n="set_theme_hint">Dark or light appearance.</p>
+          </div>
+          <select id="themeSelect" aria-label="Theme">
+            <option value="dark" data-i18n="theme_dark">🌙 Dark</option>
+            <option value="light" data-i18n="theme_light">☀️ Light</option>
+          </select>
+        </div>
+        <div class="setting-row hidden" id="profileInstallRow">
+          <div>
+            <b data-i18n="set_install">📱 CodeMen app</b>
+            <p class="hint" data-i18n="set_install_hint">Install for faster access, sound alerts and offline.</p>
+          </div>
+          <button class="btn btn-ghost btn-sm" id="profileInstallBtn" type="button" data-i18n="install_btn">Install app</button>
+        </div>
+        <button class="btn btn-danger btn-block" id="profileLogoutBtn" type="button" data-i18n="logout_btn">Log out</button>
+      </div>
+    </div>
   </section>
 
   <!-- SELLER VERIFICATION QUEUE (admin only) -->
@@ -345,8 +454,8 @@
 
   <!-- FAQ -->
   <section class="wrap section faq">
-    <p class="eyebrow">Questions</p>
-    <h2>Good to know</h2>
+    <p class="eyebrow" data-i18n="faq_eyebrow">Questions</p>
+    <h2 data-i18n="faq_h2">Good to know</h2>
     <details open><summary>What exactly do I get when I buy?</summary><p>The seller's complete <b>ZIP file (up to 30MB)</b> — website code, mobile app code, a plugin, software, scripts or a UI kit — exactly as shown in the screenshots, ready to use in your own project.</p></details>
     <details><summary>How do I pay?</summary><p>With <b>Telebirr, CBE or USDT (TRC20)</b> — Continue with Google, tap Buy, copy the seller's account, pay, then send the screenshot or transaction ID to the seller (and/or Telegram @kedres). Prices: $1 = 100 ብር.</p></details>
     <details><summary>When do I get the code?</summary><p>🔒 After the <b>seller approves</b> your payment. Nobody can download the ZIP before that — it protects sellers from free copies. Once approved, the ZIP unlocks in <b>My purchases</b> on this page — download it right away.</p></details>
@@ -368,6 +477,7 @@
       <a href="#market">Browse code</a>
       <a href="#sell">Sell your code</a>
       <a href="#how">How it works</a>
+      <a href="#profile" id="profileLink" data-i18n="profile_link">👤 Profile</a>
       <a href="#" id="installAppLink">📱 Install app</a>
     </div>
     <div>
@@ -400,10 +510,10 @@
         <p id="dDesc"></p>
         <p class="meta" id="dMeta"></p>
         <p class="zip-line hidden" id="dZip"></p>
-        <p class="verified-line hidden" id="dVerified">✓ ID-verified seller — safer to pay</p>
+        <p class="verified-line hidden" id="dVerified" data-i18n="verified_line">✓ ID-verified seller — safer to pay</p>
         <p class="price-big" id="dPrice"></p>
-        <button class="btn btn-accent btn-lg btn-block" id="dBuy" type="button">Buy now →</button>
-        <p class="lock-note">🔒 The ZIP unlocks after the seller approves your payment.</p>
+        <button class="btn btn-accent btn-lg btn-block" id="dBuy" type="button" data-i18n="buy_now">Buy now →</button>
+        <p class="lock-note" data-i18n="lock_note">🔒 The ZIP unlocks after the seller approves your payment.</p>
         <p class="hint">Questions? <a href="https://t.me/kedres" target="_blank" rel="noopener">Telegram @kedres</a></p>
       </div>
     </div>
@@ -416,7 +526,7 @@
     <button class="modal-x" id="buyClose" type="button" aria-label="Close">✕</button>
     <h3 id="buyTitle">Buy this code</h3>
     <p id="buySummary"></p>
-    <p class="verified-line hidden" id="buyVerified">✓ ID-verified seller — safer to pay</p>
+    <p class="verified-line hidden" id="buyVerified" data-i18n="verified_line">✓ ID-verified seller — safer to pay</p>
 
     <div class="pay-box">
       <p class="pay-amount" id="payAmount"></p>
