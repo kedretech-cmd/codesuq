@@ -5,6 +5,11 @@
 const crypto = require("crypto");
 const { neon } = require("@neondatabase/serverless");
 const SEED = require("../seed.json");
+/* Web Push (phone pop-up + sound, even when the site is closed).
+   Optional at runtime: if the module or the VAPID env vars are missing,
+   notify() still writes the in-app notification and simply skips push. */
+let webpush = null;
+try { webpush = require("web-push"); } catch (err) { webpush = null; }
 
 const CATEGORIES = ["Website Code", "Mobile Apps", "Plugins",
   "Software & Tools", "Scripts & Bots", "UI Kits & Templates"];
@@ -172,7 +177,23 @@ function ensureSchema(sql) {
         sql`CREATE INDEX IF NOT EXISTS sessions_user_idx ON sessions (user_id)`,
         sql`CREATE INDEX IF NOT EXISTS notifications_user_idx ON notifications (user_id, is_read)`,
         sql`CREATE INDEX IF NOT EXISTS notifications_user_created_idx ON notifications (user_id, created_at DESC)`,
-        sql`CREATE INDEX IF NOT EXISTS seller_verifications_status_idx ON seller_verifications (status)`
+        sql`CREATE INDEX IF NOT EXISTS seller_verifications_status_idx ON seller_verifications (status)`,
+        /* Web Push subscriptions: one row per device/browser the user
+           enabled phone notifications on (POST /api/push). endpoint is
+           the push-service URL (unique per device); p256dh/auth are the
+           subscription keys web-push encrypts the payload with.
+           Dead endpoints (404/410 from the push service) are deleted
+           in sendPush below. */
+        sql`
+        CREATE TABLE IF NOT EXISTS push_subscriptions (
+          id         SERIAL PRIMARY KEY,
+          user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          endpoint   TEXT UNIQUE NOT NULL,
+          p256dh     TEXT NOT NULL,
+          auth       TEXT NOT NULL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+        )`,
+        sql`CREATE INDEX IF NOT EXISTS push_subscriptions_user_idx ON push_subscriptions (user_id)`
       ];
       if (typeof sql.transaction === "function") {
         await sql.transaction(ddl);
@@ -351,7 +372,61 @@ async function createSession(sql, userId) {
 }
 
 /* ---------- notifications ---------- */
-/* Best-effort: a failed notification must never break the main action. */
+/* Send a real Web Push (phone pop-up + sound + vibration, works with
+   the site closed) to every device the user subscribed via
+   POST /api/push. Best-effort like notify(): missing module, missing
+   VAPID env (VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY / VAPID_SUBJECT),
+   or a push-service error must NEVER break the main request.
+   Subscriptions the push service reports as gone (404/410) are
+   deleted so the table stays clean. */
+async function sendPush(sql, userId, type, title, body) {
+  try {
+    if (!webpush || !userId) return;
+    const pub = process.env.VAPID_PUBLIC_KEY;
+    const priv = process.env.VAPID_PRIVATE_KEY;
+    const subject = process.env.VAPID_SUBJECT;
+    if (!pub || !priv || !subject) return; /* push not configured yet */
+    webpush.setVapidDetails(subject, pub, priv);
+
+    const subs = await sql`
+      SELECT endpoint, p256dh, auth FROM push_subscriptions
+      WHERE user_id = ${userId}`;
+    if (!subs.length) return;
+
+    const payload = JSON.stringify({
+      title: "CodeMen",
+      body: body ? title + " — " + body : title,
+      url: "/",
+      tag: type || "codemen"
+    });
+    const results = await Promise.allSettled(subs.map((s) =>
+      webpush.sendNotification(
+        { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
+        payload,
+        { TTL: 24 * 60 * 60, urgency: "high" }
+      )));
+    for (let i = 0; i < results.length; i++) {
+      const r = results[i];
+      if (r.status === "rejected") {
+        const code = r.reason && (r.reason.statusCode || r.reason.status);
+        if (code === 404 || code === 410) {
+          try {
+            await sql`DELETE FROM push_subscriptions WHERE endpoint = ${subs[i].endpoint}`;
+          } catch (err) { /* cleanup is best-effort too */ }
+        } else {
+          console.error("web push failed:", code || (r.reason && r.reason.message));
+        }
+      }
+    }
+  } catch (err) {
+    console.error("sendPush failed:", err && err.message);
+  }
+}
+
+/* Best-effort: a failed notification must never break the main action.
+   Writes the in-app row (bell panel) AND fires Web Push to the user's
+   phone, so order/approval/verification alerts pop up with sound even
+   when codemen.cv is closed. */
 async function notify(sql, userId, type, title, body, listingId, orderId) {
   if (!userId) return;
   try {
@@ -363,6 +438,7 @@ async function notify(sql, userId, type, title, body, listingId, orderId) {
   } catch (err) {
     console.error("notify failed:", err && err.message);
   }
+  await sendPush(sql, userId, type, title, body);
 }
 
 /* Notify the KEDRE TECH admin (seed-listing orders). Skips silently
@@ -379,7 +455,7 @@ async function notifyAdmin(sql, type, title, body, listingId, orderId) {
 
 module.exports = {
   getSql, ensureSchema, publicListing, publicUser, buildDemoDoc,
-  hashToken, bearerToken, getSessionUser, notify, notifyAdmin,
+  hashToken, bearerToken, getSessionUser, notify, notifyAdmin, sendPush,
   verifyGoogleCredential, upsertGoogleUser, createSession,
   CATEGORIES, PAYMENT_METHODS, SEED, ADMIN_EMAIL, isAdmin
 };
