@@ -156,6 +156,13 @@ function ensureSchema(sql) {
            applicant (own status, no images) and the admin review queue
            ever see them; no public endpoint returns them. */
         sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS is_verified_seller BOOLEAN NOT NULL DEFAULT false`,
+        /* Profile edit defaults: contact + how buyers pay this seller.
+           Edited in the Profile section (PUT /api/profile) and used to
+           prefill the sell form. All nullable — set when the user saves. */
+        sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS contact TEXT`,
+        sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS payment_method TEXT`,
+        sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS payment_account TEXT`,
+        sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS payment_name TEXT`,
         sql`
         CREATE TABLE IF NOT EXISTS seller_verifications (
           user_id       INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
@@ -291,7 +298,13 @@ function publicUser(r) {
   return {
     id: Number(r.id), name: r.name || "", email: r.email,
     picture: r.picture || null,
-    is_verified_seller: !!r.is_verified_seller
+    is_verified_seller: !!r.is_verified_seller,
+    /* Profile-edit defaults (null until the user saves them). */
+    contact: r.contact || null,
+    payment_method: r.payment_method || null,
+    payment_account: r.payment_account || null,
+    payment_name: r.payment_name || null,
+    created_at: r.created_at || null
   };
 }
 
@@ -311,7 +324,9 @@ async function getSessionUser(sql, req) {
   const token = bearerToken(req);
   if (!token) return null;
   const rows = await sql`
-    SELECT u.id, u.email, u.name, u.picture, u.is_verified_seller
+    SELECT u.id, u.email, u.name, u.picture, u.is_verified_seller,
+           u.contact, u.payment_method, u.payment_account, u.payment_name,
+           u.created_at
     FROM sessions s JOIN users u ON u.id = s.user_id
     WHERE s.token_hash = ${hashToken(token)} AND s.expires_at > now()
     LIMIT 1`;
@@ -359,8 +374,12 @@ async function upsertGoogleUser(sql, info) {
     INSERT INTO users (google_sub, email, name, picture)
     VALUES (${info.sub}, ${info.email}, ${info.name || ""}, ${info.picture || null})
     ON CONFLICT (google_sub) DO UPDATE
-      SET email = EXCLUDED.email, name = EXCLUDED.name, picture = EXCLUDED.picture
-    RETURNING id, email, name, picture, is_verified_seller`;
+      SET email = EXCLUDED.email, picture = EXCLUDED.picture,
+          /* Keep a display name the user edited in their profile —
+             Google sign-in must not overwrite it on every login. */
+          name = CASE WHEN users.name = '' THEN EXCLUDED.name ELSE users.name END
+    RETURNING id, email, name, picture, is_verified_seller,
+              contact, payment_method, payment_account, payment_name, created_at`;
   return publicUser(users[0]);
 }
 
