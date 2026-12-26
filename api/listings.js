@@ -23,6 +23,7 @@ const MAX_TOTAL_CODE = 150000; // all three together
 const MAX_IMAGES = 5;
 const MAX_IMAGE_CHARS = 600 * 1024;          // per screenshot data URL
 const MAX_IMAGES_TOTAL = 2.5 * 1024 * 1024;  // all screenshots together
+const MAX_THUMB_CHARS = 150 * 1024;          // 640px cover thumbnail
 const MAX_FILE_B64 = 11 * 1024 * 1024;       // ≈ 8 MB code file
 const FILE_MIME = {
   zip: "application/zip",
@@ -33,6 +34,16 @@ const FILE_MIME = {
 
 function fail(res, status, message) {
   return res.status(status).json({ error: message });
+}
+
+/* Public listings data (no per-user fields — verified in publicListing)
+   may be shared-cached at the edge for 20s so repeat visits and the
+   marketplace grid skip the database entirely. Any request carrying an
+   Authorization header, and every mutation, stays no-store. */
+const PUBLIC_CACHE = "public, s-maxage=20, stale-while-revalidate=60";
+function cachePublicGet(req, res) {
+  const authed = !!(req.headers && (req.headers.authorization || req.headers.Authorization));
+  res.setHeader("Cache-Control", authed ? "no-store" : PUBLIC_CACHE);
 }
 
 /* Validate the seller's chosen payment method/account. Returns
@@ -78,6 +89,22 @@ function validateImages(b) {
   return images;
 }
 
+/* Validate the optional small cover thumbnail (640px JPEG the sell form
+   derives from the first screenshot) so grid responses stay light.
+   Returns { cover_thumb } (null when none sent) or an error string —
+   wrapped in an object so a valid data URL is never mistaken for the
+   error string. */
+function validateCoverThumb(b) {
+  const t = b.cover_thumb;
+  if (t == null) return { cover_thumb: null };
+  if (typeof t !== "string" ||
+      !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(t))
+    return "Cover thumbnail must be a JPEG, PNG or WebP image.";
+  if (t.length > MAX_THUMB_CHARS)
+    return "Cover thumbnail is too large — please publish again.";
+  return { cover_thumb: t };
+}
+
 /* Validate the optional code file delivered after approval.
    Returns null (none), { file_name, mime, data_base64 }, or error string. */
 function validateCodeFile(b) {
@@ -121,6 +148,9 @@ function validateListing(b, user) {
   if (typeof pay === "string") return pay;
   const images = validateImages(b);
   if (typeof images === "string") return images;
+  const thumb = validateCoverThumb(b);
+  if (typeof thumb === "string") return thumb;
+  const coverThumb = thumb.cover_thumb;
   const codeFile = validateCodeFile(b);
   if (typeof codeFile === "string") return codeFile;
   /* Legacy inline code is no longer collected in the sell form; accept
@@ -133,11 +163,13 @@ function validateListing(b, user) {
   return {
     title, category: b.category, price_usd: Math.round(price * 100) / 100,
     seller_name: seller, seller_contact: contact, description: desc,
-    stripe_link: stripe, html, css, js, images, code_file: codeFile, ...pay
+    stripe_link: stripe, html, css, js, images, cover_thumb: coverThumb,
+    code_file: codeFile, ...pay
   };
 }
 
 module.exports = async (req, res) => {
+  res.setHeader("Cache-Control", "no-store"); /* public GET success overrides */
   const sql = getSql();
 
   if (req.method === "GET") {
@@ -149,6 +181,7 @@ module.exports = async (req, res) => {
         if (detailId != null) {
           const seed = SEED.find((l) => Number(l.id) === detailId);
           if (!seed) return fail(res, 404, "That listing no longer exists.");
+          cachePublicGet(req, res);
           return res.status(200).json({
             listing: Object.assign(publicListing(seed), { images: [] }),
             source: "seed"
@@ -159,6 +192,7 @@ module.exports = async (req, res) => {
         if (q) list = list.filter(l =>
           (l.title + " " + l.description + " " + l.category + " " + l.seller_name)
             .toLowerCase().includes(q));
+        cachePublicGet(req, res);
         return res.status(200).json({ listings: list, source: "seed" });
       }
       await ensureSchema(sql);
@@ -168,13 +202,14 @@ module.exports = async (req, res) => {
         const rows = await sql`
           SELECT l.id, l.user_id, l.title, l.category, l.price_usd, l.seller_name,
             l.seller_contact, l.description, l.stripe_link, l.payment_method,
-            l.payment_account, l.payment_name, l.images, l.rating, l.sales, l.created_at,
+            l.payment_account, l.payment_name, l.images, l.cover_thumb, l.rating, l.sales, l.created_at,
             (l.user_id IS NULL OR COALESCE(u.is_verified_seller, false)) AS seller_verified
           FROM listings l
           LEFT JOIN users u ON u.id = l.user_id
           WHERE l.id = ${detailId}`;
         if (!rows.length) return fail(res, 404, "That listing no longer exists.");
         const row = rows[0];
+        cachePublicGet(req, res);
         return res.status(200).json({
           listing: Object.assign(publicListing(row),
             { images: Array.isArray(row.images) ? row.images : [] }),
@@ -186,7 +221,7 @@ module.exports = async (req, res) => {
         SELECT l.id, l.user_id, l.title, l.category, l.price_usd, l.seller_name,
           l.seller_contact, l.description, l.stripe_link, l.payment_method,
           l.payment_account, l.payment_name, l.rating, l.sales, l.created_at,
-          (l.images->>0) AS cover_image,
+          COALESCE(l.cover_thumb, l.images->>0) AS cover_image,
           jsonb_array_length(l.images) AS image_count,
           (l.user_id IS NULL OR COALESCE(u.is_verified_seller, false)) AS seller_verified
         FROM listings l
@@ -195,11 +230,13 @@ module.exports = async (req, res) => {
           AND (${q} = '' OR l.title ILIKE ${like} OR l.description ILIKE ${like}
                OR l.category ILIKE ${like} OR l.seller_name ILIKE ${like})
         ORDER BY l.created_at DESC, l.id DESC
-        LIMIT 200`;
+        LIMIT 100`; /* newest 100 — grid stays fast as the marketplace grows;
+                       search/category filters narrow within the database */
+      cachePublicGet(req, res);
       return res.status(200).json({ listings: rows.map(publicListing), source: "database" });
     } catch (err) {
       console.error("GET /api/listings failed:", err);
-      return fail(res, 500, "Could not load listings. Please try again.");
+      return fail(res, 503, "Could not load listings. Please try again.");
     }
   }
 
@@ -222,11 +259,11 @@ module.exports = async (req, res) => {
       const rows = await sql`
         INSERT INTO listings (user_id, title, category, price_usd, seller_name,
           seller_contact, description, stripe_link, payment_method,
-          payment_account, payment_name, html, css, js, images)
+          payment_account, payment_name, html, css, js, images, cover_thumb)
         VALUES (${user.id}, ${v.title}, ${v.category}, ${v.price_usd}, ${v.seller_name},
           ${v.seller_contact}, ${v.description}, ${v.stripe_link}, ${v.payment_method},
           ${v.payment_account}, ${v.payment_name}, ${v.html}, ${v.css}, ${v.js},
-          ${JSON.stringify(v.images)}::jsonb)
+          ${JSON.stringify(v.images)}::jsonb, ${v.cover_thumb})
         RETURNING *`;
       if (v.code_file) {
         await sql`
@@ -245,7 +282,7 @@ module.exports = async (req, res) => {
       return res.status(201).json({ listing: publicListing(rows[0]) });
     } catch (err) {
       console.error("POST /api/listings failed:", err);
-      return fail(res, 500, "Could not publish your listing. Please try again.");
+      return fail(res, 503, "Could not publish your listing. Please try again.");
     }
   }
 
@@ -265,7 +302,7 @@ module.exports = async (req, res) => {
       return res.status(200).json({ ok: true, id });
     } catch (err) {
       console.error("DELETE /api/listings failed:", err);
-      return fail(res, 500, "Could not delete the listing. Please try again.");
+      return fail(res, 503, "Could not delete the listing. Please try again.");
     }
   }
 

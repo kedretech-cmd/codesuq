@@ -15,16 +15,27 @@ const isAdmin = (user) => !!(user && String(user.email || "").toLowerCase() === 
 
 function getSql() {
   if (!process.env.DATABASE_URL) return null;
-  return neon(process.env.DATABASE_URL);
+  /* keepalive reuses the HTTPS connection to Neon between queries in a
+     warm function instance instead of a fresh TLS handshake each time.
+     Supported by @neondatabase/serverless ^0.10 (package.json). */
+  return neon(process.env.DATABASE_URL, { fetchOptions: { keepalive: true } });
 }
 
 let schemaReady = null;
 
-/* Create tables on first use, migrate older schemas, seed starter listings. */
+/* Create tables on first use, migrate older schemas, seed starter listings.
+   All DDL is batched into ONE sql.transaction() HTTP request (the Neon
+   HTTP driver sends the array as a single batch, executed in order
+   server-side) instead of ~30 sequential round-trips on cold start.
+   Queries are lazy in this driver — building the array runs nothing
+   until transaction()/await. Falls back to sequential awaits if a
+   driver without transaction() is ever used. Result is cached in
+   schemaReady, so warm instances skip this entirely. */
 function ensureSchema(sql) {
   if (!schemaReady) {
     schemaReady = (async () => {
-      await sql`
+      const ddl = [
+        sql`
         CREATE TABLE IF NOT EXISTS users (
           id         SERIAL PRIMARY KEY,
           google_sub TEXT UNIQUE NOT NULL,
@@ -32,15 +43,15 @@ function ensureSchema(sql) {
           name       TEXT NOT NULL DEFAULT '',
           picture    TEXT,
           created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-        )`;
-      await sql`
+        )`,
+        sql`
         CREATE TABLE IF NOT EXISTS sessions (
           token_hash TEXT PRIMARY KEY,
           user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
           expires_at TIMESTAMPTZ NOT NULL,
           created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-        )`;
-      await sql`
+        )`,
+        sql`
         CREATE TABLE IF NOT EXISTS listings (
           id             SERIAL PRIMARY KEY,
           title          TEXT NOT NULL,
@@ -56,8 +67,8 @@ function ensureSchema(sql) {
           rating         NUMERIC(2,1),
           sales          INTEGER NOT NULL DEFAULT 0,
           created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
-        )`;
-      await sql`
+        )`,
+        sql`
         CREATE TABLE IF NOT EXISTS orders (
           id          SERIAL PRIMARY KEY,
           listing_id  INTEGER REFERENCES listings(id) ON DELETE SET NULL,
@@ -66,40 +77,38 @@ function ensureSchema(sql) {
           message     TEXT NOT NULL DEFAULT '',
           status      TEXT NOT NULL DEFAULT 'pending',
           created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
-        )`;
-      /* Multi-seller migration (no-ops once applied). Seed listings keep
-         user_id/payment_* NULL — frontend falls back to KEDRE TECH accounts. */
-      await sql`ALTER TABLE listings ADD COLUMN IF NOT EXISTS user_id INTEGER REFERENCES users(id) ON DELETE SET NULL`;
-      await sql`ALTER TABLE listings ADD COLUMN IF NOT EXISTS payment_method TEXT`;
-      await sql`ALTER TABLE listings ADD COLUMN IF NOT EXISTS payment_account TEXT`;
-      await sql`ALTER TABLE listings ADD COLUMN IF NOT EXISTS payment_name TEXT`;
-      await sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS buyer_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL`;
-      /* Seller-approval migration: orders start 'pending'; the seller
-         (or admin for seed listings) approves before code is released. */
-      await sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS seller_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL`;
-      await sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'pending'`;
-      await sql`UPDATE orders SET status = 'pending' WHERE status = 'new'`;
-      /* Screenshot listings: sellers upload 1–5 screenshots (data URLs in
-         JSONB; first = cover) instead of writing demo code, plus an
-         optional code file (ZIP etc.) delivered after approval. The file
-         lives in its own table so list queries never carry it. Seed
-         listings keep images '[]' and fall back to the live demo. */
-      await sql`ALTER TABLE listings ADD COLUMN IF NOT EXISTS images JSONB NOT NULL DEFAULT '[]'::jsonb`;
-      await sql`
+        )`,
+        /* Multi-seller migration (no-ops once applied). Seed listings keep
+           user_id/payment_* NULL — frontend falls back to KEDRE TECH accounts. */
+        sql`ALTER TABLE listings ADD COLUMN IF NOT EXISTS user_id INTEGER REFERENCES users(id) ON DELETE SET NULL`,
+        sql`ALTER TABLE listings ADD COLUMN IF NOT EXISTS payment_method TEXT`,
+        sql`ALTER TABLE listings ADD COLUMN IF NOT EXISTS payment_account TEXT`,
+        sql`ALTER TABLE listings ADD COLUMN IF NOT EXISTS payment_name TEXT`,
+        sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS buyer_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL`,
+        /* Seller-approval migration: orders start 'pending'; the seller
+           (or admin for seed listings) approves before code is released. */
+        sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS seller_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL`,
+        sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'pending'`,
+        sql`UPDATE orders SET status = 'pending' WHERE status = 'new'`,
+        /* Screenshot listings: sellers upload 1-5 screenshots (data URLs in
+           JSONB; first = cover) instead of writing demo code, plus an
+           optional code file (ZIP etc.) delivered after approval. The file
+           lives in its own table so list queries never carry it. Seed
+           listings keep images '[]' and fall back to the live demo.
+           cover_thumb is a small 640px JPEG of the first screenshot so
+           the marketplace grid payload stays light as listings grow;
+           the full screenshots are only fetched on the detail view. */
+        sql`ALTER TABLE listings ADD COLUMN IF NOT EXISTS images JSONB NOT NULL DEFAULT '[]'::jsonb`,
+        sql`ALTER TABLE listings ADD COLUMN IF NOT EXISTS cover_thumb TEXT`,
+        sql`
         CREATE TABLE IF NOT EXISTS listing_files (
           listing_id  INTEGER PRIMARY KEY REFERENCES listings(id) ON DELETE CASCADE,
           file_name   TEXT NOT NULL,
           mime        TEXT NOT NULL DEFAULT 'application/octet-stream',
           data_base64 TEXT NOT NULL,
           created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
-        )`;
-      await sql`CREATE INDEX IF NOT EXISTS listings_category_idx ON listings (category)`;
-      await sql`CREATE INDEX IF NOT EXISTS listings_user_idx ON listings (user_id)`;
-      await sql`CREATE INDEX IF NOT EXISTS orders_listing_idx ON orders (listing_id)`;
-      await sql`CREATE INDEX IF NOT EXISTS orders_buyer_idx ON orders (buyer_user_id)`;
-      await sql`CREATE INDEX IF NOT EXISTS orders_seller_idx ON orders (seller_user_id)`;
-      await sql`CREATE INDEX IF NOT EXISTS sessions_user_idx ON sessions (user_id)`;
-      await sql`
+        )`,
+        sql`
         CREATE TABLE IF NOT EXISTS notifications (
           id         SERIAL PRIMARY KEY,
           user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -110,17 +119,16 @@ function ensureSchema(sql) {
           order_id   INTEGER,
           is_read    BOOLEAN NOT NULL DEFAULT false,
           created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-        )`;
-      await sql`CREATE INDEX IF NOT EXISTS notifications_user_idx ON notifications (user_id, is_read)`;
-      /* Seller ID verification: to sell, a user uploads an ID card photo
-         + a selfie; the admin reviews and approves, which flips
-         users.is_verified_seller and earns the Verified Seller badge.
-         This protects buyers' money — sellers are known people, not
-         anonymous accounts. ID/selfie images are PRIVATE: only the
-         applicant (own status, no images) and the admin review queue
-         ever see them; no public endpoint returns them. */
-      await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS is_verified_seller BOOLEAN NOT NULL DEFAULT false`;
-      await sql`
+        )`,
+        /* Seller ID verification: to sell, a user uploads an ID card photo
+           + a selfie; the admin reviews and approves, which flips
+           users.is_verified_seller and earns the Verified Seller badge.
+           This protects buyers' money — sellers are known people, not
+           anonymous accounts. ID/selfie images are PRIVATE: only the
+           applicant (own status, no images) and the admin review queue
+           ever see them; no public endpoint returns them. */
+        sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS is_verified_seller BOOLEAN NOT NULL DEFAULT false`,
+        sql`
         CREATE TABLE IF NOT EXISTS seller_verifications (
           user_id      INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
           id_image     TEXT,
@@ -129,20 +137,41 @@ function ensureSchema(sql) {
           note         TEXT NOT NULL DEFAULT '',
           created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
           reviewed_at  TIMESTAMPTZ
-        )`;
+        )`,
+        /* Indexes for the hot query paths (marketplace grid, my orders,
+           notifications bell, admin verification queue). */
+        sql`CREATE INDEX IF NOT EXISTS listings_category_created_idx ON listings (category, created_at DESC)`,
+        sql`CREATE INDEX IF NOT EXISTS listings_created_idx ON listings (created_at DESC)`,
+        sql`CREATE INDEX IF NOT EXISTS listings_user_idx ON listings (user_id)`,
+        sql`CREATE INDEX IF NOT EXISTS orders_listing_idx ON orders (listing_id)`,
+        sql`CREATE INDEX IF NOT EXISTS orders_buyer_idx ON orders (buyer_user_id)`,
+        sql`CREATE INDEX IF NOT EXISTS orders_seller_status_idx ON orders (seller_user_id, status)`,
+        sql`CREATE INDEX IF NOT EXISTS sessions_user_idx ON sessions (user_id)`,
+        sql`CREATE INDEX IF NOT EXISTS notifications_user_idx ON notifications (user_id, is_read)`,
+        sql`CREATE INDEX IF NOT EXISTS notifications_user_created_idx ON notifications (user_id, created_at DESC)`,
+        sql`CREATE INDEX IF NOT EXISTS seller_verifications_status_idx ON seller_verifications (status)`
+      ];
+      if (typeof sql.transaction === "function") {
+        await sql.transaction(ddl);
+      } else {
+        for (const q of ddl) await q;
+      }
 
       const rows = await sql`SELECT COUNT(*)::int AS n FROM listings`;
       if (rows[0].n === 0) {
-        for (const l of SEED) {
-          await sql`
+        const inserts = SEED.map((l) => sql`
             INSERT INTO listings (id, title, category, price_usd, seller_name,
               seller_contact, description, stripe_link, html, css, js, rating, sales)
             VALUES (${l.id}, ${l.title}, ${l.category}, ${l.price_usd}, ${l.seller_name},
               ${l.seller_contact}, ${l.description}, ${l.stripe_link},
               ${l.html}, ${l.css}, ${l.js}, ${l.rating}, ${l.sales})
-            ON CONFLICT (id) DO NOTHING`;
+            ON CONFLICT (id) DO NOTHING`);
+        inserts.push(sql`SELECT setval('listings_id_seq', (SELECT MAX(id) FROM listings))`);
+        if (typeof sql.transaction === "function") {
+          await sql.transaction(inserts);
+        } else {
+          for (const q of inserts) await q;
         }
-        await sql`SELECT setval('listings_id_seq', (SELECT MAX(id) FROM listings))`;
       }
     })().catch((err) => { schemaReady = null; throw err; });
   }
@@ -169,7 +198,9 @@ function publicListing(r) {
     payment_method: r.payment_method || null,
     payment_account: r.payment_account || null,
     payment_name: r.payment_name || null,
-    cover_image: imgs ? (imgs[0] || null) : (r.cover_image || null),
+    /* Grid cover: small cover_thumb when the seller's browser made one,
+       else the first full screenshot (older listings). */
+    cover_image: r.cover_thumb || (imgs ? (imgs[0] || null) : (r.cover_image || null)),
     image_count: imgs ? imgs.length : Number(r.image_count || 0),
     /* Verified Seller badge: seed/KEDRE TECH listings (no seller
        account) count as verified; seller listings carry the flag
@@ -232,6 +263,63 @@ async function getSessionUser(sql, req) {
   return rows.length ? publicUser(rows[0]) : null;
 }
 
+/* ---------- Google sign-in (shared by /api/auth popup flow and
+   /api/auth-google redirect flow) ---------- */
+const SESSION_DAYS = 30;
+
+/* Verify a Google ID token via Google's tokeninfo endpoint.
+   Returns the token payload, or null if invalid. Never logs the token.
+   Strict audience check when Vercel env GOOGLE_CLIENT_ID is set;
+   until then tokens are accepted only if issued for a
+   *.apps.googleusercontent.com client with a verified email. */
+async function verifyGoogleCredential(credential) {
+  let info;
+  try {
+    const r = await fetch(
+      "https://oauth2.googleapis.com/tokeninfo?id_token=" + encodeURIComponent(credential)
+    );
+    if (!r.ok) return null;
+    info = await r.json();
+  } catch (err) {
+    return null;
+  }
+  if (!info || !info.sub || !info.email) return null;
+  if (info.email_verified !== true && info.email_verified !== "true") return null;
+  if (info.exp && Number(info.exp) * 1000 < Date.now()) return null;
+
+  const expectedAud = process.env.GOOGLE_CLIENT_ID;
+  if (expectedAud) {
+    if (info.aud !== expectedAud) return null;
+  } else {
+    const aud = String(info.aud || info.azp || "");
+    if (!aud.endsWith(".apps.googleusercontent.com")) return null;
+  }
+  return info;
+}
+
+/* Upsert the user row from a verified Google token payload.
+   Returns the public user shape. Caller runs ensureSchema first. */
+async function upsertGoogleUser(sql, info) {
+  const users = await sql`
+    INSERT INTO users (google_sub, email, name, picture)
+    VALUES (${info.sub}, ${info.email}, ${info.name || ""}, ${info.picture || null})
+    ON CONFLICT (google_sub) DO UPDATE
+      SET email = EXCLUDED.email, name = EXCLUDED.name, picture = EXCLUDED.picture
+    RETURNING id, email, name, picture, is_verified_seller`;
+  return publicUser(users[0]);
+}
+
+/* Create a 30-day session for a user; returns the raw bearer token
+   (only its SHA-256 hash is stored). */
+async function createSession(sql, userId) {
+  const token = crypto.randomBytes(32).toString("hex");
+  const expires = new Date(Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000).toISOString();
+  await sql`
+    INSERT INTO sessions (token_hash, user_id, expires_at)
+    VALUES (${hashToken(token)}, ${userId}, ${expires})`;
+  return token;
+}
+
 /* ---------- notifications ---------- */
 /* Best-effort: a failed notification must never break the main action. */
 async function notify(sql, userId, type, title, body, listingId, orderId) {
@@ -262,5 +350,6 @@ async function notifyAdmin(sql, type, title, body, listingId, orderId) {
 module.exports = {
   getSql, ensureSchema, publicListing, publicUser, buildDemoDoc,
   hashToken, bearerToken, getSessionUser, notify, notifyAdmin,
+  verifyGoogleCredential, upsertGoogleUser, createSession,
   CATEGORIES, PAYMENT_METHODS, SEED, ADMIN_EMAIL, isAdmin
 };
