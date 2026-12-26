@@ -48,6 +48,161 @@
   ];
   const PAY_ICON = { Telebirr: "📱 Telebirr", CBE: "🏦 CBE", USDT: "💵 USDT" };
 
+
+  /* ---------- language (English / አማርኛ) ----------
+     Main UI strings only — listing titles/descriptions and other
+     user content are never translated. Elements carry data-i18n
+     (textContent) or data-i18n-html (innerHTML, for the hero H1);
+     dynamic strings go through t(). Choice persists in
+     localStorage codemen_lang; switching is instant, no reload. */
+  const I18N = {
+    en: {
+      nav_market: "Marketplace", nav_how: "How it works",
+      sell_btn: "+ Sell", sell_your_code: " your code", sign_out: "Sign out",
+      hero_pill: "Code & software marketplace — buy & sell",
+      hero_h1: 'Buy &amp; sell<br>code &amp; software.<br><span class="accent">One marketplace.</span>',
+      browse_btn: "Browse code ↓", sell_yours_btn: "Sell yours — set your price",
+      market_eyebrow: "Marketplace", market_h2: "Fresh code & software, ready to ship",
+      how_eyebrow: "How it works", how_h2: "Screenshots first. Pay second. Ship today.",
+      sell_eyebrow: "Sell on CodeMen", sell_h2: "Your code. Your price.",
+      shop_eyebrow: "Your shop", my_listings_h2: "My listings",
+      downloads_eyebrow: "Your downloads", my_purchases_h2: "My purchases",
+      seller_dash_eyebrow: "Seller dashboard", orders_h2: "Orders to approve",
+      faq_eyebrow: "Questions", faq_h2: "Good to know",
+      s_title: "Listing title *", s_category: "Category *", s_price: "Your price (USD) *",
+      s_name: "Your name *", s_contact: "Contact *", s_desc: "Short description",
+      pay_title: "💳 How buyers pay you *", pay_method: "Payment method",
+      pay_account: "Account / wallet address", pay_name: "Account holder name",
+      publish_btn: "Publish my listing →",
+      shots_title: "🖼 Screenshots *", shots_opt: "(1–5 · first one is the cover)",
+      zip_title: "📦 Code ZIP *", zip_opt: "(one .zip · max 30MB)",
+      verified_line: "✓ ID-verified seller — safer to pay",
+      buy_now: "Buy now →",
+      lock_note: "🔒 The ZIP unlocks after the seller approves your payment.",
+      profile_link: "👤 Profile", profile_eyebrow: "Profile", profile_h2: "My profile",
+      stat_listings: "My listings", stat_orders: "Orders to approve",
+      stat_purchases: "My purchases", stat_sales: "Approved sales",
+      edit_title: "✏️ Edit profile", edit_name: "Display name *",
+      edit_contact: "Contact (Telegram / phone)",
+      edit_pay_title: "💳 Default payment — how buyers pay you",
+      pay_none: "— Not set —",
+      edit_hint: "Saved defaults prefill the sell form — buyers pay your account directly.",
+      save_profile: "Save profile", settings_title: "⚙️ Settings",
+      set_notif: "🔔 Phone notifications", set_sound: "🔊 Notification sound",
+      set_sound_hint: "Chime when an alert arrives while CodeMen is open.",
+      set_lang: "🌐 Language / ቋንቋ", set_lang_hint: "English or Amharic interface.",
+      set_install: "📱 CodeMen app",
+      set_install_hint: "Install for faster access, sound alerts and offline.",
+      install_btn: "Install app", logout_btn: "Log out",
+      set_theme: "🌓 Theme", set_theme_hint: "Dark or light appearance.",
+      theme_dark: "🌙 Dark", theme_light: "☀️ Light",
+      member_since: "Member since",
+      badge_verified: "✓ Verified Seller", badge_pending: "⏳ Verification pending",
+      badge_rejected: "❌ Verification rejected", badge_not_verified: "🪪 Not verified",
+      badge_admin: "👑 Admin",
+      verify_btn: "🪪 Verify your ID to sell", reapply_btn: "Re-apply for verification",
+      push_on: "✅ On — alerts pop up with sound, even when CodeMen is closed",
+      push_off: "⭕ Off — tap Enable to get order & approval alerts",
+      push_blocked: "🔕 Blocked in browser settings — allow notifications for codemen.cv",
+      push_unsupported: "📱 Push not supported in this browser (on iPhone, add CodeMen to your Home Screen first)",
+      push_enable: "Enable", push_disable: "Disable",
+      profile_saved: "✅ Profile saved",
+      profile_save_fail: "Could not save profile — please try again",
+      logged_out: "Signed out. See you soon 👋",
+      signin_first: "Continue with Google first"
+    },
+    am: {
+      nav_market: "ገበያ", nav_how: "እንዴት ይሠራል",
+      sell_btn: "+ ሽጥ", sell_your_code: " ኮድዎን", sign_out: "ውጣ",
+      hero_pill: "የኮድ እና ሶፍትዌር ገበያ — ይግዙ እና ይሽጡ",
+      hero_h1: 'ኮድ እና ሶፍትዌር<br>ይግዙ እና ይሽጡ።<br><span class="accent">አንድ ገበያ።</span>',
+      browse_btn: "ኮድ ይመልከቱ ↓", sell_yours_btn: "የእርስዎን ይሽጡ — ዋጋዎን ያስቀምጡ",
+      market_eyebrow: "ገበያ", market_h2: "አዳዲስ ኮድ እና ሶፍትዌር፣ ዝግጁ ናቸው",
+      how_eyebrow: "እንዴት ይሠራል", how_h2: "መጀመሪያ screenshots። ከዛ ክፍያ። ዛሬውኑ ይጀምሩ።",
+      sell_eyebrow: "በCodeMen ይሽጡ", sell_h2: "ኮድዎ። ዋጋዎ።",
+      shop_eyebrow: "ሱቅዎ", my_listings_h2: "የእኔ ዝርዝሮች",
+      downloads_eyebrow: "ማውረጃዎችዎ", my_purchases_h2: "የእኔ ግዢዎች",
+      seller_dash_eyebrow: "የሻጭ ዳሽቦርድ", orders_h2: "የሚጸድቁ ትዕዛዞች",
+      faq_eyebrow: "ጥያቄዎች", faq_h2: "ማወቅ ያለብዎት",
+      s_title: "የዝርዝሩ ርዕስ *", s_category: "ምድብ *", s_price: "ዋጋዎ (USD) *",
+      s_name: "ስምዎ *", s_contact: "አድራሻ *", s_desc: "አጭር መግለጫ",
+      pay_title: "💳 ገዢዎች እንዴት ይከፍሉዎታል *", pay_method: "የክፍያ ዘዴ",
+      pay_account: "አካውንት / የኪስ አድራሻ", pay_name: "የአካውንቱ ባለቤት ስም",
+      publish_btn: "ዝርዝሬን አትም →",
+      shots_title: "🖼 Screenshots *", shots_opt: "(1–5 · መጀመሪያው ሽፋኑ ነው)",
+      zip_title: "📦 የኮድ ZIP *", zip_opt: "(አንድ .zip · እስከ 30MB)",
+      verified_line: "✓ በማንነት የተረጋገጠ ሻጭ — መክፈል ደህንነቱ የተጠበቀ ነው",
+      buy_now: "አሁን ግዛ →",
+      lock_note: "🔒 ZIP የሚከፈተው ሻጩ ክፍያዎን ካጸደቀ በኋላ ነው።",
+      profile_link: "👤 ፕሮፋይል", profile_eyebrow: "ፕሮፋይል", profile_h2: "የእኔ ፕሮፋይል",
+      stat_listings: "የእኔ ዝርዝሮች", stat_orders: "የሚጸድቁ ትዕዛዞች",
+      stat_purchases: "የእኔ ግዢዎች", stat_sales: "የጸደቁ ሽያጮች",
+      edit_title: "✏️ ፕሮፋይል አርትዕ", edit_name: "የሚታይ ስም *",
+      edit_contact: "አድራሻ (Telegram / ስልክ)",
+      edit_pay_title: "💳 ነባሪ ክፍያ — ገዢዎች እንዴት ይከፍሉዎታል",
+      pay_none: "— አልተቀመጠም —",
+      edit_hint: "የተቀመጡ ነባሪዎች የሽያጭ ቅጹን ይሞላሉ — ገዢዎች በቀጥታ ወደ አካውንትዎ ይከፍላሉ።",
+      save_profile: "ፕሮፋይል አስቀምጥ", settings_title: "⚙️ ቅንብሮች",
+      set_notif: "🔔 የስልክ ማሳወቂያዎች", set_sound: "🔊 የማሳወቂያ ድምፅ",
+      set_sound_hint: "CodeMen ክፍት ሆኖ ሳለ ማስጠንቅቂያ ሲደርስ ድምፅ።",
+      set_lang: "🌐 ቋንቋ / Language", set_lang_hint: "የእንግሊዝኛ ወይም የአማርኛ በይነገጽ።",
+      set_install: "📱 የCodeMen መተግበሪያ",
+      set_install_hint: "ለፈጣን መዳረሻ፣ የድምፅ ማስጠንቅቂያ እና offline ይጫኑ።",
+      install_btn: "መተግበሪያ ጫን", logout_btn: "ውጣ",
+      set_theme: "🌓 ገጽታ", set_theme_hint: "ጨለማ ወይም ብርሃን ገጽታ።",
+      theme_dark: "🌙 ጨለማ", theme_light: "☀️ ብርሃን",
+      member_since: "አባል ከ",
+      badge_verified: "✓ የተረጋገጠ ሻጭ", badge_pending: "⏳ ማረጋገጫ በመጠባበቅ ላይ",
+      badge_rejected: "❌ ማረጋገጫ ተቀባይነት አላገኘም", badge_not_verified: "🪪 አልተረጋገጠም",
+      badge_admin: "👑 Admin",
+      verify_btn: "🪪 ለማረጋገጥ ID አስገባ", reapply_btn: "እንደገና አመልክት",
+      push_on: "✅ በርቷል — CodeMen ዝግ ቢሆንም ማስጠንቅቂያዎች በድምፅ ይደርሳሉ",
+      push_off: "⭕ ጠፍቷል — የትዕዛዝ እና የጽድቅ ማስጠንቅቂያ ለማግኘት Enable ንካ",
+      push_blocked: "🔕 በብራውዘር ቅንብር ታግዷል — ለcodemen.cv ማሳወቂያ ፍቃድ ስጥ",
+      push_unsupported: "📱 ይህ ብራውዘር push አይደግፍም (iPhone ላይ መጀመሪያ CodeMen ወደ Home Screen ጨምር)",
+      push_enable: "አብራ", push_disable: "አጥፋ",
+      profile_saved: "✅ ፕሮፋይል ተቀምጧል",
+      profile_save_fail: "ፕሮፋይል ማስቀመጥ አልተቻለም — እንደገና ሞክር",
+      logged_out: "ወጥተዋል። ቶሎ እንገናኛለን 👋",
+      signin_first: "መጀመሪያ በGoogle ግባ"
+    }
+  };
+  let lang = "en";
+  try { lang = localStorage.getItem("codemen_lang") === "am" ? "am" : "en"; } catch (e) {}
+  const t = (key) => (I18N[lang] && I18N[lang][key]) || I18N.en[key] || key;
+  function applyLang() {
+    document.documentElement.lang = lang === "am" ? "am" : "en";
+    document.querySelectorAll("[data-i18n]").forEach((el) => {
+      el.textContent = t(el.dataset.i18n);
+    });
+    document.querySelectorAll("[data-i18n-html]").forEach((el) => {
+      el.innerHTML = t(el.dataset.i18nHtml);
+    });
+    const sel = document.querySelector("#langSelect");
+    if (sel) sel.value = lang;
+    if (typeof renderProfile === "function") renderProfile();
+  }
+  /* Theme: head inline script already applied stored/OS choice
+     before paint; here we sync the Settings select + theme-color. */
+  let theme = document.documentElement.dataset.theme === "light" ? "light" : "dark";
+  function applyTheme(next, persist) {
+    theme = next === "light" ? "light" : "dark";
+    if (theme === "light") document.documentElement.dataset.theme = "light";
+    else delete document.documentElement.dataset.theme;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.content = theme === "light" ? "#f6f7f4" : "#0a0c0e";
+    const sel = document.querySelector("#themeSelect");
+    if (sel) sel.value = theme;
+    if (persist) {
+      try { localStorage.setItem("codemen_theme", theme); } catch (e) {}
+    }
+  }
+  function setLang(next) {
+    lang = next === "am" ? "am" : "en";
+    try { localStorage.setItem("codemen_lang", lang); } catch (e) {}
+    applyLang();
+  }
+
   const $ = (s) => document.querySelector(s);
   const grid = $("#grid");
 
@@ -232,12 +387,16 @@
       if (currentUser.picture) { av.src = currentUser.picture; av.classList.remove("hidden"); }
       else av.classList.add("hidden");
       if (!$("#sSeller").value) $("#sSeller").value = currentUser.name || "";
-      if (!$("#sPayName").value) $("#sPayName").value = currentUser.name || "";
+      if (!$("#sContact").value && currentUser.contact) $("#sContact").value = currentUser.contact;
+      if (!$("#sPayAccount").value && currentUser.payment_account) $("#sPayAccount").value = currentUser.payment_account;
+      if (currentUser.payment_method) $("#sPayMethod").value = currentUser.payment_method;
+      if (!$("#sPayName").value) $("#sPayName").value = currentUser.payment_name || currentUser.name || "";
       if (!$("#oName").value) $("#oName").value = currentUser.name || "";
     }
     /* Sell states: signed out -> Google gate; signed in + unverified ->
        ID verification panel; verified/admin (or no-DB fallback) -> form. */
     renderSellState();
+    $("#profile").classList.toggle("hidden", !inNow);
     $("#myListings").classList.toggle("hidden", !inNow);
     $("#myPurchases").classList.toggle("hidden", !inNow);
     $("#sellerOrders").classList.toggle("hidden", !inNow);
@@ -250,9 +409,10 @@
       verifyState = { status: "none", note: "", is_verified_seller: false, dbDown: false };
       verifyImages = { id: null, idBack: null, selfie: null };
       adminQueue = [];
+      profileData = null; profileLoadedFor = null;
       renderBell();
     }
-    if (inNow) { renderMyListings(); renderOrders(); startNotifPolling(); maybeSyncPush(); }
+    if (inNow) { restoreVerifyImages(); renderMyListings(); renderOrders(); renderProfile(); loadProfile(); startNotifPolling(); maybeSyncPush(); }
     else { myPurchases = []; sellerOrders = []; pushSyncUserId = null; updatePushUI(); }
   }
 
@@ -278,19 +438,19 @@
     }
   }
 
-  /* Phone: Sign out button hidden for space — tapping avatar signs out. */
-  $("#userAvatar").addEventListener("click", () => {
-    if (window.innerWidth <= 640 && confirm("Sign out of CodeMen?")) $("#signOutBtn").click();
-  });
-
-  $("#signOutBtn").addEventListener("click", async () => {
+  /* Shared sign-out: header button (desktop) + profile Log out.
+     On phones the header button is hidden for space — tapping the
+     avatar opens the profile, where Log out lives. */
+  async function signOut() {
     const token = sessionToken;
+    clearStoredVerifyImages(); /* ID photos never linger after sign-out */
+    verifyImages = { id: null, idBack: null, selfie: null };
     /* Remove this device's push subscription first (with the still
        valid token) so a shared phone never alerts the wrong account. */
     removePushOnSignOut(token);
     saveSession(null, null);
     render(); renderMyListings();
-    toast("Signed out. See you soon 👋");
+    toast(t("logged_out"));
     if (window.google && google.accounts && google.accounts.id) {
       try { google.accounts.id.disableAutoSelect(); } catch (e) {}
     }
@@ -299,7 +459,8 @@
         await fetch("/api/auth", { method: "DELETE", headers: { authorization: "Bearer " + token } });
       } catch (e) {}
     }
-  });
+  }
+  $("#signOutBtn").addEventListener("click", signOut);
 
   /* Confirm a restored session with the server (expired/revoked -> sign out). */
   async function verifySession() {
@@ -697,6 +858,7 @@
       if (rb.status === 401 || rs.status === 401) { saveSession(null, null); render(); }
     } catch (e) { /* keep last known lists */ }
     renderOrders();
+    if (typeof renderProfile === "function") renderProfile();
   }
 
   function renderOrders() {
@@ -1256,7 +1418,46 @@
       }
     } catch (e) { /* keep last known state */ }
     renderSellState();
+    if (typeof renderProfile === "function") renderProfile();
     if (isAdminUser()) loadVerifyQueue();
+  }
+
+  /* Low-memory Android phones can kill/reload the page while the
+     camera/gallery picker is open ("Unable to complete previous
+     operation due to low memory"), losing photos already picked.
+     Persist each compressed photo to sessionStorage the moment it is
+     picked and restore previews on load/sign-in, so ID front picked
+     before the kill is still there when the user returns for the
+     back/selfie. Cleared after successful submit and on sign-out. */
+  const VERIFY_STORE_KEY = "codemen_verify_images";
+  function persistVerifyImages() {
+    try {
+      sessionStorage.setItem(VERIFY_STORE_KEY, JSON.stringify(verifyImages));
+    } catch (e) {
+      /* Quota/private mode: photos still work for this page view;
+         warn visibly so a reload loss is not a silent surprise. */
+      setMsg("#verifyMsg",
+        "⚠️ Photos could not be saved on this phone — please finish and send without closing the page.", "err");
+    }
+  }
+  function clearStoredVerifyImages() {
+    try { sessionStorage.removeItem(VERIFY_STORE_KEY); } catch (e) {}
+  }
+  function restoreVerifyImages() {
+    if (verifyImages.id || verifyImages.idBack || verifyImages.selfie) return;
+    let saved = null;
+    try { saved = JSON.parse(sessionStorage.getItem(VERIFY_STORE_KEY) || "null"); }
+    catch (e) { saved = null; }
+    if (!saved) return;
+    ["id", "idBack", "selfie"].forEach((kind) => {
+      const v = saved[kind];
+      if (typeof v === "string" && v.startsWith("data:image/")) verifyImages[kind] = v;
+    });
+    renderVerifyPreview("id");
+    renderVerifyPreview("idBack");
+    renderVerifyPreview("selfie");
+    if (verifyImages.id || verifyImages.idBack || verifyImages.selfie)
+      setMsg("#verifyMsg", "↩️ Your earlier photos were restored — add the missing one(s) and send.", "ok");
   }
 
   const VERIFY_BOXES = {
@@ -1276,6 +1477,7 @@
     const btn = box.querySelector("[data-vremove]");
     if (btn) btn.addEventListener("click", () => {
       verifyImages[kind] = null;
+      persistVerifyImages();
       renderVerifyPreview(kind);
     });
   }
@@ -1283,19 +1485,38 @@
     if (!file) return;
     if (!file.type.startsWith("image/")) {
       setMsg("#verifyMsg", "Please choose an image file (JPG, PNG…).", "err");
+      toast("⚠️ Please choose an image file (JPG, PNG…)");
       return;
     }
+    setMsg("#verifyMsg", "⏳ Adding photo…", "");
     try {
       /* 1024px decode-time downscale — full-res camera photos crash
          low-memory phones when decoded at native size. */
       verifyImages[kind] = await compressImage(file,
         { maxDim: 1024, quality: 0.8, capKB: 900 });
+      persistVerifyImages(); /* survive a low-memory page kill */
       renderVerifyPreview(kind);
-      setMsg("#verifyMsg", "", "");
+      setMsg("#verifyMsg", "✅ Photo added.", "ok");
     } catch (e) {
-      setMsg("#verifyMsg", "That photo could not be read — try another file.", "err");
+      const why = "That photo could not be read (" +
+        ((e && e.message) || "unknown error") + ") — try another file, or pick from gallery.";
+      setMsg("#verifyMsg", why, "err");
+      toast("⚠️ " + why);
     }
   }
+  /* Dropzone tap: label-wrapped hidden inputs usually open the picker
+     on Android Chrome, but not reliably on every low-memory device.
+     Forward the tap explicitly exactly once: preventDefault stops the
+     label's own activation, and the programmatic click (target =
+     input) is ignored by this handler, so the picker never doubles. */
+  document.querySelectorAll(".dropzone").forEach((dz) => {
+    dz.addEventListener("click", (e) => {
+      const input = dz.querySelector('input[type="file"]');
+      if (!input || e.target === input) return;
+      e.preventDefault();
+      input.click();
+    });
+  });
   $("#vIdImage").addEventListener("change", (e) => {
     pickVerifyPhoto("id", e.target.files && e.target.files[0]);
     e.target.value = "";
@@ -1333,6 +1554,7 @@
       if (r.ok) {
         verifyState.status = "pending"; verifyState.note = "";
         verifyImages = { id: null, idBack: null, selfie: null };
+        clearStoredVerifyImages();
         renderVerifyPreview("id"); renderVerifyPreview("idBack");
         renderVerifyPreview("selfie");
         renderSellState();
@@ -1612,6 +1834,7 @@
       btn.classList.remove("hidden");
       banner.classList.toggle("hidden", dismissed);
     }
+    if (typeof updateProfilePushUI === "function") updateProfilePushUI();
   }
 
   async function enablePush() {
@@ -1681,6 +1904,12 @@
   /* Short two-tone chime + vibration for in-site arrivals. Browsers
      only allow audio after a user gesture, so failures are silent. */
   function chime() {
+    try {
+      if (localStorage.getItem("codemen_sound") === "0") {
+        if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
+        return;
+      }
+    } catch (e) {}
     try {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (AC) {
@@ -1825,7 +2054,261 @@
   if (isIOS() && !isStandaloneApp())
     setTimeout(() => showInstallBanner(false), 4000);
 
+  /* ---------- profile: verification status, edit, settings ----------
+     GET/PUT /api/profile. Header card shows the verification badge
+     (approved / pending / rejected+note / not verified, admin crown),
+     stats, profile-edit defaults that prefill the sell form, and
+     settings: phone notifications, sound, language, install, logout. */
+  let profileData = null;       // { user, verification, counts }
+  let profileLoadedFor = null;  // user id profileData belongs to
+  let profileLoading = false;
+
+  async function loadProfile() {
+    if (!signedIn() || profileLoading) return;
+    if (profileLoadedFor === currentUser.id && profileData) { renderProfile(); return; }
+    profileLoading = true;
+    try {
+      const r = await fetch("/api/profile", { headers: authHeaders() });
+      if (r.ok) {
+        profileData = await r.json().catch(() => null);
+        if (profileData && profileData.user) {
+          profileLoadedFor = profileData.user.id;
+          /* Keep header/sell state in sync with edited name + badge. */
+          currentUser = Object.assign({}, currentUser, profileData.user);
+          try { localStorage.setItem("codemen_user", JSON.stringify(currentUser)); } catch (e) {}
+          if (profileData.verification) {
+            verifyState.status = profileData.verification.status || verifyState.status;
+            verifyState.note = profileData.verification.note || "";
+            verifyState.is_verified_seller = !!profileData.verification.is_verified_seller;
+          }
+          applyProfileToSellForm(false);
+        }
+      }
+      /* 503/network: renderProfile falls back to cached user + verifyState */
+    } catch (e) { /* keep fallback rendering */ }
+    profileLoading = false;
+    renderProfile();
+    renderSellState();
+  }
+
+  /* Prefill sell-form seller/contact/payment from saved profile
+     defaults. force=true after a profile save (overwrite stale). */
+  function applyProfileToSellForm(force) {
+    const u = (profileData && profileData.user) || currentUser;
+    if (!u) return;
+    const fill = (sel, val) => {
+      const el = $(sel);
+      if (el && val && (force || !el.value)) el.value = val;
+    };
+    fill("#sSeller", u.name);
+    fill("#sContact", u.contact);
+    fill("#sPayAccount", u.payment_account);
+    fill("#sPayName", u.payment_name || u.name);
+    if (u.payment_method && (force || !$("#sPayAccount").dataset.fromProfile)) {
+      $("#sPayMethod").value = u.payment_method;
+      $("#sPayAccount").dataset.fromProfile = "1";
+      $("#sPayMethod").dispatchEvent(new Event("change"));
+    }
+  }
+
+  function profileVerification() {
+    if (profileData && profileData.verification) return profileData.verification;
+    return {
+      status: verifyState.status || "none", note: verifyState.note || "",
+      is_verified_seller: !!(verifyState.is_verified_seller ||
+        (currentUser && currentUser.is_verified_seller))
+    };
+  }
+
+  function renderProfile() {
+    const sec = $("#profile");
+    if (!sec) return;
+    if (!signedIn()) { sec.classList.add("hidden"); return; }
+    sec.classList.remove("hidden");
+    const u = (profileData && profileData.user) || currentUser || {};
+    const av = $("#profileAvatar");
+    if (u.picture) { av.src = u.picture; av.classList.remove("hidden"); }
+    else av.classList.add("hidden");
+    $("#profileName").textContent = u.name || u.email || "";
+    $("#profileEmail").textContent = u.email || "";
+    $("#profileSince").textContent = u.created_at
+      ? t("member_since") + " " + new Date(u.created_at).toLocaleDateString(
+          lang === "am" ? "am-ET" : "en-GB",
+          { day: "numeric", month: "short", year: "numeric" })
+      : "";
+
+    /* Verification status badge (+ admin crown) */
+    const v = profileVerification();
+    const badges = [];
+    if (isAdminUser()) badges.push('<span class="profile-badge admin">' + t("badge_admin") + "</span>");
+    if (v.is_verified_seller || v.status === "approved")
+      badges.push('<span class="profile-badge ok">' + t("badge_verified") + "</span>");
+    else if (v.status === "pending")
+      badges.push('<span class="profile-badge pending">' + t("badge_pending") + "</span>");
+    else if (v.status === "rejected")
+      badges.push('<span class="profile-badge bad">' + t("badge_rejected") + "</span>");
+    else
+      badges.push('<span class="profile-badge">' + t("badge_not_verified") + "</span>");
+    $("#profileBadges").innerHTML = badges.join(" ");
+
+    const note = $("#profileVerifyNote");
+    const action = $("#profileVerifyAction");
+    const btn = $("#profileVerifyBtn");
+    const rejected = !v.is_verified_seller && v.status === "rejected";
+    const unverified = !v.is_verified_seller && v.status !== "pending" && v.status !== "approved";
+    note.classList.toggle("hidden", !(rejected && v.note));
+    if (rejected && v.note) note.textContent = "❌ " + v.note;
+    action.classList.toggle("hidden", !unverified || isAdminUser());
+    btn.textContent = rejected ? t("reapply_btn") : t("verify_btn");
+
+    /* Stats: server counts when loaded, else from data already here */
+    const c = (profileData && profileData.counts) || {
+      listings: all().filter(isMine).length,
+      orders_pending: sellerOrders.filter((o) => o.status === "pending").length,
+      purchases: myPurchases.length,
+      sales_approved: sellerOrders.filter((o) => o.status === "approved").length
+    };
+    $("#statMyListings").textContent = c.listings;
+    $("#statOrdersPending").textContent = c.orders_pending;
+    $("#statPurchases").textContent = c.purchases;
+    $("#statSales").textContent = c.sales_approved;
+
+    /* Edit form: fill once per profile load, never clobber typing */
+    if (profileData && profileData.user && profileLoadedFor === u.id &&
+        $("#profileForm").dataset.filledFor !== String(u.id)) {
+      $("#profileForm").dataset.filledFor = String(u.id);
+      $("#pName").value = u.name || "";
+      $("#pContact").value = u.contact || "";
+      $("#pPayMethod").value = u.payment_method || "";
+      $("#pPayAccount").value = u.payment_account || "";
+      $("#pPayName").value = u.payment_name || "";
+    }
+
+    /* Settings state */
+    let soundOn = true;
+    try { soundOn = localStorage.getItem("codemen_sound") !== "0"; } catch (e) {}
+    $("#soundToggle").checked = soundOn;
+    $("#langSelect").value = lang;
+    $("#themeSelect").value = theme;
+    $("#profileInstallRow").classList.toggle("hidden", isStandaloneApp());
+    updateProfilePushUI();
+  }
+
+  async function updateProfilePushUI() {
+    const status = $("#profilePushStatus");
+    const btn = $("#profilePushBtn");
+    if (!status || !btn) return;
+    if (!pushSupported()) {
+      status.textContent = t("push_unsupported");
+      btn.classList.add("hidden");
+      return;
+    }
+    btn.classList.remove("hidden");
+    if (Notification.permission === "denied") {
+      status.textContent = t("push_blocked");
+      btn.textContent = t("push_enable");
+      btn.disabled = true;
+      return;
+    }
+    btn.disabled = false;
+    const sub = Notification.permission === "granted"
+      ? await currentPushSubscription() : null;
+    if (sub) {
+      status.textContent = t("push_on");
+      btn.textContent = t("push_disable");
+      btn.dataset.pushAction = "disable";
+    } else {
+      status.textContent = t("push_off");
+      btn.textContent = t("push_enable");
+      btn.dataset.pushAction = "enable";
+    }
+  }
+
+  $("#profilePushBtn").addEventListener("click", async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    if (btn.dataset.pushAction === "disable") {
+      await removePushOnSignOut(sessionToken); /* unsubscribes this device */
+      toast(t("push_off"));
+    } else {
+      await enablePush();
+    }
+    btn.disabled = false;
+    updateProfilePushUI();
+    updatePushUI();
+  });
+
+  $("#soundToggle").addEventListener("change", (e) => {
+    try { localStorage.setItem("codemen_sound", e.target.checked ? "1" : "0"); } catch (err) {}
+    if (e.target.checked) chime(); /* instant feedback */
+  });
+
+  $("#langSelect").addEventListener("change", (e) => setLang(e.target.value));
+  $("#themeSelect").addEventListener("change", (e) => applyTheme(e.target.value, true));
+
+  $("#profileInstallBtn").addEventListener("click", () => {
+    if (isStandaloneApp()) { toast("✅ CodeMen app is already installed"); return; }
+    if (deferredInstallPrompt || isIOS()) showInstallBanner(true);
+    else toast("📱 Open your browser menu ⋮ → “Install app” / “Add to Home Screen”");
+  });
+
+  $("#profileForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const btn = $("#profileSaveBtn");
+    btn.disabled = true;
+    setMsg("#profileMsg", "…");
+    try {
+      const r = await fetch("/api/profile", {
+        method: "PUT",
+        headers: Object.assign({ "content-type": "application/json" }, authHeaders()),
+        body: JSON.stringify({
+          name: $("#pName").value.trim(),
+          contact: $("#pContact").value.trim(),
+          payment_method: $("#pPayMethod").value,
+          payment_account: $("#pPayAccount").value.trim(),
+          payment_name: $("#pPayName").value.trim()
+        })
+      });
+      const data = await r.json().catch(() => ({}));
+      if (r.ok && data.user) {
+        profileData = data;
+        profileLoadedFor = data.user.id;
+        $("#profileForm").dataset.filledFor = ""; /* refill from saved values */
+        currentUser = Object.assign({}, currentUser, data.user);
+        try { localStorage.setItem("codemen_user", JSON.stringify(currentUser)); } catch (err) {}
+        $("#userName").textContent = currentUser.name || currentUser.email || "";
+        applyProfileToSellForm(true);
+        renderProfile();
+        setMsg("#profileMsg", t("profile_saved"), "ok");
+        toast(t("profile_saved"));
+      } else {
+        setMsg("#profileMsg", data.error || t("profile_save_fail"), "err");
+      }
+    } catch (err) {
+      setMsg("#profileMsg", t("profile_save_fail"), "err");
+    }
+    btn.disabled = false;
+  });
+
+  $("#profileLogoutBtn").addEventListener("click", () => signOut());
+
+  /* Avatar / name / footer Profile link -> profile section */
+  const goProfile = () => {
+    if (!signedIn()) {
+      toast(t("signin_first"));
+      document.querySelector("#sell").scrollIntoView({ behavior: "smooth" });
+      return;
+    }
+    renderProfile();
+    document.querySelector("#profile").scrollIntoView({ behavior: "smooth" });
+  };
+  $("#userAvatar").addEventListener("click", goProfile);
+  $("#userName").addEventListener("click", goProfile);
+  $("#profileLink").addEventListener("click", (e) => { e.preventDefault(); goProfile(); });
+
   /* ---------- init ---------- */
+  applyLang();
+  applyTheme(theme, false); /* sync meta + select with head-script choice */
   renderAuth();
   initGoogle();
   /* Web Push: register the service worker early so the enable
