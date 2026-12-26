@@ -1,12 +1,15 @@
 /* GET /api/code?listing_id=<id>  (Authorization: Bearer <session>)
-   -> the purchased code, in one of two shapes:
-      { file_name, mime, data_base64 }  seller uploaded a code file (ZIP…)
+   -> the purchased code, in one of three shapes:
+      { zip_url, zip_name, zip_size }   seller's delivery ZIP (≤30MB,
+                                        Vercel Blob — any code/software)
+      { file_name, mime, data_base64 }  legacy uploaded code file
       { title, html, css, js }          legacy starter/seed listing
    Released ONLY to: the listing owner, the KEDRE TECH admin, or a buyer
    whose order for this listing the seller has APPROVED. Everyone else
    gets 403. This is the seller-approval lock: paying is not enough,
-   the seller must approve before any buyer can download the code.
-   If the seller uploaded no file and has no legacy code, 404 tells the
+   the seller must approve before any buyer can download. zip_url is
+   never exposed by the public listing endpoints — only here.
+   If the seller has no ZIP/file and no legacy code, 404 tells the
    buyer the seller delivers via their contact. */
 const { getSql, ensureSchema, getSessionUser, isAdmin } = require("./_db");
 
@@ -33,7 +36,8 @@ module.exports = async (req, res) => {
     if (!user) return fail(res, 401, "Continue with Google to access your code.");
 
     const rows = await sql`
-      SELECT id, user_id, title, seller_contact, html, css, js
+      SELECT id, user_id, title, seller_contact, html, css, js,
+        zip_url, zip_name, zip_size
       FROM listings WHERE id = ${listingId}`;
     if (!rows.length) return fail(res, 404, "That listing no longer exists.");
     const listing = rows[0];
@@ -50,6 +54,16 @@ module.exports = async (req, res) => {
     }
 
     res.setHeader("Cache-Control", "private, no-store");
+
+    if (listing.zip_url) {
+      return res.status(200).json({
+        listing_id: listing.id,
+        title: listing.title,
+        zip_url: listing.zip_url,
+        zip_name: listing.zip_name || "codemen-code.zip",
+        zip_size: listing.zip_size == null ? null : Number(listing.zip_size)
+      });
+    }
 
     const files = await sql`
       SELECT file_name, mime, data_base64 FROM listing_files

@@ -6,7 +6,8 @@ const crypto = require("crypto");
 const { neon } = require("@neondatabase/serverless");
 const SEED = require("../seed.json");
 
-const CATEGORIES = ["Landing Pages", "Dashboards", "E-commerce", "Portfolios", "Forms & UI"];
+const CATEGORIES = ["Website Code", "Mobile Apps", "Plugins",
+  "Software & Tools", "Scripts & Bots", "UI Kits & Templates"];
 const PAYMENT_METHODS = ["Telebirr", "CBE", "USDT"];
 /* KEDRE TECH admin: approves orders for starter (seed) listings, which
    have no seller account (seller_user_id NULL). */
@@ -100,6 +101,23 @@ function ensureSchema(sql) {
            the full screenshots are only fetched on the detail view. */
         sql`ALTER TABLE listings ADD COLUMN IF NOT EXISTS images JSONB NOT NULL DEFAULT '[]'::jsonb`,
         sql`ALTER TABLE listings ADD COLUMN IF NOT EXISTS cover_thumb TEXT`,
+        /* Any-code ZIP delivery: sellers deliver ONE ZIP (website code,
+           mobile app code, plugins, software, scripts — max 30MB)
+           uploaded straight to Vercel Blob from the browser, so the
+           function payload limit never applies. zip_url is PRIVATE:
+           never in public listing responses, released only by
+           GET /api/code after the seller approves the buyer's order.
+           zip_name/zip_size are public so buyers see what they get.
+           Legacy listing_files (base64, ≤8MB) + seed html/css/js keep
+           working for older listings. */
+        sql`ALTER TABLE listings ADD COLUMN IF NOT EXISTS zip_url TEXT`,
+        sql`ALTER TABLE listings ADD COLUMN IF NOT EXISTS zip_name TEXT`,
+        sql`ALTER TABLE listings ADD COLUMN IF NOT EXISTS zip_size BIGINT`,
+        /* Category expansion (HTML/CSS/JS-only -> any code/software):
+           remap pre-expansion rows onto the new category set.
+           Idempotent — after the first run no old names remain. */
+        sql`UPDATE listings SET category = 'Website Code' WHERE category IN ('Landing Pages', 'E-commerce', 'Portfolios')`,
+        sql`UPDATE listings SET category = 'UI Kits & Templates' WHERE category IN ('Dashboards', 'Forms & UI')`,
         sql`
         CREATE TABLE IF NOT EXISTS listing_files (
           listing_id  INTEGER PRIMARY KEY REFERENCES listings(id) ON DELETE CASCADE,
@@ -179,8 +197,10 @@ function ensureSchema(sql) {
 }
 
 /* Normalise a DB row / seed object into the public API shape.
-   NEVER includes html/css/js or the code file — those are released only
-   via GET /api/code after the seller approves the buyer's order.
+   NEVER includes html/css/js, the code file, or zip_url — those are
+   released only via GET /api/code after the seller approves the
+   buyer's order. zip_name/zip_size are public (buyers see the ZIP
+   they will download; the URL itself stays locked).
    Screenshots: list shape carries cover_image + image_count only; the
    full images array is added by GET /api/listings?id= (detail). */
 function publicListing(r) {
@@ -202,6 +222,11 @@ function publicListing(r) {
        else the first full screenshot (older listings). */
     cover_image: r.cover_thumb || (imgs ? (imgs[0] || null) : (r.cover_image || null)),
     image_count: imgs ? imgs.length : Number(r.image_count || 0),
+    /* Public ZIP info so buyers see the download before paying.
+       zip_url is deliberately NEVER included here — it is released
+       only by GET /api/code after seller approval. */
+    zip_name: r.zip_name || null,
+    zip_size: r.zip_size == null ? null : Number(r.zip_size),
     /* Verified Seller badge: seed/KEDRE TECH listings (no seller
        account) count as verified; seller listings carry the flag
        from the users join in the listings queries. */

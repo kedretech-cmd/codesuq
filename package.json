@@ -1,1 +1,13 @@
-{"dependencies":{"@neondatabase/serverless":"^0.10.4"},"description":"CodeMen by KEDRE TECH — buy & sell website code (HTML/CSS/JS) with live demos. codemen.cv","engines":{"node":">=18"},"name":"codemen","private":true,"version":"1.0.0"}
+{
+ "dependencies": {
+  "@neondatabase/serverless": "^0.10.4",
+  "@vercel/blob": "^1.0.0"
+ },
+ "description": "CodeMen by KEDRE TECH \u2014 buy & sell any code & software (websites, mobile apps, plugins, tools) delivered as ZIP. codemen.cv",
+ "engines": {
+  "node": ">=18"
+ },
+ "name": "codemen",
+ "private": true,
+ "version": "1.0.0"
+}

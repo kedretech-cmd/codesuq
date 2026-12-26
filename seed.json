@@ -2,7 +2,7 @@
  {
   "id": 1,
   "title": "Modern Business Landing Page",
-  "category": "Landing Pages",
+  "category": "Website Code",
   "price_usd": 19,
   "seller_name": "Kedre Tech",
   "seller_contact": "@kedres",
@@ -22,7 +22,7 @@
  {
   "id": 2,
   "title": "Coffee Shop Landing Page",
-  "category": "Landing Pages",
+  "category": "Website Code",
   "price_usd": 15,
   "seller_name": "Kedre Tech",
   "seller_contact": "@kedres",
@@ -42,7 +42,7 @@
  {
   "id": 3,
   "title": "Admin Dashboard UI Kit",
-  "category": "Dashboards",
+  "category": "UI Kits & Templates",
   "price_usd": 29,
   "seller_name": "Kedre Tech",
   "seller_contact": "@kedres",
@@ -62,7 +62,7 @@
  {
   "id": 4,
   "title": "E-commerce Product Page",
-  "category": "E-commerce",
+  "category": "Website Code",
   "price_usd": 24,
   "seller_name": "Kedre Tech",
   "seller_contact": "@kedres",
@@ -82,7 +82,7 @@
  {
   "id": 5,
   "title": "Creative Portfolio Website",
-  "category": "Portfolios",
+  "category": "Website Code",
   "price_usd": 12,
   "seller_name": "Kedre Tech",
   "seller_contact": "@kedres",
@@ -102,7 +102,7 @@
  {
   "id": 6,
   "title": "Login & Signup Forms + Validation",
-  "category": "Forms & UI",
+  "category": "UI Kits & Templates",
   "price_usd": 9,
   "seller_name": "Kedre Tech",
   "seller_contact": "@kedres",

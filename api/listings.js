@@ -1,18 +1,24 @@
 /* GET    /api/listings            -> all listings, metadata + cover_image
-                                      + image_count (NEVER html/css/js, the
-                                      full images array, or the code file —
-                                      code is released via /api/code after
-                                      seller approval; seed live preview via
-                                      /api/demo?id=)
+                                      + image_count + zip_name/zip_size
+                                      (NEVER html/css/js, the full images
+                                      array, the code file, or zip_url —
+                                      the ZIP is released via /api/code
+                                      after seller approval; seed live
+                                      preview via /api/demo?id=)
    GET    /api/listings?id=123     -> one listing incl. full images array
    GET    /api/listings?q=coffee   -> search title/description/category/seller
-   GET    /api/listings?category=Dashboards
+   GET    /api/listings?category=Mobile Apps
    POST   /api/listings            -> publish (Verified Sellers only —
                                       ID verification approved by admin;
                                       seller sets price + own payment
                                       account, uploads 1–5 screenshots +
-                                      optional code file ZIP for delivery)
-   DELETE /api/listings?id=123     -> delete own listing (owner only)
+                                      ONE code ZIP ≤30MB — any code,
+                                      software, plugin or mobile app —
+                                      already uploaded to Vercel Blob via
+                                      POST /api/upload; body carries
+                                      zip_url/zip_name/zip_size)
+   DELETE /api/listings?id=123     -> delete own listing (owner only;
+                                      best-effort Blob ZIP cleanup)
 
    Without DATABASE_URL: GET returns the 6 seed listings so the site works
    immediately; POST/DELETE return 503 until the database is connected. */
@@ -24,7 +30,8 @@ const MAX_IMAGES = 5;
 const MAX_IMAGE_CHARS = 600 * 1024;          // per screenshot data URL
 const MAX_IMAGES_TOTAL = 2.5 * 1024 * 1024;  // all screenshots together
 const MAX_THUMB_CHARS = 150 * 1024;          // 640px cover thumbnail
-const MAX_FILE_B64 = 11 * 1024 * 1024;       // ≈ 8 MB code file
+const MAX_FILE_B64 = 11 * 1024 * 1024;       // ≈ 8 MB legacy code file
+const MAX_ZIP_BYTES = 30 * 1024 * 1024;      // seller ZIP delivery cap
 const FILE_MIME = {
   zip: "application/zip",
   html: "text/html",
@@ -105,7 +112,37 @@ function validateCoverThumb(b) {
   return { cover_thumb: t };
 }
 
-/* Validate the optional code file delivered after approval.
+/* Validate the required delivery ZIP (any code, software, plugin or
+   mobile app code — one .zip, max 30MB). The browser uploads it
+   straight to Vercel Blob (POST /api/upload issues the token), so the
+   publish body only carries the resulting URL + name + size.
+   The URL must be an https Vercel Blob URL — sellers cannot point a
+   listing at an arbitrary external file. Returns
+   { zip_url, zip_name, zip_size } or an error string. */
+function validateZip(b) {
+  const url = String(b.zip_url || "").trim();
+  if (!url)
+    return "Add your code ZIP — any code, software, plugin or mobile app, one .zip up to 30 MB.";
+  let u;
+  try { u = new URL(url); } catch { return "ZIP upload did not finish — please publish again."; }
+  if (u.protocol !== "https:" ||
+      !(u.hostname.endsWith(".public.blob.vercel-storage.com") ||
+        u.hostname.endsWith(".blob.vercel-storage.com")))
+    return "ZIP must be uploaded through CodeMen — please publish again.";
+  const rawName = String(b.zip_name || "").split(/[\\/]/).pop().trim();
+  if (!/\.zip$/i.test(rawName))
+    return "Delivery file must be a .zip file.";
+  const name = rawName.replace(/[^\w.\-]+/g, "_").slice(0, 120);
+  const size = Number(b.zip_size);
+  if (!Number.isInteger(size) || size <= 0)
+    return "ZIP size is missing — please publish again.";
+  if (size > MAX_ZIP_BYTES)
+    return "ZIP must be 30 MB or smaller.";
+  return { zip_url: url, zip_name: name, zip_size: size };
+}
+
+/* Validate the optional legacy code file delivered after approval
+   (pre-ZIP listings; new listings use validateZip above).
    Returns null (none), { file_name, mime, data_base64 }, or error string. */
 function validateCodeFile(b) {
   const f = b.code_file;
@@ -151,6 +188,8 @@ function validateListing(b, user) {
   const thumb = validateCoverThumb(b);
   if (typeof thumb === "string") return thumb;
   const coverThumb = thumb.cover_thumb;
+  const zip = validateZip(b);
+  if (typeof zip === "string") return zip;
   const codeFile = validateCodeFile(b);
   if (typeof codeFile === "string") return codeFile;
   /* Legacy inline code is no longer collected in the sell form; accept
@@ -164,6 +203,7 @@ function validateListing(b, user) {
     title, category: b.category, price_usd: Math.round(price * 100) / 100,
     seller_name: seller, seller_contact: contact, description: desc,
     stripe_link: stripe, html, css, js, images, cover_thumb: coverThumb,
+    zip_url: zip.zip_url, zip_name: zip.zip_name, zip_size: zip.zip_size,
     code_file: codeFile, ...pay
   };
 }
@@ -202,7 +242,8 @@ module.exports = async (req, res) => {
         const rows = await sql`
           SELECT l.id, l.user_id, l.title, l.category, l.price_usd, l.seller_name,
             l.seller_contact, l.description, l.stripe_link, l.payment_method,
-            l.payment_account, l.payment_name, l.images, l.cover_thumb, l.rating, l.sales, l.created_at,
+            l.payment_account, l.payment_name, l.images, l.cover_thumb,
+            l.zip_name, l.zip_size, l.rating, l.sales, l.created_at,
             (l.user_id IS NULL OR COALESCE(u.is_verified_seller, false)) AS seller_verified
           FROM listings l
           LEFT JOIN users u ON u.id = l.user_id
@@ -220,7 +261,8 @@ module.exports = async (req, res) => {
       const rows = await sql`
         SELECT l.id, l.user_id, l.title, l.category, l.price_usd, l.seller_name,
           l.seller_contact, l.description, l.stripe_link, l.payment_method,
-          l.payment_account, l.payment_name, l.rating, l.sales, l.created_at,
+          l.payment_account, l.payment_name, l.zip_name, l.zip_size,
+          l.rating, l.sales, l.created_at,
           COALESCE(l.cover_thumb, l.images->>0) AS cover_image,
           jsonb_array_length(l.images) AS image_count,
           (l.user_id IS NULL OR COALESCE(u.is_verified_seller, false)) AS seller_verified
@@ -259,11 +301,13 @@ module.exports = async (req, res) => {
       const rows = await sql`
         INSERT INTO listings (user_id, title, category, price_usd, seller_name,
           seller_contact, description, stripe_link, payment_method,
-          payment_account, payment_name, html, css, js, images, cover_thumb)
+          payment_account, payment_name, html, css, js, images, cover_thumb,
+          zip_url, zip_name, zip_size)
         VALUES (${user.id}, ${v.title}, ${v.category}, ${v.price_usd}, ${v.seller_name},
           ${v.seller_contact}, ${v.description}, ${v.stripe_link}, ${v.payment_method},
           ${v.payment_account}, ${v.payment_name}, ${v.html}, ${v.css}, ${v.js},
-          ${JSON.stringify(v.images)}::jsonb, ${v.cover_thumb})
+          ${JSON.stringify(v.images)}::jsonb, ${v.cover_thumb},
+          ${v.zip_url}, ${v.zip_name}, ${v.zip_size})
         RETURNING *`;
       if (v.code_file) {
         await sql`
@@ -294,11 +338,22 @@ module.exports = async (req, res) => {
       await ensureSchema(sql);
       const user = await getSessionUser(sql, req);
       if (!user) return fail(res, 401, "Continue with Google to manage your listings.");
-      const found = await sql`SELECT id, user_id FROM listings WHERE id = ${id}`;
+      const found = await sql`SELECT id, user_id, zip_url FROM listings WHERE id = ${id}`;
       if (!found.length) return fail(res, 404, "That listing no longer exists.");
       if (Number(found[0].user_id) !== user.id)
         return fail(res, 403, "You can only delete your own listings.");
       await sql`DELETE FROM listings WHERE id = ${id} AND user_id = ${user.id}`;
+      /* Best-effort: remove the delivery ZIP from Vercel Blob so deleted
+         listings don't leave downloadable files behind. A failure here
+         (no token yet, module absent, network) must not fail the delete. */
+      if (found[0].zip_url && process.env.BLOB_READ_WRITE_TOKEN) {
+        try {
+          const { del } = require("@vercel/blob");
+          await del(found[0].zip_url);
+        } catch (err) {
+          console.error("blob delete failed:", err && err.message);
+        }
+      }
       return res.status(200).json({ ok: true, id });
     } catch (err) {
       console.error("DELETE /api/listings failed:", err);
