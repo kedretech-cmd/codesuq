@@ -15,6 +15,12 @@
 <meta name="twitter:title" content="CodeMen — Buy &amp; Sell Code &amp; Software">
 <meta name="twitter:description" content="Marketplace for any code &amp; software — websites, mobile apps, plugins, tools — delivered as ZIP up to 30MB, by KEDRE TECH.">
 <meta name="theme-color" content="#0a0c0e">
+<link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/icon.svg">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="CodeMen">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230a0c0e'/%3E%3Ctext x='32' y='43' font-size='27' font-family='monospace' font-weight='bold' fill='%23b6f34a' text-anchor='middle'%3E%3C/%3E%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://accounts.google.com">
@@ -74,8 +80,21 @@
     <b>🔔 Notifications</b>
     <button class="btn btn-ghost btn-sm" id="notifReadAll" type="button">Mark all read</button>
   </div>
+  <div class="notif-push" id="notifPush">
+    <p id="notifPushHint">📱 Enable phone notifications — order &amp; approval alerts pop up with sound, even when CodeMen is closed.</p>
+    <button class="btn btn-accent btn-sm" id="pushEnableBtn" type="button">🔔 Enable phone notifications</button>
+  </div>
   <div class="notif-list" id="notifList"></div>
   <p class="empty hidden" id="notifEmpty">No notifications yet — orders and approvals will appear here.</p>
+</div>
+
+<!-- PHONE NOTIFICATIONS BANNER (signed in, permission not yet granted) -->
+<div class="push-banner hidden" id="pushBanner" role="region" aria-label="Enable phone notifications">
+  <span>🔔 <b>Phone notifications</b> — get order &amp; approval alerts with sound, even when CodeMen is closed.</span>
+  <span class="push-banner-actions">
+    <button class="btn btn-accent btn-sm" id="pushBannerEnable" type="button">Enable</button>
+    <button class="btn btn-ghost btn-sm" id="pushBannerDismiss" type="button" aria-label="Dismiss">✕</button>
+  </span>
 </div>
 
 <main id="top">
@@ -522,6 +541,7 @@ button{background:#b6f34a;color:#0a0c0e;border:0;padding:13px 26px;border-radius
 </div>
 
 <div class="toast hidden" id="toast" role="status"></div>
+<div class="toast-top hidden" id="toastTop" role="alert"></div>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="app.js"></script>
 </body>

@@ -33,6 +33,12 @@
      ================================================================ */
   const GOOGLE_CLIENT_ID = "1019173623124-u5dd66nrr0o420q5aso1unn2diq8aav9.apps.googleusercontent.com";
 
+  /* Web Push VAPID public key — phone pop-up + sound alerts via
+     /sw.js + POST /api/push. The matching private key lives ONLY in
+     Vercel env (VAPID_PRIVATE_KEY / VAPID_SUBJECT / VAPID_PUBLIC_KEY);
+     this public half is safe to ship in the page. */
+  const VAPID_PUBLIC_KEY = "BMWM_1QKFkB8B6IhtvDWECLxwc7nrnMQeI2aLzR5vBWVl5uCdyZKJg401bcMz-V4hjl_C29toIu9iu4oLAXnat4";
+
   /* KEDRE TECH payment accounts — used for starter/seed listings that
      have no seller payment account of their own. */
   const KEDRE_PAYMENTS = [
@@ -57,6 +63,7 @@
   let sellZipFile = null;   // { file, name, size } — required delivery ZIP
   let sellZipUploaded = null; // { key, url, pathname, name, size } once in Blob (retry-safe)
   let notifications = [], unreadCount = 0, lastNotifId = null, notifTimer = null;
+  let swRegistration = null, pushSyncUserId = null, audioCtx = null;
   /* Seller ID verification state (GET /api/verify). dbDown = verify API
      503 (no database yet) -> sell form behaves as before (local save). */
   let verifyState = { status: "none", note: "", is_verified_seller: false, dbDown: false };
@@ -245,8 +252,8 @@
       adminQueue = [];
       renderBell();
     }
-    if (inNow) { renderMyListings(); renderOrders(); startNotifPolling(); }
-    else { myPurchases = []; sellerOrders = []; }
+    if (inNow) { renderMyListings(); renderOrders(); startNotifPolling(); maybeSyncPush(); }
+    else { myPurchases = []; sellerOrders = []; pushSyncUserId = null; updatePushUI(); }
   }
 
   function renderSellState() {
@@ -278,6 +285,9 @@
 
   $("#signOutBtn").addEventListener("click", async () => {
     const token = sessionToken;
+    /* Remove this device's push subscription first (with the still
+       valid token) so a shared phone never alerts the wrong account. */
+    removePushOnSignOut(token);
     saveSession(null, null);
     render(); renderMyListings();
     toast("Signed out. See you soon 👋");
@@ -1413,7 +1423,9 @@
       const newest = list.length ? list[0] : null;
       if (announce && newest && lastNotifId != null && Number(newest.id) > Number(lastNotifId)
           && !newest.is_read) {
-        toast(newest.title + " — " + newest.body);
+        /* Pop in from the top with a chime — not buried at the bottom. */
+        toastTop(newest.title, newest.body);
+        chime();
         loadOrders(); /* order/approval state may have changed too */
         loadVerify(); /* verification decision / new request may have landed */
       }
@@ -1456,7 +1468,7 @@
     e.stopPropagation();
     const panel = $("#notifPanel");
     panel.classList.toggle("hidden");
-    if (!panel.classList.contains("hidden")) loadNotifications();
+    if (!panel.classList.contains("hidden")) { loadNotifications(); updatePushUI(); }
   });
   $("#notifReadAll").addEventListener("click", () => markNotifRead(null));
   document.addEventListener("click", (e) => {
@@ -1464,6 +1476,198 @@
     if (!panel.classList.contains("hidden") && !panel.contains(e.target))
       panel.classList.add("hidden");
   });
+
+  /* ---------- phone notifications (Web Push) + top toast ----------
+     Owner direction: notifications must pop up from the top, not
+     only inside the website, and must make a sound. Real Web Push
+     (sw.js + /api/push) alerts the phone with sound/vibration even
+     when CodeMen is closed; in-site, new arrivals slide in from
+     the top (toastTop) with a two-tone chime. */
+  const pushSupported = () =>
+    "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+
+  function urlBase64ToUint8Array(base64String) {
+    const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+    const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+    const raw = atob(base64);
+    const out = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+    return out;
+  }
+
+  async function registerServiceWorker() {
+    if (!("serviceWorker" in navigator)) return null;
+    try {
+      swRegistration = await navigator.serviceWorker.register("/sw.js");
+      return swRegistration;
+    } catch (e) { return null; }
+  }
+
+  async function currentPushSubscription() {
+    const reg = swRegistration || await registerServiceWorker();
+    if (!reg || !reg.pushManager) return null;
+    try { return await reg.pushManager.getSubscription(); } catch (e) { return null; }
+  }
+
+  /* Subscribe this device (or reuse the existing subscription) and
+     save it server-side for the signed-in user. Throws on failure. */
+  async function subscribePush() {
+    const reg = swRegistration || await registerServiceWorker();
+    if (!reg || !reg.pushManager) throw new Error("push unavailable");
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
+      });
+    }
+    const r = await fetch("/api/push", {
+      method: "POST",
+      headers: Object.assign({ "content-type": "application/json" }, authHeaders()),
+      body: JSON.stringify({ subscription: sub.toJSON() })
+    });
+    if (!r.ok) throw new Error("push save failed: " + r.status);
+    return sub;
+  }
+
+  /* Banner (under the topbar) + bell-panel hint, by permission state. */
+  function updatePushUI() {
+    const banner = $("#pushBanner");
+    const hint = $("#notifPushHint");
+    const btn = $("#pushEnableBtn");
+    if (!banner || !hint || !btn) return;
+    let dismissed = false;
+    try { dismissed = localStorage.getItem("codemen_push_dismissed") === "1"; } catch (e) {}
+    if (!signedIn()) { banner.classList.add("hidden"); return; }
+    if (!pushSupported()) {
+      banner.classList.add("hidden");
+      hint.textContent = "📱 Phone notifications need a browser with push support — " +
+        "on iPhone, add CodeMen to your Home Screen first, then enable them here.";
+      btn.classList.add("hidden");
+      return;
+    }
+    if (Notification.permission === "granted") {
+      banner.classList.add("hidden");
+      hint.textContent = "✅ Phone notifications are on — order & approval alerts " +
+        "pop up with sound, even when CodeMen is closed.";
+      btn.classList.add("hidden");
+    } else if (Notification.permission === "denied") {
+      banner.classList.add("hidden");
+      hint.textContent = "🔕 Phone notifications are blocked in your browser settings. " +
+        "Allow notifications for codemen.cv, then reopen this panel.";
+      btn.classList.add("hidden");
+    } else {
+      hint.textContent = "📱 Enable phone notifications — order & approval alerts " +
+        "pop up with sound, even when CodeMen is closed.";
+      btn.classList.remove("hidden");
+      banner.classList.toggle("hidden", dismissed);
+    }
+  }
+
+  async function enablePush() {
+    if (!pushSupported()) {
+      toast("Phone notifications are not supported in this browser");
+      updatePushUI();
+      return;
+    }
+    try {
+      const perm = await Notification.requestPermission();
+      if (perm !== "granted") {
+        toast(perm === "denied"
+          ? "Notifications blocked — allow them in your browser settings"
+          : "Notifications not enabled yet");
+        updatePushUI();
+        return;
+      }
+      await subscribePush();
+      pushSyncUserId = currentUser ? currentUser.id : null;
+      try { localStorage.removeItem("codemen_push_dismissed"); } catch (e) {}
+      toast("🔔 Phone notifications on — alerts will pop up with sound");
+      chime();
+    } catch (e) {
+      toast("Could not enable phone notifications — please try again");
+    }
+    updatePushUI();
+  }
+
+  /* On sign-in: refresh the banner/hint, and if permission was
+     already granted make sure this device's subscription is saved
+     for the current account (once per user per page load). */
+  function maybeSyncPush() {
+    updatePushUI();
+    if (!signedIn() || !pushSupported()) return;
+    if (Notification.permission !== "granted") return;
+    if (pushSyncUserId === currentUser.id) return;
+    pushSyncUserId = currentUser.id;
+    subscribePush().catch(() => { pushSyncUserId = null; });
+  }
+
+  /* Sign-out: delete this device's subscription server-side and
+     unsubscribe locally, so alerts never reach the wrong account
+     on a shared phone. Fire-and-forget with the captured token. */
+  async function removePushOnSignOut(token) {
+    try {
+      const sub = await currentPushSubscription();
+      if (!sub) return;
+      if (token) {
+        await fetch("/api/push", {
+          method: "DELETE",
+          headers: { "content-type": "application/json", authorization: "Bearer " + token },
+          body: JSON.stringify({ endpoint: sub.endpoint })
+        }).catch(() => {});
+      }
+      await sub.unsubscribe().catch(() => {});
+    } catch (e) { /* best-effort */ }
+    updatePushUI();
+  }
+
+  $("#pushEnableBtn").addEventListener("click", enablePush);
+  $("#pushBannerEnable").addEventListener("click", enablePush);
+  $("#pushBannerDismiss").addEventListener("click", () => {
+    try { localStorage.setItem("codemen_push_dismissed", "1"); } catch (e) {}
+    $("#pushBanner").classList.add("hidden");
+  });
+
+  /* Short two-tone chime + vibration for in-site arrivals. Browsers
+     only allow audio after a user gesture, so failures are silent. */
+  function chime() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) {
+        if (!audioCtx) audioCtx = new AC();
+        if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+        const t0 = audioCtx.currentTime;
+        [[880, 0], [1318.5, 0.16]].forEach(([freq, offset]) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "sine";
+          osc.frequency.value = freq;
+          gain.gain.setValueAtTime(0.0001, t0 + offset);
+          gain.gain.exponentialRampToValueAtTime(0.22, t0 + offset + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t0 + offset + 0.34);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(t0 + offset);
+          osc.stop(t0 + offset + 0.38);
+        });
+      }
+      if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
+    } catch (e) { /* sound is best-effort */ }
+  }
+
+  /* Notification toast that slides in from the TOP of the screen. */
+  let toastTopT;
+  function toastTop(title, body) {
+    const t = $("#toastTop");
+    t.innerHTML = "<b>" + esc(title) + "</b>" +
+      (body ? "<span>" + esc(body) + "</span>" : "");
+    t.classList.remove("hidden");
+    t.style.animation = "none";
+    void t.offsetWidth; /* restart the slide-in animation */
+    t.style.animation = "";
+    clearTimeout(toastTopT);
+    toastTopT = setTimeout(() => t.classList.add("hidden"), 6000);
+  }
 
   /* ---------- playground ---------- */
   const playDoc = () => buildDoc({ html: $("#edHtml").value, css: $("#edCss").value, js: $("#edJs").value });
@@ -1512,6 +1716,15 @@
   runPlay();
   renderAuth();
   initGoogle();
+  /* Web Push: register the service worker early so the enable
+     banner/subscribe flow is instant; a push arriving while the
+     site is open also refreshes the bell + top toast immediately. */
+  registerServiceWorker();
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.addEventListener("message", (e) => {
+      if (e.data && e.data.type === "codemen-push") loadNotifications(true);
+    });
+  }
   /* Redirect sign-in return (#auth=…) confirms itself; otherwise
      re-confirm any restored session as before. */
   if (!handleAuthHash()) verifySession();
