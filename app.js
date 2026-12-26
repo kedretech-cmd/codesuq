@@ -25,7 +25,7 @@
      Google Cloud Console (…apps.googleusercontent.com), and set the
      SAME value as Vercel env var GOOGLE_CLIENT_ID for strict checks.
      ================================================================ */
-  const GOOGLE_CLIENT_ID = "1019173623124-u5dn1t4c8m1u0j5o2t3c1q4d0p8r6g7h.apps.googleusercontent.com";
+  const GOOGLE_CLIENT_ID = "1019173623124-u5dd66nrr0o420q5aso1unn2diq8aav9.apps.googleusercontent.com";
 
   /* KEDRE TECH payment accounts — used for starter/seed listings that
      have no seller payment account of their own. */
