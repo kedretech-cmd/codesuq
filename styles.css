@@ -520,3 +520,24 @@ footer{border-top:1px solid var(--line);margin-top:90px;background:var(--bg2)}
   .topbar .google-btn{max-width:44px;min-width:40px;overflow:hidden;border-radius:50%;display:flex;justify-content:center}
   .topbar .google-btn iframe{margin:0 auto}
 }
+
+/* install app banner — bottom sheet on phone, floating card on desktop */
+.install-banner{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:190;
+  display:flex;align-items:center;gap:14px;width:min(560px,calc(100vw - 24px));
+  background:linear-gradient(135deg,#171d14,#13171c 55%);
+  border:1px solid rgba(182,243,74,.45);border-radius:20px;padding:14px 16px;
+  box-shadow:0 22px 55px rgba(0,0,0,.6);animation:installUp .35s ease}
+@keyframes installUp{from{opacity:0;transform:translate(-50%,24px)}to{opacity:1;transform:translate(-50%,0)}}
+.install-icon{width:54px;height:54px;border-radius:14px;flex:none;
+  border:1px solid rgba(182,243,74,.35);background:#0a0c0e}
+.install-copy{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.install-copy b{font-family:var(--display);font-size:16.5px;line-height:1.25}
+.install-copy span{color:var(--muted);font-size:13.5px;line-height:1.4}
+.install-actions{display:flex;gap:8px;flex:none}
+@media (max-width:640px){
+  .install-banner{bottom:0;width:100vw;border-radius:22px 22px 0 0;
+    border-left:none;border-right:none;border-bottom:none;
+    padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+  .install-actions{flex-direction:column}
+  .install-actions .btn{width:100%}
+}
