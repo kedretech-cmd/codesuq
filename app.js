@@ -7,6 +7,9 @@
    iframe from GET /api/demo?id= (watermarked, sandboxed).
    🔒 The code file / source is released by GET /api/code only after the
    seller approves the buyer's order (My purchases / Orders to approve).
+   🪪 Selling requires ID verification: ID card + selfie reviewed by the
+   KEDRE TECH admin (api/verify) -> ✓ Verified Seller badge. ID/selfie
+   images are private (admin queue only). Admin: kedretech@gmail.com.
    Fallbacks so the page never breaks:
    - GOOGLE_CLIENT_ID empty / DB not connected -> "sign-in opens soon" note,
      seed listings + order form keep working.
@@ -47,6 +50,11 @@
   let sellImages = [];      // compressed screenshot data URLs (max 5)
   let sellCodeFile = null;  // { name, data_base64, size } or null
   let notifications = [], unreadCount = 0, lastNotifId = null, notifTimer = null;
+  /* Seller ID verification state (GET /api/verify). dbDown = verify API
+     503 (no database yet) -> sell form behaves as before (local save). */
+  let verifyState = { status: "none", note: "", is_verified_seller: false, dbDown: false };
+  let verifyImages = { id: null, selfie: null };
+  let adminQueue = [];
 
   /* ---------- auth state ---------- */
   let sessionToken = null, currentUser = null;
@@ -57,6 +65,21 @@
   } catch (e) { sessionToken = null; currentUser = null; }
   const signedIn = () => !!(sessionToken && currentUser);
   const authHeaders = () => sessionToken ? { authorization: "Bearer " + sessionToken } : {};
+  const ADMIN_EMAIL = "kedretech@gmail.com";
+  const isAdminUser = () => signedIn() &&
+    String(currentUser.email || "").toLowerCase() === ADMIN_EMAIL;
+  /* May this user publish? Verified sellers + admin; in no-DB fallback
+     the form stays open and publishing saves locally, as before. */
+  const canSell = () => signedIn() &&
+    (isAdminUser() || verifyState.is_verified_seller ||
+     !!(currentUser && currentUser.is_verified_seller) || verifyState.dbDown);
+  /* ✓ badge: explicit flag from API; seed/static listings (no seller
+     account) count as verified KEDRE TECH listings. */
+  const sellerVerified = (l) => l.seller_verified != null
+    ? !!l.seller_verified : l.user_id == null;
+  const verifiedBadge = (l) => sellerVerified(l)
+    ? ' <span class="verified-badge" title="Verified Seller — ID checked by admin">✓ Verified</span>'
+    : "";
 
   const esc = (s) => String(s == null ? "" : s)
     .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -121,7 +144,7 @@
       if (r.ok && data.token && data.user) {
         saveSession(data.token, data.user);
         toast("👋 Welcome, " + (data.user.name || "seller") + "!");
-        render(); renderMyListings(); loadOrders(); loadNotifications();
+        render(); renderMyListings(); loadOrders(); loadNotifications(); loadVerify();
         if (buyListing && !$("#buyModal").classList.contains("hidden")) openBuy(buyListing);
       } else if (r.status === 503) {
         toast("Sign-in opens soon — almost there");
@@ -188,21 +211,47 @@
       if (!$("#sPayName").value) $("#sPayName").value = currentUser.name || "";
       if (!$("#oName").value) $("#oName").value = currentUser.name || "";
     }
-    /* Sell gate: form only for signed-in sellers. */
-    $("#sellGate").classList.toggle("hidden", inNow);
-    $("#sellForm").classList.toggle("hidden", !inNow);
+    /* Sell states: signed out -> Google gate; signed in + unverified ->
+       ID verification panel; verified/admin (or no-DB fallback) -> form. */
+    renderSellState();
     $("#myListings").classList.toggle("hidden", !inNow);
     $("#myPurchases").classList.toggle("hidden", !inNow);
     $("#sellerOrders").classList.toggle("hidden", !inNow);
+    $("#adminVerify").classList.toggle("hidden", !isAdminUser());
     $("#bellBtn").classList.toggle("hidden", !inNow);
     if (!inNow) {
       $("#notifPanel").classList.add("hidden");
       stopNotifPolling();
       notifications = []; unreadCount = 0; lastNotifId = null;
+      verifyState = { status: "none", note: "", is_verified_seller: false, dbDown: false };
+      verifyImages = { id: null, selfie: null };
+      adminQueue = [];
       renderBell();
     }
     if (inNow) { renderMyListings(); renderOrders(); startNotifPolling(); }
     else { myPurchases = []; sellerOrders = []; }
+  }
+
+  function renderSellState() {
+    const inNow = signedIn();
+    const sell = canSell();
+    $("#sellGate").classList.toggle("hidden", inNow);
+    $("#verifyGate").classList.toggle("hidden", !inNow || sell);
+    $("#sellForm").classList.toggle("hidden", !sell);
+    $("#sellVerifiedChip").classList.toggle("hidden",
+      !(inNow && (isAdminUser() || verifyState.is_verified_seller ||
+        (currentUser && currentUser.is_verified_seller))));
+    if (inNow && !sell) {
+      const pending = verifyState.status === "pending";
+      const rejected = verifyState.status === "rejected";
+      $("#verifyPending").classList.toggle("hidden", !pending);
+      $("#verifyForm").classList.toggle("hidden", pending);
+      const rej = $("#verifyRejected");
+      rej.classList.toggle("hidden", !rejected);
+      if (rejected) rej.textContent = "❌ Your last verification was rejected" +
+        (verifyState.note ? ": " + verifyState.note : ".") +
+        " Please upload clearer photos and apply again.";
+    }
   }
 
   $("#signOutBtn").addEventListener("click", async () => {
@@ -227,7 +276,7 @@
       const r = await fetch("/api/auth", { headers: authHeaders() });
       if (r.ok) {
         const data = await r.json().catch(() => ({}));
-        if (data.user) { currentUser = data.user; renderAuth(); render(); loadOrders(); loadNotifications(); }
+        if (data.user) { currentUser = data.user; renderAuth(); render(); loadOrders(); loadNotifications(); loadVerify(); }
       } else if (r.status === 401) {
         saveSession(null, null); render();
       }
@@ -262,7 +311,7 @@
     if (heroListing) setDemoFrame($("#heroFrame"), heroListing);
     render();
     renderMyListings();
-    if (signedIn()) { loadOrders(); loadNotifications(); }
+    if (signedIn()) { loadOrders(); loadNotifications(); loadVerify(); }
   }
 
   /* ---------- marketplace ---------- */
@@ -283,7 +332,7 @@
       "</div>" +
       '<div class="card-body"><h3>' + esc(l.title) + "</h3><p>" + esc(l.description) + "</p>" +
       (tags ? '<div class="tags">' + tags + "</div>" : "") +
-      '<div class="card-meta">' + rating + sales + "<span>by <b>" + esc(l.seller_name) + "</b></span></div>" +
+      '<div class="card-meta">' + rating + sales + "<span>by <b>" + esc(l.seller_name) + "</b>" + verifiedBadge(l) + "</span></div>" +
       '<div class="card-foot"><span class="price">' + price(l) + " <small>· " + birr(l) + "</small></span>" +
       '<button class="btn btn-ghost btn-sm" data-act="demo" type="button">' + (cover ? "🖼 View" : "▶ Demo") + "</button>" +
       '<button class="btn btn-accent btn-sm" data-act="buy" type="button">Buy →</button></div>' +
@@ -401,10 +450,12 @@
     $("#dCat").textContent = l.category;
     $("#dTitle").textContent = l.title;
     $("#dDesc").textContent = l.description || "";
-    $("#dMeta").textContent =
-      (l.rating != null ? "★ " + l.rating + "  •  " : "") +
-      (l.sales ? l.sales + " sales  •  " : "") +
-      "Seller: " + l.seller_name + (l.seller_contact ? "  •  " + l.seller_contact : "");
+    $("#dMeta").innerHTML =
+      (l.rating != null ? "★ " + esc(l.rating) + "  •  " : "") +
+      (l.sales ? esc(l.sales) + " sales  •  " : "") +
+      "Seller: <b>" + esc(l.seller_name) + "</b>" + verifiedBadge(l) +
+      (l.seller_contact ? "  •  " + esc(l.seller_contact) : "");
+    $("#dVerified").classList.toggle("hidden", !sellerVerified(l));
     $("#dPrice").innerHTML = price(l) + " <small>· " + birr(l) + " one-time • Telebirr / CBE / USDT</small>";
     $("#dBuy").textContent = "Buy now →";
     $("#dUrl").textContent = "codemen.cv — " + l.title;
@@ -445,7 +496,9 @@
   function openBuy(l) {
     buyListing = l;
     $("#buySummary").innerHTML = "<b>" + esc(l.title) + "</b> — <b>" + price(l) + " · " + birr(l) + "</b> one-time" +
-      '<br><span class="sub">Seller: ' + esc(l.seller_name) + " • 🔒 Code file unlocks after seller approval</span>";
+      '<br><span class="sub">Seller: ' + esc(l.seller_name) + verifiedBadge(l) +
+      " • 🔒 Code file unlocks after seller approval</span>";
+    $("#buyVerified").classList.toggle("hidden", !sellerVerified(l));
     $("#buySeller").textContent = l.seller_contact ? "Seller contact: " + l.seller_contact : "";
     $("#buyStripe").classList.toggle("hidden", !l.stripe_link);
     if (l.stripe_link) $("#buyGo").href = l.stripe_link;
@@ -839,6 +892,12 @@
       renderAuth();
       return;
     }
+    if (!canSell()) {
+      setMsg("#sellMsg", "🪪 Seller verification required — upload your ID card and selfie above and wait for admin approval.", "err");
+      renderSellState();
+      $("#verifyGate").scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
     const payload = {
       title: $("#sTitle").value.trim(),
       category: $("#sCat").value,
@@ -882,6 +941,11 @@
       const data = await r.json().catch(() => ({}));
       if (r.ok && data.listing) published = data.listing;
       else if (r.status === 400) error = data.error || "Please check the form and try again.";
+      else if (r.status === 403 && data.code === "verify_required") {
+        error = "🪪 " + (data.error || "Seller verification required.");
+        loadVerify();
+        $("#verifyGate").scrollIntoView({ behavior: "smooth", block: "center" });
+      }
       else if (r.status === 401) {
         saveSession(null, null);
         error = "Your session expired — Continue with Google again to publish.";
@@ -902,6 +966,7 @@
          else none. The code file is never stored locally. */
       const local = Object.assign({}, payload, {
         id: "local-" + Date.now(), user_id: currentUser.id, rating: null, sales: 0,
+        seller_verified: !!(isAdminUser() || verifyState.is_verified_seller),
         tags: ["Your listing"], created_at: new Date().toISOString(),
         cover_image: payload.images[0] || null, image_count: payload.images.length
       });
@@ -936,6 +1001,181 @@
     render(); renderMyListings();
     document.querySelector("#market").scrollIntoView({ behavior: "smooth" });
   });
+
+  /* ---------- seller ID verification (🪪 ID card + selfie) ---------- */
+  async function loadVerify() {
+    if (!signedIn()) return;
+    try {
+      const r = await fetch("/api/verify", { headers: authHeaders() });
+      if (r.ok) {
+        const data = await r.json().catch(() => ({}));
+        verifyState = {
+          status: data.status || "none", note: data.note || "",
+          is_verified_seller: !!data.is_verified_seller, dbDown: false
+        };
+        if (currentUser) currentUser.is_verified_seller = verifyState.is_verified_seller;
+      } else if (r.status === 503) {
+        verifyState.dbDown = true; /* no database yet — legacy fallback */
+      } else if (r.status === 401) {
+        saveSession(null, null); render(); return;
+      }
+    } catch (e) { /* keep last known state */ }
+    renderSellState();
+    if (isAdminUser()) loadVerifyQueue();
+  }
+
+  function renderVerifyPreview(kind) {
+    const box = kind === "id" ? $("#idPreview") : $("#selfiePreview");
+    const src = verifyImages[kind];
+    box.classList.toggle("hidden", !src);
+    box.innerHTML = src
+      ? '<img src="' + src + '" alt="' + (kind === "id" ? "ID card" : "Selfie") + ' preview">' +
+        '<button class="shot-remove" type="button" data-vremove="' + kind +
+        '" aria-label="Remove photo">✕</button>'
+      : "";
+    const btn = box.querySelector("[data-vremove]");
+    if (btn) btn.addEventListener("click", () => {
+      verifyImages[kind] = null;
+      renderVerifyPreview(kind);
+    });
+  }
+  async function pickVerifyPhoto(kind, file) {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setMsg("#verifyMsg", "Please choose an image file (JPG, PNG…).", "err");
+      return;
+    }
+    try {
+      verifyImages[kind] = await compressImage(file);
+      renderVerifyPreview(kind);
+      setMsg("#verifyMsg", "", "");
+    } catch (e) {
+      setMsg("#verifyMsg", "That photo could not be read — try another file.", "err");
+    }
+  }
+  $("#vIdImage").addEventListener("change", (e) => {
+    pickVerifyPhoto("id", e.target.files && e.target.files[0]);
+    e.target.value = "";
+  });
+  $("#vSelfieImage").addEventListener("change", (e) => {
+    pickVerifyPhoto("selfie", e.target.files && e.target.files[0]);
+    e.target.value = "";
+  });
+
+  $("#verifyForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!verifyImages.id || !verifyImages.selfie) {
+      setMsg("#verifyMsg", "Add both photos: your ID card and your selfie.", "err");
+      return;
+    }
+    const btn = $("#verifyBtn");
+    btn.disabled = true; btn.textContent = "Sending…";
+    setMsg("#verifyMsg", "", "");
+    try {
+      const r = await fetch("/api/verify", {
+        method: "POST",
+        headers: Object.assign({ "content-type": "application/json" }, authHeaders()),
+        body: JSON.stringify({ id_image: verifyImages.id, selfie_image: verifyImages.selfie })
+      });
+      const data = await r.json().catch(() => ({}));
+      if (r.ok) {
+        verifyState.status = "pending"; verifyState.note = "";
+        verifyImages = { id: null, selfie: null };
+        renderVerifyPreview("id"); renderVerifyPreview("selfie");
+        renderSellState();
+        toast("🪪 Sent — admin will review your ID");
+        loadNotifications();
+      } else if (r.status === 401) {
+        saveSession(null, null); render();
+        toast("Continue with Google again to verify.");
+      } else {
+        setMsg("#verifyMsg", data.error || "Could not send. Please try again.", "err");
+        if (r.status === 400 && /already verified/i.test(data.error || "")) loadVerify();
+      }
+    } catch (err) {
+      setMsg("#verifyMsg", "Could not send — check your connection.", "err");
+    }
+    btn.disabled = false; btn.textContent = "Send for admin approval →";
+  });
+
+  /* ---------- admin: verification review queue ---------- */
+  async function loadVerifyQueue() {
+    if (!isAdminUser()) return;
+    try {
+      const r = await fetch("/api/verify?admin=pending", { headers: authHeaders() });
+      if (r.ok) adminQueue = (await r.json()).applications || [];
+    } catch (e) { /* keep last known queue */ }
+    renderVerifyQueue();
+  }
+  function renderVerifyQueue() {
+    if (!isAdminUser()) return;
+    $("#verifyQueueEmpty").classList.toggle("hidden", adminQueue.length > 0);
+    $("#verifyQueue").innerHTML = adminQueue.map((a) =>
+      '<div class="my-card verify-card"><div class="verify-info">' +
+      "<h3>" + esc(a.name || "Seller") + "</h3>" +
+      '<p class="muted">' + esc(a.email) + " · " + esc(timeAgo(a.created_at)) + "</p>" +
+      (a.status === "pending"
+        ? '<span class="chip chip-pending">⏳ Pending review</span>'
+        : a.status === "approved"
+          ? '<span class="chip chip-approved">✅ Verified Seller</span>'
+          : '<span class="chip chip-rejected">❌ Rejected</span>' +
+            (a.note ? '<p class="muted">' + esc(a.note) + "</p>" : "")) +
+      '<div class="verify-photos">' +
+      '<button class="verify-thumb" type="button" data-vimg="' + esc(a.user_id) +
+      '" data-kind="id_image" aria-label="Enlarge ID card"><img src="' + a.id_image +
+      '" alt="ID card"><span>🪪 ID card</span></button>' +
+      '<button class="verify-thumb" type="button" data-vimg="' + esc(a.user_id) +
+      '" data-kind="selfie_image" aria-label="Enlarge selfie"><img src="' + a.selfie_image +
+      '" alt="Selfie"><span>🤳 Selfie</span></button>' +
+      "</div></div>" +
+      (a.status === "pending"
+        ? '<div class="order-actions">' +
+          '<button class="btn btn-accent btn-sm" data-vapprove="' + esc(a.user_id) + '" type="button">✅ Approve seller</button>' +
+          '<button class="btn btn-ghost btn-sm" data-vreject="' + esc(a.user_id) + '" type="button">❌ Reject</button></div>'
+        : "") +
+      "</div>").join("");
+    $("#verifyQueue").querySelectorAll("[data-vimg]").forEach((b) =>
+      b.addEventListener("click", () => {
+        const app = adminQueue.find((x) => String(x.user_id) === b.dataset.vimg);
+        if (!app) return;
+        $("#imageTitle").textContent = (b.dataset.kind === "id_image" ? "🪪 ID card — " : "🤳 Selfie — ") +
+          (app.name || app.email);
+        $("#imageFull").src = app[b.dataset.kind];
+        show("#imageModal");
+      }));
+    $("#verifyQueue").querySelectorAll("[data-vapprove]").forEach((b) =>
+      b.addEventListener("click", () => decideVerification(b.dataset.vapprove, "approve", b)));
+    $("#verifyQueue").querySelectorAll("[data-vreject]").forEach((b) =>
+      b.addEventListener("click", () => decideVerification(b.dataset.vreject, "reject", b)));
+  }
+  async function decideVerification(userId, action, btn) {
+    let note = "";
+    if (action === "reject") {
+      note = window.prompt("Reason for rejection (seller will see this):",
+        "ID and selfie do not match / photo not clear");
+      if (note === null) return;
+    }
+    btn.disabled = true;
+    try {
+      const r = await fetch("/api/verify", {
+        method: "POST",
+        headers: Object.assign({ "content-type": "application/json" }, authHeaders()),
+        body: JSON.stringify({ action, user_id: Number(userId), note: note || "" })
+      });
+      const data = await r.json().catch(() => ({}));
+      if (r.ok) {
+        toast(action === "approve" ? "✅ Verified Seller approved" : "Verification rejected");
+        loadVerifyQueue(); loadNotifications();
+      } else {
+        toast(data.error || "Could not update verification.");
+        btn.disabled = false;
+      }
+    } catch (e) {
+      toast("Could not update — check your connection.");
+      btn.disabled = false;
+    }
+  }
+  $("#imageClose").addEventListener("click", () => hide("#imageModal"));
 
   /* ---------- notifications (bell) ---------- */
   function timeAgo(iso) {
@@ -974,6 +1214,7 @@
           && !newest.is_read) {
         toast(newest.title + " — " + newest.body);
         loadOrders(); /* order/approval state may have changed too */
+        loadVerify(); /* verification decision / new request may have landed */
       }
       if (newest) lastNotifId = newest.id;
       notifications = list;
@@ -1003,8 +1244,10 @@
     $("#notifPanel").classList.add("hidden");
     const target = type === "new_order" ? "#sellerOrders"
       : (type === "order_approved" || type === "order_rejected") ? "#myPurchases"
+      : type === "verification_request" ? "#adminVerify"
+      : (type === "verification_approved" || type === "verification_rejected") ? "#sell"
       : type === "listing_published" ? "#myListings" : "#market";
-    loadOrders();
+    loadOrders(); loadVerify();
     const el = document.querySelector(target);
     if (el) el.scrollIntoView({ behavior: "smooth" });
   }
@@ -1035,13 +1278,13 @@
     $(sel).classList.add("hidden"); document.body.style.overflow = "";
     if (frameSel) { $(frameSel).srcdoc = ""; $(frameSel).removeAttribute("src"); }
   }
-  ["#detailModal", "#buyModal", "#codeModal"].forEach((sel) => {
+  ["#detailModal", "#buyModal", "#codeModal", "#imageModal"].forEach((sel) => {
     $(sel).addEventListener("click", (e) => {
       if (e.target === $(sel)) hide(sel, sel === "#detailModal" ? "#detailFrame" : null);
     });
   });
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") { hide("#detailModal", "#detailFrame"); hide("#buyModal"); hide("#codeModal"); }
+    if (e.key === "Escape") { hide("#detailModal", "#detailFrame"); hide("#buyModal"); hide("#codeModal"); hide("#imageModal"); }
   });
   function setMsg(sel, text, kind) {
     const el = $(sel); el.textContent = text;
