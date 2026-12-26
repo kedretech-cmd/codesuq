@@ -1,4 +1,4 @@
-# CodeSuq — Buy & Sell Website Code
+# CodeMen — Buy & Sell Website Code
 
 Code marketplace by **KEDRE TECH** — Turning Ideas Into Digital Solutions.
 
@@ -9,13 +9,13 @@ Code marketplace by **KEDRE TECH** — Turning Ideas Into Digital Solutions.
 
 ## Live site
 
-Target: **https://codesuq.vercel.app** (Vercel project `codesuq`)
+Target: **https://codemen.cv** (Vercel project `codemen`)
 
 ## Deploy on Vercel
 
-1. Vercel Dashboard → Add New → Project → Import this repo (`kedretech-cmd/codesuq`)
+1. Vercel Dashboard → Add New → Project → Import this repo (`kedretech-cmd/codemen`)
 2. Framework: **Other** (static site, no build step) — root files `index.html`, `styles.css`, `app.js`
-3. Deploy. The project name `codesuq` gives `codesuq.vercel.app`.
+3. Deploy. The project name `codemen` gives `codemen.cv`.
 
 ## Stripe setup (2 minutes, in the Stripe Dashboard)
 

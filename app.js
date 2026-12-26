@@ -1,4 +1,4 @@
-/* CodeSuq — marketplace logic
+/* CodeMen — marketplace logic
    Stripe: paste a real Stripe Payment Link per listing in STRIPE_LINKS
    (Stripe Dashboard -> Payment Links -> Create -> copy link).
    Until a link is set, Buy opens the contact flow so no buyer is sent
@@ -66,7 +66,7 @@ const SEED = [
 
 /* ---------- state ---------- */
 let myListings = [];
-try { myListings = JSON.parse(localStorage.getItem("codesuq_my") || "[]"); } catch(e){ myListings = []; }
+try { myListings = JSON.parse(localStorage.getItem("codemen_my") || "[]"); } catch(e){ myListings = []; }
 let activeCat = "all", activeSort = "popular", query = "";
 let currentListing = null, currentTab = "html";
 
@@ -127,7 +127,7 @@ function openDetail(l){
   $("#dDesc").textContent = l.desc;
   $("#dMeta").textContent = "★ " + l.rating + "  •  " + l.sales + " sales  •  Seller: " + l.seller + (l.contact ? "  •  " + l.contact : "");
   $("#dPrice").innerHTML = "$" + l.price + " <small>one-time • HTML + CSS + JS included</small>";
-  $("#dUrl").textContent = "codesuq — " + l.title + " (live demo)";
+  $("#dUrl").textContent = "codemen — " + l.title + " (live demo)";
   $("#detailFrame").srcdoc = buildDoc(l);
   document.querySelectorAll(".tab[data-tab]").forEach(t=>t.classList.toggle("active", t.dataset.tab==="html"));
   showTab();
@@ -199,7 +199,7 @@ $("#runBtn").addEventListener("click", runPlay);
 $("#runBtn2").addEventListener("click", runPlay);
 $("#dlBtn").addEventListener("click", ()=>{
   const doc = "<!doctype html><html><head><meta charset='utf-8'><style>" + $("#edCss").value + "</style></head><body>" + $("#edHtml").value + "<script>" + $("#edJs").value + "<\/script></body></html>";
-  download("codesuq-demo.html", doc); toast("Downloaded codesuq-demo.html ✓");
+  download("codemen-demo.html", doc); toast("Downloaded codemen-demo.html ✓");
 });
 $("#copyBtn").addEventListener("click", ()=>{
   const doc = "<!doctype html><html><head><meta charset='utf-8'><style>" + $("#edCss").value + "</style></head><body>" + $("#edHtml").value + "<script>" + $("#edJs").value + "<\/script></body></html>";
@@ -226,7 +226,7 @@ $("#sellForm").addEventListener("submit", e=>{
     stripe:$("#sStripe").value.trim()
   };
   myListings.unshift(l);
-  localStorage.setItem("codesuq_my", JSON.stringify(myListings));
+  localStorage.setItem("codemen_my", JSON.stringify(myListings));
   $("#sellMsg").textContent = "🎉 Published! Your listing is now live at the top of the marketplace.";
   toast("🎉 Your listing is live — $" + price + " • " + title);
   e.target.reset(); $("#sellFrame").srcdoc = "";
