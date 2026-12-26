@@ -180,7 +180,11 @@
           auto_select: false
         });
         const opts = { theme: "filled_black", text: "continue_with", shape: "pill", size: "large" };
-        google.accounts.id.renderButton($("#googleBtn"), opts);
+        /* phone header: icon-only Google button so the topbar stays one clean row */
+        const headerOpts = window.innerWidth <= 640
+          ? { theme: "filled_black", type: "icon", shape: "circle", size: "large" }
+          : opts;
+        google.accounts.id.renderButton($("#googleBtn"), headerOpts);
         google.accounts.id.renderButton($("#googleBtnSell"), opts);
         google.accounts.id.renderButton($("#googleBtnBuy"), opts);
         renderAuth();
