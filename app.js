@@ -1,25 +1,66 @@
-/* CodeMen — marketplace frontend.
-   Data: GET /api/listings (Neon DB via Vercel functions).
+/* CodeMen — multi-user marketplace frontend.
+   Sign-in: Continue with Google (Google Identity Services) -> POST /api/auth.
+   Data: GET /api/listings (metadata only — NEVER source code).
+   Demos run in iframes from GET /api/demo?id= (watermarked, sandboxed).
+   🔒 Source code is released by GET /api/code only after the seller
+   approves the buyer's order (My purchases / Orders to approve).
    Fallbacks so the page never breaks:
-   - API unreachable (e.g. local static preview) -> seed.json
-   - DB not connected yet (POST 503) -> seller listing saved to localStorage
-     with a "publishing opens soon" notice. */
+   - GOOGLE_CLIENT_ID empty / DB not connected -> "sign-in opens soon" note,
+     seed listings + order form keep working.
+   - API unreachable (e.g. local static preview) -> seed.json (has code,
+     so demos render via srcdoc in that mode only)
+   - Publish while DB is down (503) -> listing saved to localStorage. */
 (function () {
   "use strict";
+
+  /* ================================================================
+     GOOGLE SIGN-IN CONFIG
+     Parent: paste the OAuth Web client ID here after creating it in
+     Google Cloud Console (…apps.googleusercontent.com), and set the
+     SAME value as Vercel env var GOOGLE_CLIENT_ID for strict checks.
+     ================================================================ */
+  const GOOGLE_CLIENT_ID = "1019173623124-u5dn1t4c8m1u0j5o2t3c1q4d0p8r6g7h.apps.googleusercontent.com";
+
+  /* KEDRE TECH payment accounts — used for starter/seed listings that
+     have no seller payment account of their own. */
+  const KEDRE_PAYMENTS = [
+    { method: "Telebirr", account: "0982923434", name: "Kedre" },
+    { method: "CBE", account: "1000189574804", name: "Kedre Seman" },
+    { method: "USDT", account: "TLwB2hgehcmrNLysWUgdoF6J8om9xeEkUG", name: "TRC20 · Binance" }
+  ];
+  const PAY_ICON = { Telebirr: "📱 Telebirr", CBE: "🏦 CBE", USDT: "💵 USDT" };
+
   const $ = (s) => document.querySelector(s);
   const grid = $("#grid");
 
   let listings = [];        // from API / seed
-  let localListings = [];   // seller's own, saved on this device
+  let localListings = [];   // seller's own, saved on this device (DB-down fallback)
   try { localListings = JSON.parse(localStorage.getItem("codemen_my") || "[]"); } catch (e) { localListings = []; }
   let activeCat = "all", activeSort = "popular", query = "";
-  let current = null, currentTab = "html", buyListing = null;
+  let current = null, buyListing = null;
+  let dbMode = false;       // true when listings came from the database API
+  let myPurchases = [], sellerOrders = [];
+  let codeData = null, codeTab = "html";
+  let notifications = [], unreadCount = 0, lastNotifId = null, notifTimer = null;
+
+  /* ---------- auth state ---------- */
+  let sessionToken = null, currentUser = null;
+  try {
+    sessionToken = localStorage.getItem("codemen_session") || null;
+    currentUser = JSON.parse(localStorage.getItem("codemen_user") || "null");
+    if (!sessionToken) currentUser = null;
+  } catch (e) { sessionToken = null; currentUser = null; }
+  const signedIn = () => !!(sessionToken && currentUser);
+  const authHeaders = () => sessionToken ? { authorization: "Bearer " + sessionToken } : {};
 
   const esc = (s) => String(s == null ? "" : s)
     .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   const price = (l) => "$" + (Number.isInteger(Number(l.price_usd)) ? Number(l.price_usd) : Number(l.price_usd).toFixed(2));
+  const usd = (l) => Number.isInteger(Number(l.price_usd)) ? Number(l.price_usd) : Number(l.price_usd).toFixed(2);
   const ETB_RATE = 100; /* $1 = 100 ብር, same as Applywork */
   const birr = (l) => Math.round(Number(l.price_usd) * ETB_RATE).toLocaleString("en-US") + " ብር";
+  const isMine = (l) => String(l.id).startsWith("local-") ||
+    (signedIn() && l.user_id != null && Number(l.user_id) === Number(currentUser.id));
 
   function buildDoc(l) {
     return "<!doctype html><html><head><meta charset='utf-8'>" +
@@ -28,6 +69,163 @@
       "<script>" + (l.js || "") + "<\/script></body></html>";
   }
   const all = () => localListings.concat(listings);
+
+  /* Point a demo iframe at a listing. API listings carry no code, so the
+     demo streams from /api/demo (watermarked + sandboxed server-side).
+     srcdoc is used only when we legitimately hold the code locally:
+     the seller's own local listing, or seed.json static-preview mode. */
+  function setDemoFrame(frame, l) {
+    if (!frame || !l) return;
+    if (l.html != null && (String(l.id).startsWith("local-") || !dbMode)) {
+      frame.removeAttribute("src");
+      frame.srcdoc = buildDoc(l);
+    } else {
+      frame.removeAttribute("srcdoc");
+      frame.src = "/api/demo?id=" + encodeURIComponent(l.id);
+    }
+  }
+
+  /* ---------- Google sign-in ---------- */
+  function saveSession(token, user) {
+    sessionToken = token; currentUser = user;
+    try {
+      if (token) {
+        localStorage.setItem("codemen_session", token);
+        localStorage.setItem("codemen_user", JSON.stringify(user));
+      } else {
+        localStorage.removeItem("codemen_session");
+        localStorage.removeItem("codemen_user");
+      }
+    } catch (e) {}
+    renderAuth();
+  }
+
+  async function onGoogleCredential(response) {
+    const credential = response && response.credential;
+    if (!credential) return;
+    try {
+      const r = await fetch("/api/auth", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ credential })
+      });
+      const data = await r.json().catch(() => ({}));
+      if (r.ok && data.token && data.user) {
+        saveSession(data.token, data.user);
+        toast("👋 Welcome, " + (data.user.name || "seller") + "!");
+        render(); renderMyListings(); loadOrders(); loadNotifications();
+        if (buyListing && !$("#buyModal").classList.contains("hidden")) openBuy(buyListing);
+      } else if (r.status === 503) {
+        toast("Sign-in opens soon — almost there");
+      } else {
+        toast(data.error || "Google sign-in failed. Please try again.");
+      }
+    } catch (e) {
+      toast("Sign-in opens soon — almost there");
+    }
+  }
+
+  function initGoogle() {
+    if (!GOOGLE_CLIENT_ID) {
+      /* No client ID yet: show the "opens soon" note, hide empty buttons. */
+      $("#googleBtn").classList.add("hidden");
+      $("#googleBtnSell").classList.add("hidden");
+      $("#googleBtnBuy").classList.add("hidden");
+      if (!signedIn()) {
+        $("#authSoon").classList.remove("hidden");
+        $("#authSoonSell").classList.remove("hidden");
+        $("#authSoonBuy").classList.remove("hidden");
+      }
+      return;
+    }
+    let tries = 0;
+    const wait = setInterval(() => {
+      tries++;
+      if (window.google && google.accounts && google.accounts.id) {
+        clearInterval(wait);
+        google.accounts.id.initialize({
+          client_id: GOOGLE_CLIENT_ID,
+          callback: onGoogleCredential,
+          auto_select: false
+        });
+        const opts = { theme: "filled_black", text: "continue_with", shape: "pill", size: "large" };
+        google.accounts.id.renderButton($("#googleBtn"), opts);
+        google.accounts.id.renderButton($("#googleBtnSell"), opts);
+        google.accounts.id.renderButton($("#googleBtnBuy"), opts);
+        renderAuth();
+      } else if (tries > 60) {
+        clearInterval(wait); /* GSI blocked/offline — page keeps working */
+        if (!signedIn()) {
+          $("#authSoon").classList.remove("hidden");
+          $("#authSoonSell").classList.remove("hidden");
+          $("#authSoonBuy").classList.remove("hidden");
+        }
+      }
+    }, 150);
+  }
+
+  function renderAuth() {
+    const inNow = signedIn();
+    $("#googleBtn").classList.toggle("hidden", inNow || !GOOGLE_CLIENT_ID);
+    $("#userChip").classList.toggle("hidden", !inNow);
+    if (inNow) {
+      $("#authSoon").classList.add("hidden");
+      $("#authSoonSell").classList.add("hidden");
+      $("#authSoonBuy").classList.add("hidden");
+      $("#userName").textContent = currentUser.name || currentUser.email || "";
+      const av = $("#userAvatar");
+      if (currentUser.picture) { av.src = currentUser.picture; av.classList.remove("hidden"); }
+      else av.classList.add("hidden");
+      if (!$("#sSeller").value) $("#sSeller").value = currentUser.name || "";
+      if (!$("#sPayName").value) $("#sPayName").value = currentUser.name || "";
+      if (!$("#oName").value) $("#oName").value = currentUser.name || "";
+    }
+    /* Sell gate: form only for signed-in sellers. */
+    $("#sellGate").classList.toggle("hidden", inNow);
+    $("#sellForm").classList.toggle("hidden", !inNow);
+    $("#myListings").classList.toggle("hidden", !inNow);
+    $("#myPurchases").classList.toggle("hidden", !inNow);
+    $("#sellerOrders").classList.toggle("hidden", !inNow);
+    $("#bellBtn").classList.toggle("hidden", !inNow);
+    if (!inNow) {
+      $("#notifPanel").classList.add("hidden");
+      stopNotifPolling();
+      notifications = []; unreadCount = 0; lastNotifId = null;
+      renderBell();
+    }
+    if (inNow) { renderMyListings(); renderOrders(); startNotifPolling(); }
+    else { myPurchases = []; sellerOrders = []; }
+  }
+
+  $("#signOutBtn").addEventListener("click", async () => {
+    const token = sessionToken;
+    saveSession(null, null);
+    render(); renderMyListings();
+    toast("Signed out. See you soon 👋");
+    if (window.google && google.accounts && google.accounts.id) {
+      try { google.accounts.id.disableAutoSelect(); } catch (e) {}
+    }
+    if (token) {
+      try {
+        await fetch("/api/auth", { method: "DELETE", headers: { authorization: "Bearer " + token } });
+      } catch (e) {}
+    }
+  });
+
+  /* Confirm a restored session with the server (expired/revoked -> sign out). */
+  async function verifySession() {
+    if (!sessionToken) return;
+    try {
+      const r = await fetch("/api/auth", { headers: authHeaders() });
+      if (r.ok) {
+        const data = await r.json().catch(() => ({}));
+        if (data.user) { currentUser = data.user; renderAuth(); render(); loadOrders(); loadNotifications(); }
+      } else if (r.status === 401) {
+        saveSession(null, null); render();
+      }
+      /* 503/network: keep cached session, page keeps working */
+    } catch (e) {}
+  }
 
   /* ---------- load ---------- */
   async function load() {
@@ -50,19 +248,22 @@
       note.textContent = "Showing starter listings — full marketplace publishing opens soon.";
       note.classList.remove("hidden");
     }
-    if (listings.length) $("#heroFrame").srcdoc = buildDoc(listings[0]);
+    dbMode = source === "database";
+    if (listings.length) setDemoFrame($("#heroFrame"), listings[0]);
     render();
+    renderMyListings();
+    if (signedIn()) { loadOrders(); loadNotifications(); }
   }
 
   /* ---------- marketplace ---------- */
   function cardHTML(l) {
-    const isLocal = String(l.id).startsWith("local-");
+    const mine = isMine(l);
     const rating = l.rating != null ? '<span><span class="star">★</span> <b>' + esc(l.rating) + "</b></span>" : "";
     const sales = l.sales ? "<span><b>" + esc(l.sales) + "</b> sales</span>" : "";
     const tags = (l.tags || []).slice(0, 3).map((t) => "<span>" + esc(t) + "</span>").join("");
     return '<article class="card" data-id="' + esc(l.id) + '" tabindex="0" role="button" aria-label="Open ' + esc(l.title) + '">' +
       '<div class="thumb"><iframe title="Live preview of ' + esc(l.title) + '" sandbox="allow-scripts" loading="lazy"></iframe>' +
-      '<span class="badge' + (isLocal ? " new" : "") + '">' + (isLocal ? "✨ YOURS" : esc(l.category)) + "</span>" +
+      '<span class="badge' + (mine ? " new" : "") + '">' + (mine ? "✨ YOURS" : esc(l.category)) + "</span>" +
       '<span class="demo-tag">▶ live demo</span></div>' +
       '<div class="card-body"><h3>' + esc(l.title) + "</h3><p>" + esc(l.description) + "</p>" +
       (tags ? '<div class="tags">' + tags + "</div>" : "") +
@@ -91,7 +292,7 @@
     grid.querySelectorAll(".card").forEach((card) => {
       const l = all().find((x) => String(x.id) === card.dataset.id);
       const f = card.querySelector("iframe");
-      if (l && f) f.srcdoc = buildDoc(l);
+      if (l && f) setDemoFrame(f, l);
       const open = (e) => {
         const act = e.target.closest("[data-act]");
         if (act && act.dataset.act === "buy") { e.stopPropagation(); openBuy(l); }
@@ -110,9 +311,52 @@
     b.classList.add("active"); activeCat = b.dataset.cat; render();
   });
 
-  /* ---------- detail modal ---------- */
+  /* ---------- my listings ---------- */
+  function renderMyListings() {
+    if (!signedIn()) return;
+    const mine = all().filter(isMine);
+    $("#myEmpty").classList.toggle("hidden", mine.length > 0);
+    $("#myGrid").innerHTML = mine.map((l) =>
+      '<div class="my-card">' +
+      "<div><h3>" + esc(l.title) + "</h3>" +
+      '<p class="muted">' + esc(l.category) + " · " + price(l) + " · " + birr(l) +
+      (l.payment_method ? " · paid via " + esc(l.payment_method) : "") + "</p></div>" +
+      '<button class="btn btn-ghost btn-sm my-del" data-del="' + esc(l.id) + '" type="button">🗑 Delete</button>' +
+      "</div>").join("");
+    $("#myGrid").querySelectorAll("[data-del]").forEach((btn) =>
+      btn.addEventListener("click", () => deleteListing(btn.dataset.del)));
+  }
+
+  async function deleteListing(id) {
+    const l = all().find((x) => String(x.id) === String(id));
+    if (!l) return;
+    if (!window.confirm("Delete \"" + l.title + "\"? Buyers will no longer see it.")) return;
+    if (String(id).startsWith("local-")) {
+      localListings = localListings.filter((x) => String(x.id) !== String(id));
+      try { localStorage.setItem("codemen_my", JSON.stringify(localListings)); } catch (e) {}
+      toast("Listing deleted ✓"); render(); renderMyListings(); return;
+    }
+    try {
+      const r = await fetch("/api/listings?id=" + encodeURIComponent(id), {
+        method: "DELETE", headers: authHeaders()
+      });
+      const data = await r.json().catch(() => ({}));
+      if (r.ok) {
+        listings = listings.filter((x) => String(x.id) !== String(id));
+        toast("Listing deleted ✓"); render(); renderMyListings();
+      } else if (r.status === 401) {
+        saveSession(null, null); toast("Please Continue with Google again.");
+      } else {
+        toast(data.error || "Could not delete. Please try again.");
+      }
+    } catch (e) {
+      toast("Could not delete — check your connection.");
+    }
+  }
+
+  /* ---------- detail modal (demo only — code stays locked) ---------- */
   function openDetail(l) {
-    current = l; currentTab = "html";
+    current = l;
     $("#dCat").textContent = l.category;
     $("#dTitle").textContent = l.title;
     $("#dDesc").textContent = l.description || "";
@@ -123,58 +367,72 @@
     $("#dPrice").innerHTML = price(l) + " <small>· " + birr(l) + " one-time • Telebirr / CBE / USDT</small>";
     $("#dBuy").textContent = "Buy now →";
     $("#dUrl").textContent = "codemen.cv — " + l.title;
-    $("#detailFrame").srcdoc = buildDoc(l);
-    document.querySelectorAll(".tab[data-tab]").forEach((t) =>
-      t.classList.toggle("active", t.dataset.tab === "html"));
-    showTab();
+    setDemoFrame($("#detailFrame"), l);
     show("#detailModal");
   }
-  function showTab() {
-    if (!current) return;
-    $("#codeView").textContent = current[currentTab] ||
-      "// This listing does not use " + currentTab.toUpperCase() + ".";
-  }
-  document.querySelectorAll(".tab[data-tab]").forEach((t) => t.addEventListener("click", () => {
-    currentTab = t.dataset.tab;
-    document.querySelectorAll(".tab[data-tab]").forEach((x) => x.classList.toggle("active", x === t));
-    showTab();
-  }));
-  $("#copyTab").addEventListener("click", () => {
-    if (!current) return;
-    copyText(current[currentTab] || "", "Copied " + currentTab.toUpperCase() + " code ✓");
-  });
   $("#detailClose").addEventListener("click", () => hide("#detailModal", "#detailFrame"));
   $("#dBuy").addEventListener("click", () => { if (current) { hide("#detailModal", "#detailFrame"); openBuy(current); } });
-  $("#dDl").addEventListener("click", () => {
-    if (!current) return;
-    download(current.title.replace(/[^a-z0-9]+/gi, "-").toLowerCase() + "-demo.html", buildDoc(current));
-    toast("Demo .html downloaded ✓ — full source after payment");
-  });
 
   /* ---------- buy / order ---------- */
+  function payRowHTML(p) {
+    const small = p.account.length > 20 ? " small" : "";
+    const sub = p.method === "USDT" ? " <small>TRC20</small>" : "";
+    return '<button class="pay-row" type="button" data-copy="' + esc(p.account) + '">' +
+      '<span class="pay-name">' + esc(PAY_ICON[p.method] || p.method) + sub + "</span>" +
+      '<span class="pay-acct' + small + '">' + esc(p.account) + "</span>" +
+      '<span class="pay-holder">' + esc(p.name || "") + " · tap to copy</span></button>";
+  }
+
   function openBuy(l) {
     buyListing = l;
     $("#buySummary").innerHTML = "<b>" + esc(l.title) + "</b> — <b>" + price(l) + " · " + birr(l) + "</b> one-time" +
-      '<br><span class="sub">Seller: ' + esc(l.seller_name) + " • Full HTML + CSS + JS after payment</span>";
-    $("#payAmount").innerHTML = "Pay <b>" + birr(l) + "</b> with Telebirr / CBE — or <b>" +
-      (Number.isInteger(Number(l.price_usd)) ? Number(l.price_usd) : Number(l.price_usd).toFixed(2)) + " USDT</b>";
+      '<br><span class="sub">Seller: ' + esc(l.seller_name) + " • 🔒 Full HTML + CSS + JS unlocks after seller approval</span>";
     $("#buySeller").textContent = l.seller_contact ? "Seller contact: " + l.seller_contact : "";
     $("#buyStripe").classList.toggle("hidden", !l.stripe_link);
-    $("#orderForm").classList.remove("hidden");
-    $("#buyDone").classList.add("hidden");
     if (l.stripe_link) $("#buyGo").href = l.stripe_link;
+    /* Buyers must sign in first (order + download tie to their account).
+       In no-DB fallback mode the guest order form stays, as before. */
+    const gated = dbMode && !signedIn() && !!GOOGLE_CLIENT_ID;
+    $("#buyGate").classList.toggle("hidden", !gated);
+    $("#orderForm").classList.toggle("hidden", gated);
+    $("#buyDone").classList.add("hidden");
     setMsg("#orderMsg", "", "");
+    if (signedIn() && !$("#oName").value) $("#oName").value = currentUser.name || "";
+
+    const hasOwnPayment = !!(l.payment_method && l.payment_account);
+    if (hasOwnPayment) {
+      /* Seller's own chosen payment account. */
+      const p = { method: l.payment_method, account: l.payment_account, name: l.payment_name || l.seller_name };
+      $("#payAmount").innerHTML = p.method === "USDT"
+        ? "Pay the seller <b>" + usd(l) + " USDT</b> (TRC20)"
+        : "Pay the seller <b>" + birr(l) + "</b> with " + esc(p.method);
+      $("#payRows").innerHTML = payRowHTML(p);
+      $("#paySteps").innerHTML =
+        "<li>Pay the seller's " + esc(p.method) + " account above</li>" +
+        "<li>Send the screenshot / transaction ID to the seller" +
+        (l.seller_contact ? " (" + esc(l.seller_contact) + ")" : "") + " and/or @kedres</li>" +
+        "<li>Seller approves → download the full code from <b>My purchases</b></li>";
+      $("#oMethod").value = p.method;
+    } else {
+      /* Starter listing — KEDRE TECH accounts, all three methods. */
+      $("#payAmount").innerHTML = "Pay <b>" + birr(l) + "</b> with Telebirr / CBE — or <b>" + usd(l) + " USDT</b>";
+      $("#payRows").innerHTML = KEDRE_PAYMENTS.map(payRowHTML).join("");
+      $("#paySteps").innerHTML =
+        "<li>Pay with Telebirr, CBE or USDT</li>" +
+        "<li>Send the screenshot / transaction ID on Telegram or WhatsApp</li>" +
+        "<li>We approve → download the full code from <b>My purchases</b></li>";
+    }
     show("#buyModal");
   }
   $("#buyClose").addEventListener("click", () => hide("#buyModal"));
 
   /* tap a payment account -> copy only the number / address (like Applywork) */
-  document.querySelectorAll(".pay-row").forEach((row) => {
-    row.addEventListener("click", async () => {
-      const value = row.dataset.copy;
-      try { await navigator.clipboard.writeText(value); toast("Copied ✓ " + value); }
-      catch (e) { toast(value); }
-    });
+  $("#payRows").addEventListener("click", async (e) => {
+    const row = e.target.closest(".pay-row");
+    if (!row) return;
+    const value = row.dataset.copy;
+    try { await navigator.clipboard.writeText(value); toast("Copied ✓ " + value); }
+    catch (err) { toast(value); }
   });
 
   $("#orderForm").addEventListener("submit", async (e) => {
@@ -188,7 +446,7 @@
       try {
         const r = await fetch("/api/orders", {
           method: "POST",
-          headers: { "content-type": "application/json" },
+          headers: Object.assign({ "content-type": "application/json" }, authHeaders()),
           body: JSON.stringify({
             listing_id: Number(buyListing.id),
             buyer_name: $("#oName").value.trim(),
@@ -199,6 +457,14 @@
         const data = await r.json().catch(() => ({}));
         if (r.ok) sent = true;
         else if (r.status === 400) note = data.error || "Please check your name and phone.";
+        else if (r.status === 401) {
+          saveSession(null, null);
+          note = "Continue with Google to buy — your download is tied to your account.";
+          if (GOOGLE_CLIENT_ID) {
+            $("#buyGate").classList.remove("hidden");
+            $("#orderForm").classList.add("hidden");
+          }
+        }
       } catch (err) { /* offline / static preview */ }
     }
     btn.disabled = false; btn.textContent = "Send order →";
@@ -206,9 +472,157 @@
     $("#orderForm").classList.add("hidden");
     $("#buyDone").classList.remove("hidden");
     $("#buyDoneText").textContent = sent
-      ? "Order saved. Now pay with " + $("#oMethod").value + " using the account above, then send your screenshot / transaction ID on Telegram or WhatsApp — you get the full code right away:"
-      : "Almost there — pay with " + $("#oMethod").value + " using the account above, then send your screenshot / transaction ID on Telegram or WhatsApp:";
-    toast(sent ? "✅ Order sent!" : "One tap left — message us to finish");
+      ? "⏳ Seller approval pending. Pay with " + $("#oMethod").value + " using the account above and send your screenshot / transaction ID to the seller. After approval, download the code from My purchases:"
+      : "Almost there — pay with " + $("#oMethod").value + " using the account above, then send your screenshot / transaction ID to the seller:";
+    toast(sent ? "✅ Order sent — awaiting seller approval" : "One tap left — message us to finish");
+    if (sent) { loadOrders(); loadNotifications(); }
+  });
+
+  /* ---------- my purchases + orders to approve ---------- */
+  const STATUS_CHIP = {
+    pending: '<span class="chip chip-pending">⏳ Pending seller approval</span>',
+    approved: '<span class="chip chip-approved">✅ Approved</span>',
+    rejected: '<span class="chip chip-rejected">❌ Rejected</span>'
+  };
+  const orderMethod = (o) => {
+    const m = /^\[([^\]]+)\]/.exec(o.message || "");
+    return m ? m[1] : "";
+  };
+  const orderAmount = (o) => o.price_usd == null ? "" :
+    price(o) + " · " + birr(o);
+
+  async function loadOrders() {
+    if (!signedIn()) return;
+    try {
+      const [rb, rs] = await Promise.all([
+        fetch("/api/orders?mine=buyer", { headers: authHeaders() }),
+        fetch("/api/orders?mine=seller", { headers: authHeaders() })
+      ]);
+      if (rb.ok) myPurchases = (await rb.json()).orders || [];
+      if (rs.ok) sellerOrders = (await rs.json()).orders || [];
+      if (rb.status === 401 || rs.status === 401) { saveSession(null, null); render(); }
+    } catch (e) { /* keep last known lists */ }
+    renderOrders();
+  }
+
+  function renderOrders() {
+    if (!signedIn()) return;
+    $("#purchaseEmpty").classList.toggle("hidden", myPurchases.length > 0);
+    $("#purchaseGrid").innerHTML = myPurchases.map((o) =>
+      '<div class="my-card"><div><h3>' + esc(o.listing_title || "Listing") + "</h3>" +
+      '<p class="muted">' + esc(orderAmount(o)) +
+      (o.seller_name ? " · seller " + esc(o.seller_name) : "") +
+      (orderMethod(o) ? " · " + esc(orderMethod(o)) : "") + "</p>" +
+      (STATUS_CHIP[o.status] || esc(o.status)) + "</div>" +
+      (o.status === "approved"
+        ? '<div class="order-actions">' +
+          '<button class="btn btn-accent btn-sm" data-code="' + esc(o.listing_id) + '" type="button">👁 View code</button>' +
+          '<button class="btn btn-ghost btn-sm" data-dlcode="' + esc(o.listing_id) + '" type="button">⬇ Download .html</button></div>'
+        : o.status === "pending"
+          ? '<p class="muted order-hint">Pay the seller + send your screenshot —<br>code unlocks here after approval 🔒</p>'
+          : '<p class="muted order-hint">Contact the seller or @kedres<br>if you already paid.</p>') +
+      "</div>").join("");
+    $("#purchaseGrid").querySelectorAll("[data-code]").forEach((b) =>
+      b.addEventListener("click", () => openCode(b.dataset.code)));
+    $("#purchaseGrid").querySelectorAll("[data-dlcode]").forEach((b) =>
+      b.addEventListener("click", () => downloadCode(b.dataset.dlcode)));
+
+    $("#orderEmpty").classList.toggle("hidden", sellerOrders.length > 0);
+    $("#orderGrid").innerHTML = sellerOrders.map((o) =>
+      '<div class="my-card"><div><h3>' + esc(o.listing_title || "Listing") + "</h3>" +
+      '<p class="muted">Buyer: <b>' + esc(o.buyer_name || "") + "</b> · " + esc(o.buyer_phone || "") +
+      (orderMethod(o) ? " · pays " + esc(orderMethod(o)) : "") +
+      " · " + esc(orderAmount(o)) + "</p>" +
+      (STATUS_CHIP[o.status] || esc(o.status)) + "</div>" +
+      (o.status === "pending"
+        ? '<div class="order-actions">' +
+          '<button class="btn btn-accent btn-sm" data-approve="' + esc(o.id) + '" type="button">✅ Approve</button>' +
+          '<button class="btn btn-ghost btn-sm" data-reject="' + esc(o.id) + '" type="button">❌ Reject</button></div>'
+        : "") +
+      "</div>").join("");
+    $("#orderGrid").querySelectorAll("[data-approve]").forEach((b) =>
+      b.addEventListener("click", () => decideOrder(b.dataset.approve, "approve", b)));
+    $("#orderGrid").querySelectorAll("[data-reject]").forEach((b) =>
+      b.addEventListener("click", () => decideOrder(b.dataset.reject, "reject", b)));
+  }
+
+  async function decideOrder(orderId, action, btn) {
+    if (action === "reject" && !window.confirm("Reject this order? The buyer will not get the code.")) return;
+    btn.disabled = true;
+    try {
+      const r = await fetch("/api/orders", {
+        method: "POST",
+        headers: Object.assign({ "content-type": "application/json" }, authHeaders()),
+        body: JSON.stringify({ action, order_id: Number(orderId) })
+      });
+      const data = await r.json().catch(() => ({}));
+      if (r.ok) {
+        toast(action === "approve" ? "✅ Approved — buyer can download the code" : "Order rejected");
+        loadOrders(); loadNotifications();
+      } else {
+        toast(data.error || "Could not update the order.");
+        btn.disabled = false;
+        if (r.status === 409) loadOrders();
+      }
+    } catch (e) {
+      toast("Could not update — check your connection.");
+      btn.disabled = false;
+    }
+  }
+
+  /* ---------- approved code delivery ---------- */
+  async function fetchCode(listingId) {
+    const r = await fetch("/api/code?listing_id=" + encodeURIComponent(listingId), {
+      headers: authHeaders()
+    });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.error || "Code is still locked.");
+    return data;
+  }
+  async function openCode(listingId) {
+    try {
+      codeData = await fetchCode(listingId);
+      codeTab = "html";
+      $("#codeTitle").textContent = codeData.title || "Your code";
+      document.querySelectorAll(".tab[data-ctab]").forEach((t) =>
+        t.classList.toggle("active", t.dataset.ctab === "html"));
+      showCodeTab();
+      show("#codeModal");
+    } catch (e) { toast(e.message); }
+  }
+  async function downloadCode(listingId) {
+    try {
+      const d = await fetchCode(listingId);
+      download(slug(d.title) + ".html", buildDoc(d));
+      toast("Downloaded ✓ full source");
+    } catch (e) { toast(e.message); }
+  }
+  const slug = (t) => String(t || "codemen-code").replace(/[^a-z0-9]+/gi, "-").toLowerCase();
+  function showCodeTab() {
+    if (!codeData) return;
+    $("#codeView").textContent = codeData[codeTab] ||
+      "// This listing does not use " + codeTab.toUpperCase() + ".";
+  }
+  document.querySelectorAll(".tab[data-ctab]").forEach((t) => t.addEventListener("click", () => {
+    codeTab = t.dataset.ctab;
+    document.querySelectorAll(".tab[data-ctab]").forEach((x) => x.classList.toggle("active", x === t));
+    showCodeTab();
+  }));
+  $("#copyCodeTab").addEventListener("click", () => {
+    if (codeData) copyText(codeData[codeTab] || "", "Copied " + codeTab.toUpperCase() + " code ✓");
+  });
+  $("#codeClose").addEventListener("click", () => hide("#codeModal"));
+  $("#dlCombined").addEventListener("click", () => {
+    if (codeData) { download(slug(codeData.title) + ".html", buildDoc(codeData)); toast("Downloaded ✓"); }
+  });
+  $("#dlHtml").addEventListener("click", () => {
+    if (codeData) download("index.html", codeData.html || "");
+  });
+  $("#dlCss").addEventListener("click", () => {
+    if (codeData) download("styles.css", codeData.css || "", "text/css");
+  });
+  $("#dlJs").addEventListener("click", () => {
+    if (codeData) download("script.js", codeData.js || "", "text/javascript");
   });
 
   /* ---------- sell ---------- */
@@ -218,21 +632,37 @@
     });
   }
   ["sHtml", "sCss", "sJs"].forEach((id) => $("#" + id).addEventListener("input", sellPreview));
+  $("#sPayMethod").addEventListener("change", (e) => {
+    $("#sPayAccount").placeholder = e.target.value === "USDT"
+      ? "USDT TRC20 wallet address" : "e.g. 0911 234 567";
+  });
 
   $("#sellForm").addEventListener("submit", async (e) => {
     e.preventDefault();
+    if (!signedIn()) {
+      setMsg("#sellMsg", "Continue with Google to sell on CodeMen.", "err");
+      renderAuth();
+      return;
+    }
     const payload = {
       title: $("#sTitle").value.trim(),
       category: $("#sCat").value,
       price_usd: Number($("#sPrice").value),
-      seller_name: $("#sSeller").value.trim(),
+      seller_name: $("#sSeller").value.trim() || currentUser.name || "",
       seller_contact: $("#sContact").value.trim(),
       description: $("#sDesc").value.trim(),
       stripe_link: $("#sStripe").value.trim() || null,
+      payment_method: $("#sPayMethod").value,
+      payment_account: $("#sPayAccount").value.trim(),
+      payment_name: $("#sPayName").value.trim(),
       html: $("#sHtml").value, css: $("#sCss").value, js: $("#sJs").value
     };
     if (!payload.title || !payload.price_usd || !payload.html.trim()) {
       setMsg("#sellMsg", "Please add a title, your price and at least some HTML code.", "err");
+      return;
+    }
+    if (!payload.seller_contact || !payload.payment_account || !payload.payment_name) {
+      setMsg("#sellMsg", "Please add your contact and your payment account — buyers pay you directly.", "err");
       return;
     }
     const btn = $("#publishBtn");
@@ -243,12 +673,16 @@
     try {
       const r = await fetch("/api/listings", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: Object.assign({ "content-type": "application/json" }, authHeaders()),
         body: JSON.stringify(payload)
       });
       const data = await r.json().catch(() => ({}));
       if (r.ok && data.listing) published = data.listing;
       else if (r.status === 400) error = data.error || "Please check the form and try again.";
+      else if (r.status === 401) {
+        saveSession(null, null);
+        error = "Your session expired — Continue with Google again to publish.";
+      }
     } catch (err) { /* API unreachable -> local fallback */ }
 
     btn.disabled = false; btn.textContent = "Publish my listing →";
@@ -258,9 +692,10 @@
       listings.unshift(published);
       setMsg("#sellMsg", "🎉 Published! Your listing is live in the marketplace for everyone.", "ok");
       toast("🎉 Live — " + price(published) + " • " + published.title);
+      loadNotifications();
     } else {
       const local = Object.assign({}, payload, {
-        id: "local-" + Date.now(), rating: null, sales: 0,
+        id: "local-" + Date.now(), user_id: currentUser.id, rating: null, sales: 0,
         tags: ["Your listing"], created_at: new Date().toISOString()
       });
       localListings.unshift(local);
@@ -268,11 +703,98 @@
       setMsg("#sellMsg", "Saved on this device ✓ — public publishing opens very soon, and your listing is already showing in the marketplace above.", "ok");
       toast("✨ Listing saved — publishing opens soon");
     }
-    e.target.reset(); $("#sellFrame").srcdoc = "";
+    e.target.reset();
+    $("#sSeller").value = currentUser.name || "";
+    $("#sPayName").value = currentUser.name || "";
+    $("#sellFrame").srcdoc = "";
     activeCat = "all"; query = ""; $("#searchInput").value = "";
     document.querySelectorAll(".cat").forEach((c) => c.classList.toggle("active", c.dataset.cat === "all"));
-    render();
+    render(); renderMyListings();
     document.querySelector("#market").scrollIntoView({ behavior: "smooth" });
+  });
+
+  /* ---------- notifications (bell) ---------- */
+  function timeAgo(iso) {
+    const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+    if (s < 60) return "just now";
+    if (s < 3600) return Math.floor(s / 60) + "m ago";
+    if (s < 86400) return Math.floor(s / 3600) + "h ago";
+    return Math.floor(s / 86400) + "d ago";
+  }
+  function renderBell() {
+    const badge = $("#bellBadge");
+    badge.textContent = unreadCount > 99 ? "99+" : String(unreadCount);
+    badge.classList.toggle("hidden", unreadCount === 0);
+  }
+  function renderNotifications() {
+    renderBell();
+    $("#notifEmpty").classList.toggle("hidden", notifications.length > 0);
+    $("#notifList").innerHTML = notifications.map((n) =>
+      '<button class="notif-item' + (n.is_read ? "" : " unread") + '" data-notif="' + esc(n.id) +
+      '" data-type="' + esc(n.type) + '" type="button">' +
+      '<span class="notif-title">' + esc(n.title) +
+      '<small>' + esc(timeAgo(n.created_at)) + "</small></span>" +
+      '<span class="notif-body">' + esc(n.body) + "</span></button>").join("");
+    $("#notifList").querySelectorAll("[data-notif]").forEach((el) =>
+      el.addEventListener("click", () => openNotification(el.dataset.notif, el.dataset.type)));
+  }
+  async function loadNotifications(announce) {
+    if (!signedIn()) return;
+    try {
+      const r = await fetch("/api/notifications", { headers: authHeaders() });
+      if (!r.ok) return;
+      const data = await r.json();
+      const list = data.notifications || [];
+      const newest = list.length ? list[0] : null;
+      if (announce && newest && lastNotifId != null && Number(newest.id) > Number(lastNotifId)
+          && !newest.is_read) {
+        toast(newest.title + " — " + newest.body);
+        loadOrders(); /* order/approval state may have changed too */
+      }
+      if (newest) lastNotifId = newest.id;
+      notifications = list;
+      unreadCount = Number(data.unread || 0);
+      renderNotifications();
+    } catch (e) { /* keep last known */ }
+  }
+  function startNotifPolling() {
+    if (notifTimer) return;
+    notifTimer = setInterval(() => loadNotifications(true), 30000);
+  }
+  function stopNotifPolling() {
+    if (notifTimer) { clearInterval(notifTimer); notifTimer = null; }
+  }
+  async function markNotifRead(id) {
+    try {
+      await fetch("/api/notifications", {
+        method: "POST",
+        headers: Object.assign({ "content-type": "application/json" }, authHeaders()),
+        body: JSON.stringify(id ? { action: "read", id: Number(id) } : { action: "read" })
+      });
+    } catch (e) {}
+    loadNotifications();
+  }
+  function openNotification(id, type) {
+    markNotifRead(id);
+    $("#notifPanel").classList.add("hidden");
+    const target = type === "new_order" ? "#sellerOrders"
+      : (type === "order_approved" || type === "order_rejected") ? "#myPurchases"
+      : type === "listing_published" ? "#myListings" : "#market";
+    loadOrders();
+    const el = document.querySelector(target);
+    if (el) el.scrollIntoView({ behavior: "smooth" });
+  }
+  $("#bellBtn").addEventListener("click", (e) => {
+    e.stopPropagation();
+    const panel = $("#notifPanel");
+    panel.classList.toggle("hidden");
+    if (!panel.classList.contains("hidden")) loadNotifications();
+  });
+  $("#notifReadAll").addEventListener("click", () => markNotifRead(null));
+  document.addEventListener("click", (e) => {
+    const panel = $("#notifPanel");
+    if (!panel.classList.contains("hidden") && !panel.contains(e.target))
+      panel.classList.add("hidden");
   });
 
   /* ---------- playground ---------- */
@@ -287,23 +809,23 @@
   function show(sel) { $(sel).classList.remove("hidden"); document.body.style.overflow = "hidden"; }
   function hide(sel, frameSel) {
     $(sel).classList.add("hidden"); document.body.style.overflow = "";
-    if (frameSel) $(frameSel).srcdoc = "";
+    if (frameSel) { $(frameSel).srcdoc = ""; $(frameSel).removeAttribute("src"); }
   }
-  ["#detailModal", "#buyModal"].forEach((sel) => {
+  ["#detailModal", "#buyModal", "#codeModal"].forEach((sel) => {
     $(sel).addEventListener("click", (e) => {
       if (e.target === $(sel)) hide(sel, sel === "#detailModal" ? "#detailFrame" : null);
     });
   });
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") { hide("#detailModal", "#detailFrame"); hide("#buyModal"); }
+    if (e.key === "Escape") { hide("#detailModal", "#detailFrame"); hide("#buyModal"); hide("#codeModal"); }
   });
   function setMsg(sel, text, kind) {
     const el = $(sel); el.textContent = text;
     el.className = "form-msg" + (kind ? " " + kind : "");
   }
-  function download(name, text) {
+  function download(name, text, mime) {
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([text], { type: "text/html" }));
+    a.href = URL.createObjectURL(new Blob([text], { type: mime || "text/html" }));
     a.download = name; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }
@@ -320,5 +842,8 @@
 
   /* ---------- init ---------- */
   runPlay();
+  renderAuth();
+  initGoogle();
+  verifySession();
   load();
 })();

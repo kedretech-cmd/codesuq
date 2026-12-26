@@ -52,8 +52,30 @@
       <a href="#how">How it works</a>
     </nav>
     <a class="btn btn-accent btn-sm" href="#sell">+ Sell your code</a>
+    <div class="auth-area" id="authArea">
+      <div id="googleBtn" class="google-btn"></div>
+      <span class="auth-soon hidden" id="authSoon">Sign-in opens soon</span>
+      <button class="bell hidden" id="bellBtn" type="button" aria-label="Notifications">
+        🔔<span class="bell-badge hidden" id="bellBadge">0</span>
+      </button>
+      <div class="user-chip hidden" id="userChip">
+        <img id="userAvatar" alt="" referrerpolicy="no-referrer">
+        <span id="userName"></span>
+        <button class="btn btn-ghost btn-sm" id="signOutBtn" type="button">Sign out</button>
+      </div>
+    </div>
   </div>
 </header>
+
+<!-- NOTIFICATIONS PANEL -->
+<div class="notif-panel hidden" id="notifPanel" role="dialog" aria-label="Notifications">
+  <div class="notif-head">
+    <b>🔔 Notifications</b>
+    <button class="btn btn-ghost btn-sm" id="notifReadAll" type="button">Mark all read</button>
+  </div>
+  <div class="notif-list" id="notifList"></div>
+  <p class="empty hidden" id="notifEmpty">No notifications yet — orders and approvals will appear here.</p>
+</div>
 
 <main id="top">
 
@@ -73,7 +95,7 @@
         <ul class="hero-points">
           <li><b id="statListings">6</b> listings live now</li>
           <li>Demo before payment</li>
-          <li>Full source included</li>
+          <li>🔒 Code unlocks after seller approval</li>
         </ul>
       </div>
       <div class="hero-demo">
@@ -92,7 +114,7 @@
       <div>
         <p class="eyebrow">Marketplace</p>
         <h2>Fresh code, ready to ship</h2>
-        <p class="sec-sub">Tap a card for the full live demo and source preview. One tap on <b>Buy</b> — done.</p>
+        <p class="sec-sub">Tap a card for the full live demo. One tap on <b>Buy</b> — pay the seller, get approved, download the code.</p>
       </div>
       <div class="market-tools">
         <label class="search">
@@ -126,8 +148,8 @@
     <h2>Demo first. Pay second. Ship today.</h2>
     <div class="steps">
       <div class="step"><span class="step-n">01</span><h3>See it running</h3><p>Every listing is a live, clickable demo — not a screenshot. What you test is exactly what you get.</p></div>
-      <div class="step"><span class="step-n">02</span><h3>Buy in one tap</h3><p>Pay with Telebirr, CBE or USDT — send the screenshot on Telegram or WhatsApp and get the full code.</p></div>
-      <div class="step"><span class="step-n">03</span><h3>Get the full source</h3><p>Complete HTML, CSS &amp; JS files, clean and commented where it matters. Drop them into your project.</p></div>
+      <div class="step"><span class="step-n">02</span><h3>Pay the seller</h3><p>Continue with Google, tap Buy, pay the seller's Telebirr, CBE or USDT account and send the screenshot.</p></div>
+      <div class="step"><span class="step-n">03</span><h3>Seller approves, you download</h3><p>🔒 The full HTML, CSS &amp; JS stays locked until the seller approves your payment — then download it from <b>My purchases</b>.</p></div>
       <div class="step"><span class="step-n">04</span><h3>Sell your own</h3><p>Paste your code, set your own USD price, publish. Your demo sells for you, 24/7.</p></div>
     </div>
   </section>
@@ -171,8 +193,14 @@ button{background:#b6f34a;color:#0a0c0e;border:0;padding:13px 26px;border-radius
   <section class="wrap section" id="sell">
     <p class="eyebrow">Sell on CodeMen</p>
     <h2>Your code. Your price.</h2>
-    <p class="sec-sub">Publish in a minute. Buyers see your live demo, then pay with Telebirr, CBE or USDT — like Applywork.</p>
-    <form class="sell-grid" id="sellForm">
+    <p class="sec-sub">Anyone can sell on CodeMen. Sign in, publish in a minute, set your own price — buyers pay <b>your</b> Telebirr, CBE or USDT account.</p>
+    <div class="sell-gate" id="sellGate">
+      <p class="gate-title">Continue with Google to sell</p>
+      <p class="muted">Sellers and buyers sign in with Google — no password to remember. Your listings and your payment account stay yours.</p>
+      <div id="googleBtnSell" class="google-btn"></div>
+      <p class="auth-soon hidden" id="authSoonSell">Sign-in opens soon — check back shortly.</p>
+    </div>
+    <form class="sell-grid hidden" id="sellForm">
       <div class="sell-fields">
         <label>Listing title *<input id="sTitle" required maxlength="100" placeholder="e.g. Modern Restaurant Landing Page"></label>
         <div class="two">
@@ -191,6 +219,25 @@ button{background:#b6f34a;color:#0a0c0e;border:0;padding:13px 26px;border-radius
           <label>Contact *<input id="sContact" required maxlength="80" placeholder="@telegram or phone"></label>
         </div>
         <label>Short description<textarea id="sDesc" maxlength="500" rows="3" placeholder="What does this code do? What's inside?"></textarea></label>
+        <div class="pay-fields">
+          <p class="pay-fields-title">💳 How buyers pay you *</p>
+          <div class="two">
+            <label>Payment method *
+              <select id="sPayMethod">
+                <option value="Telebirr">📱 Telebirr</option>
+                <option value="CBE">🏦 CBE</option>
+                <option value="USDT">💵 USDT (TRC20)</option>
+              </select>
+            </label>
+            <label>Account / wallet address *
+              <input id="sPayAccount" required maxlength="64" placeholder="e.g. 0911 234 567">
+            </label>
+          </div>
+          <label>Account holder name *
+            <input id="sPayName" required maxlength="60" placeholder="Name buyers see when paying">
+          </label>
+          <p class="hint">Buyers pay this account directly, then send you the screenshot. CodeMen never touches your money.</p>
+        </div>
         <label>Stripe Payment Link <span class="opt">(optional — Buy goes straight to Stripe)</span>
           <input id="sStripe" type="url" placeholder="https://buy.stripe.com/…">
         </label>
@@ -209,13 +256,41 @@ button{background:#b6f34a;color:#0a0c0e;border:0;padding:13px 26px;border-radius
     </form>
   </section>
 
+  <!-- MY LISTINGS (signed-in sellers) -->
+  <section class="wrap section hidden" id="myListings">
+    <p class="eyebrow">Your shop</p>
+    <h2>My listings</h2>
+    <p class="sec-sub">Listings you published. Buyers pay your account directly.</p>
+    <div class="my-grid" id="myGrid"></div>
+    <p class="empty hidden" id="myEmpty">You have not published anything yet — <a href="#sell">sell your first code</a>.</p>
+  </section>
+
+  <!-- MY PURCHASES (signed-in buyers) -->
+  <section class="wrap section hidden" id="myPurchases">
+    <p class="eyebrow">Your downloads</p>
+    <h2>My purchases</h2>
+    <p class="sec-sub">Code unlocks here after the seller approves your payment.</p>
+    <div class="my-grid" id="purchaseGrid"></div>
+    <p class="empty hidden" id="purchaseEmpty">No purchases yet — <a href="#market">browse the marketplace</a>.</p>
+  </section>
+
+  <!-- ORDERS TO APPROVE (signed-in sellers) -->
+  <section class="wrap section hidden" id="sellerOrders">
+    <p class="eyebrow">Seller dashboard</p>
+    <h2>Orders to approve</h2>
+    <p class="sec-sub">Buyers who ordered your code. Check the payment screenshot they sent you, then approve to unlock their download.</p>
+    <div class="my-grid" id="orderGrid"></div>
+    <p class="empty hidden" id="orderEmpty">No orders yet. When someone buys your code, it appears here for approval.</p>
+  </section>
+
   <!-- FAQ -->
   <section class="wrap section faq">
     <p class="eyebrow">Questions</p>
     <h2>Good to know</h2>
     <details open><summary>What exactly do I get when I buy?</summary><p>The complete source — HTML, CSS and JavaScript files — exactly as shown in the live demo, ready to use in your own project.</p></details>
-    <details><summary>How do I pay?</summary><p>With <b>Telebirr, CBE or USDT (TRC20)</b> — tap Buy, copy the account, pay, then send the screenshot or transaction ID on Telegram (@kedres) or WhatsApp. You get the full code right away. Prices: $1 = 100 ብር.</p></details>
-    <details><summary>Can I sell my own code?</summary><p>Yes — use the Sell form above. You set the price in USD, paste your code, and your listing appears in the marketplace with a live demo.</p></details>
+    <details><summary>How do I pay?</summary><p>With <b>Telebirr, CBE or USDT (TRC20)</b> — Continue with Google, tap Buy, copy the seller's account, pay, then send the screenshot or transaction ID to the seller (and/or Telegram @kedres). Prices: $1 = 100 ብር.</p></details>
+    <details><summary>When do I get the code?</summary><p>🔒 After the <b>seller approves</b> your payment. Nobody can download the source before that — it protects sellers from free copies. Once approved, the full HTML, CSS &amp; JS unlocks in <b>My purchases</b> on this page: view it, copy it, or download the files.</p></details>
+    <details><summary>Can I sell my own code?</summary><p>Yes — <b>Continue with Google</b>, then use the Sell form. You set the price in USD, choose how buyers pay you (Telebirr, CBE or USDT — your own account), paste your code, and your listing appears in the marketplace with a live demo.</p></details>
     <details><summary>Who runs CodeMen?</summary><p><b>KEDRE TECH</b> in Addis Ababa — <a href="https://kedre.tech" target="_blank" rel="noopener">kedre.tech</a> • Telegram <a href="https://t.me/kedres" target="_blank" rel="noopener">@kedres</a> • 0982923434</p></details>
   </section>
 </main>
@@ -261,17 +336,10 @@ button{background:#b6f34a;color:#0a0c0e;border:0;padding:13px 26px;border-radius
         <p class="meta" id="dMeta"></p>
         <p class="price-big" id="dPrice"></p>
         <button class="btn btn-accent btn-lg btn-block" id="dBuy" type="button">Buy now →</button>
-        <button class="btn btn-ghost btn-block" id="dDl" type="button">⬇ Download demo .html</button>
-        <p class="hint">Full source is delivered after payment. Questions? <a href="https://t.me/kedres" target="_blank" rel="noopener">Telegram @kedres</a></p>
+        <p class="lock-note">🔒 Full source code unlocks after the seller approves your payment.</p>
+        <p class="hint">Questions? <a href="https://t.me/kedres" target="_blank" rel="noopener">Telegram @kedres</a></p>
       </div>
     </div>
-    <div class="tabs">
-      <button class="tab active" data-tab="html" type="button">HTML</button>
-      <button class="tab" data-tab="css" type="button">CSS</button>
-      <button class="tab" data-tab="js" type="button">JavaScript</button>
-      <button class="btn btn-ghost btn-sm tab-copy" id="copyTab" type="button">Copy code</button>
-    </div>
-    <pre class="codeview"><code id="codeView"></code></pre>
   </div>
 </div>
 
@@ -290,26 +358,19 @@ button{background:#b6f34a;color:#0a0c0e;border:0;padding:13px 26px;border-radius
 
     <div class="pay-box">
       <p class="pay-amount" id="payAmount"></p>
-      <button class="pay-row" type="button" data-copy="0982923434">
-        <span class="pay-name">📱 Telebirr</span>
-        <span class="pay-acct">0982923434</span>
-        <span class="pay-holder">Kedre · tap to copy</span>
-      </button>
-      <button class="pay-row" type="button" data-copy="1000189574804">
-        <span class="pay-name">🏦 CBE</span>
-        <span class="pay-acct">1000189574804</span>
-        <span class="pay-holder">Kedre Seman · tap to copy</span>
-      </button>
-      <button class="pay-row" type="button" data-copy="TLwB2hgehcmrNLysWUgdoF6J8om9xeEkUG">
-        <span class="pay-name">💵 USDT <small>TRC20 · Binance</small></span>
-        <span class="pay-acct small">TLwB2hgehcmrNLysWUgdoF6J8om9xeEkUG</span>
-        <span class="pay-holder">tap to copy address</span>
-      </button>
-      <ol class="pay-steps">
+      <div id="payRows"><!-- filled by app.js: seller's account, or KEDRE TECH accounts for starter listings --></div>
+      <ol class="pay-steps" id="paySteps">
         <li>Pay with Telebirr, CBE or USDT</li>
-        <li>Send the screenshot / transaction ID on Telegram or WhatsApp</li>
-        <li>Get the full HTML + CSS + JS code right away</li>
+        <li>Send the screenshot / transaction ID to the seller</li>
+        <li>Seller approves → download the full code from <b>My purchases</b></li>
       </ol>
+    </div>
+
+    <div class="buy-gate hidden" id="buyGate">
+      <p class="gate-title">Sign in to buy</p>
+      <p class="muted">Continue with Google first — your order and your download are tied to your account. The code unlocks in <b>My purchases</b> after the seller approves your payment.</p>
+      <div id="googleBtnBuy" class="google-btn"></div>
+      <p class="auth-soon hidden" id="authSoonBuy">Sign-in opens soon — check back shortly.</p>
     </div>
 
     <form id="orderForm">
@@ -343,7 +404,30 @@ button{background:#b6f34a;color:#0a0c0e;border:0;padding:13px 26px;border-radius
   </div>
 </div>
 
+<!-- CODE MODAL (approved purchases only) -->
+<div class="modal hidden" id="codeModal" role="dialog" aria-modal="true" aria-labelledby="codeTitle">
+  <div class="modal-card">
+    <button class="modal-x" id="codeClose" type="button" aria-label="Close">✕</button>
+    <h3 id="codeTitle">Your code</h3>
+    <p class="muted">✅ Seller approved — the full source is yours.</p>
+    <div class="tabs">
+      <button class="tab active" data-ctab="html" type="button">HTML</button>
+      <button class="tab" data-ctab="css" type="button">CSS</button>
+      <button class="tab" data-ctab="js" type="button">JavaScript</button>
+      <button class="btn btn-ghost btn-sm tab-copy" id="copyCodeTab" type="button">Copy code</button>
+    </div>
+    <pre class="codeview"><code id="codeView"></code></pre>
+    <div class="code-actions">
+      <button class="btn btn-accent" id="dlCombined" type="button">⬇ Download .html (all-in-one)</button>
+      <button class="btn btn-ghost" id="dlHtml" type="button">index.html</button>
+      <button class="btn btn-ghost" id="dlCss" type="button">styles.css</button>
+      <button class="btn btn-ghost" id="dlJs" type="button">script.js</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast hidden" id="toast" role="status"></div>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="app.js"></script>
 </body>
 </html>
