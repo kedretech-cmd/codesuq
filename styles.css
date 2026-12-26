@@ -373,6 +373,17 @@ footer{border-top:1px solid var(--line);margin-top:90px;background:var(--bg2)}
 .code-file-name{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px;
   border:1px solid rgba(182,243,74,.4);background:rgba(182,243,74,.06);border-radius:12px;padding:12px 14px}
 .upload-box .hint{margin-top:12px}
+/* ZIP upload progress (browser -> Vercel Blob) */
+.zip-progress{margin-top:14px}
+.zip-bar{height:10px;border-radius:999px;background:var(--card2);
+  border:1px solid var(--line2);overflow:hidden}
+.zip-bar i{display:block;height:100%;width:0;border-radius:999px;
+  background:var(--accent);transition:width .25s ease}
+.zip-progress .hint{margin-top:8px}
+/* detail modal ZIP info line */
+.zip-line{display:inline-block;margin:10px 0 2px;padding:7px 12px;border-radius:999px;
+  border:1px solid rgba(182,243,74,.4);background:rgba(182,243,74,.07);
+  font-weight:600;font-size:13.5px;word-break:break-all}
 
 /* detail gallery */
 .gallery{background:#0d1013}

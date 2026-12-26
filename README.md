@@ -1,9 +1,12 @@
-# CodeMen — Buy & Sell Website Code
+# CodeMen — Buy & Sell Code & Software
 
 Code marketplace by **KEDRE TECH** — https://codemen.cv
 
-- Buy ready-made website code (HTML + CSS + JS) — **live demo first**, pay second
-- Sellers publish their own code at **their own USD price**
+- Buy any code & software — website code, mobile app code, plugins,
+  software & tools, scripts & bots, UI kits — **screenshots first**, pay second
+- Sellers (ID-verified) publish at **their own USD price** and deliver
+  **one ZIP up to 30MB** (uploaded browser → Vercel Blob, unlocked after
+  the seller approves payment)
 - Buy via the seller's **Stripe Payment Link**, or send an order (name + phone)
 - Playground: paste HTML/CSS/JS, run it live, download as one `.html`
 
@@ -12,7 +15,9 @@ Code marketplace by **KEDRE TECH** — https://codemen.cv
 - **Frontend:** static `index.html` + `styles.css` + `app.js` (no build step)
 - **Backend:** Vercel serverless functions in `api/`
   - `GET /api/listings` — list/search (`?q=`) / filter (`?category=`)
-  - `POST /api/listings` — publish a listing (validated, code size capped)
+  - `POST /api/listings` — publish a listing (screenshots + ZIP ≤30MB)
+  - `POST /api/upload` — Vercel Blob client-upload token (verified sellers)
+  - `GET /api/code` — approval-gated ZIP/source delivery
   - `POST /api/orders` — buyer order/inquiry, saved to DB
 - **Database:** Neon Postgres via `@neondatabase/serverless`
   - Tables `listings` and `orders` are created on first use
