@@ -263,3 +263,87 @@ footer{border-top:1px solid var(--line);margin-top:90px;background:var(--bg2)}
 .pay-acct.small{font-size:12.5px}
 .pay-holder{opacity:.6;font-size:12.5px;margin-left:auto}
 .pay-steps{margin:10px 0 2px;padding-left:20px;line-height:1.55;opacity:.92}
+
+/* auth (Continue with Google) */
+.auth-area{display:flex;align-items:center;gap:12px;margin-left:4px}
+.google-btn{display:flex;align-items:center;min-height:40px}
+.auth-soon{color:var(--faint);font-size:13px;white-space:nowrap}
+.user-chip{display:flex;align-items:center;gap:10px}
+.user-chip img{width:34px;height:34px;border-radius:50%;border:2px solid var(--accent);object-fit:cover}
+.user-chip span{font-weight:600;font-size:14.5px;max-width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* sell gate + seller payment fields */
+.sell-gate{background:linear-gradient(160deg,var(--card2),var(--card));border:1px solid rgba(182,243,74,.4);
+  border-radius:var(--radius);padding:38px 28px;text-align:center;max-width:620px;margin:26px auto 0}
+.gate-title{font:800 24px var(--display);margin-bottom:10px}
+.sell-gate .muted{max-width:460px;margin:0 auto 22px}
+.sell-gate .google-btn{justify-content:center}
+.pay-fields{border:1px solid rgba(182,243,74,.35);background:rgba(182,243,74,.05);border-radius:14px;padding:16px}
+.pay-fields-title{font-weight:700;margin-bottom:12px}
+.pay-fields label{margin-bottom:12px}
+.pay-fields label:last-of-type{margin-bottom:4px}
+
+/* my listings */
+.my-grid{display:grid;gap:14px;margin-top:24px}
+.my-card{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;
+  background:var(--card);border:1px solid var(--line);border-radius:var(--radius-sm);padding:18px 20px}
+.my-card h3{font-size:17px;margin-bottom:3px}
+.my-card p{font-size:14px}
+.my-del:hover{border-color:#ff8a7a;color:#ff8a7a}
+
+/* header on small screens: brand + sell + auth must fit */
+@media (max-width:760px){
+  .topbar-in{height:auto;min-height:66px;flex-wrap:wrap;padding-top:10px;padding-bottom:10px;row-gap:8px}
+  .auth-area{margin-left:auto}
+  .user-chip span{display:none}
+}
+@media (max-width:480px){
+  .topbar .btn-accent{padding:8px 12px;font-size:13px}
+  .brand-name{font-size:19px}
+}
+
+/* seller-approval lock + order status */
+.lock-note{border:1px solid rgba(182,243,74,.35);background:rgba(182,243,74,.06);
+  border-radius:var(--radius-sm);padding:12px 14px;font-size:14.5px;margin-bottom:4px}
+.buy-gate{text-align:center;border:1px solid rgba(182,243,74,.4);
+  background:linear-gradient(160deg,var(--card2),var(--card));
+  border-radius:16px;padding:22px 18px;margin:14px 0}
+.buy-gate .muted{max-width:420px;margin:0 auto 18px}
+.buy-gate .google-btn{justify-content:center}
+.chip{display:inline-block;font-size:12.5px;font-weight:700;border-radius:999px;
+  padding:3px 11px;margin-top:6px;border:1px solid var(--line2)}
+.chip-pending{color:#ffd166;border-color:rgba(255,209,102,.45);background:rgba(255,209,102,.08)}
+.chip-approved{color:var(--accent);border-color:rgba(182,243,74,.5);background:var(--accent-dim)}
+.chip-rejected{color:#ff8a7a;border-color:rgba(255,138,122,.45);background:rgba(255,138,122,.08)}
+.order-actions{display:flex;gap:9px;flex-wrap:wrap}
+.order-hint{font-size:13px;text-align:right}
+.code-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:16px}
+
+/* notifications bell + panel */
+.bell{position:relative;background:var(--card);border:1px solid var(--line2);
+  border-radius:50%;width:40px;height:40px;font-size:18px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;flex:none}
+.bell:hover{border-color:var(--accent)}
+.bell-badge{position:absolute;top:-5px;right:-5px;background:#ff5a47;color:#fff;
+  font-size:11px;font-weight:800;min-width:20px;height:20px;border-radius:999px;
+  display:flex;align-items:center;justify-content:center;padding:0 5px;
+  border:2px solid var(--bg)}
+.notif-panel{position:fixed;top:76px;right:16px;z-index:120;width:min(380px,calc(100vw - 24px));
+  background:var(--bg2);border:1px solid var(--line2);border-radius:18px;
+  box-shadow:var(--shadow);padding:14px;max-height:min(70vh,560px);
+  display:flex;flex-direction:column}
+.notif-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.notif-list{overflow-y:auto;display:grid;gap:8px}
+.notif-item{display:block;width:100%;text-align:left;background:var(--card);
+  border:1px solid var(--line);border-radius:var(--radius-sm);padding:11px 13px;
+  cursor:pointer;color:inherit;font:inherit}
+.notif-item:hover{border-color:var(--accent)}
+.notif-item.unread{border-color:rgba(182,243,74,.55);background:rgba(182,243,74,.06)}
+.notif-title{display:flex;justify-content:space-between;gap:10px;font-weight:700;font-size:14.5px}
+.notif-title small{color:var(--faint);font-weight:400;white-space:nowrap}
+.notif-body{display:block;color:var(--muted);font-size:13.5px;margin-top:2px;line-height:1.45}
+.notif-panel .empty{margin:8px 0 4px}
+@media (max-width:760px){
+  .notif-panel{top:auto;bottom:12px;right:12px;left:12px;width:auto}
+  .order-hint{text-align:left}
+}
