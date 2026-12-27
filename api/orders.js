@@ -66,7 +66,7 @@ async function createOrder(sql, req, res, user) {
   /* Notify the seller (or admin for starter listings). */
   const methodMatch = /^\[([^\]]+)\]/.exec(message);
   const amount = "$" + Number(listing.price_usd) +
-    " (" + Math.round(Number(listing.price_usd) * 100).toLocaleString("en-US") + " ብር)";
+    " (" + Math.round(Number(listing.price_usd) * 160).toLocaleString("en-US") + " ብር)";
   const notifBody = name + " ordered \"" + listing.title + "\" — " + amount +
     (methodMatch ? ", paying with " + methodMatch[1] : "") +
     ". Check the payment screenshot, then approve in Orders to approve.";
