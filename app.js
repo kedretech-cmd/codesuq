@@ -107,7 +107,7 @@
       member_since: "Member since",
       badge_verified: "✓ Verified Seller", badge_pending: "⏳ Verification pending",
       badge_rejected: "❌ Verification rejected", badge_not_verified: "🪪 Not verified",
-      badge_admin: "👑 Admin",
+      badge_admin: "👑 Admin", pinned_badge: "📌 Pinned",
       verify_btn: "🪪 Verify your ID to sell", reapply_btn: "Re-apply for verification",
       push_on: "✅ On — alerts pop up with sound, even when CodeMen is closed",
       push_off: "⭕ Off — tap Enable to get order & approval alerts",
@@ -170,7 +170,7 @@
       member_since: "አባል ከ",
       badge_verified: "✓ የተረጋገጠ ሻጭ", badge_pending: "⏳ ማረጋገጫ በመጠባበቅ ላይ",
       badge_rejected: "❌ ማረጋገጫ ተቀባይነት አላገኘም", badge_not_verified: "🪪 አልተረጋገጠም",
-      badge_admin: "👑 Admin",
+      badge_admin: "👑 Admin", pinned_badge: "📌 ተሰክቷል",
       verify_btn: "🪪 ለማረጋገጥ ID አስገባ", reapply_btn: "እንደገና አመልክት",
       push_on: "✅ በርቷል — CodeMen ዝግ ቢሆንም ማስጠንቅቂያዎች በድምፅ ይደርሳሉ",
       push_off: "⭕ ጠፍቷል — የትዕዛዝ እና የጽድቅ ማስጠንቅቂያ ለማግኘት Enable ንካ",
@@ -638,7 +638,9 @@
         '<span class="demo-tag">▶ live demo</span>';
     return '<article class="card" data-id="' + esc(l.id) + '" tabindex="0" role="button" aria-label="Open ' + esc(l.title) + '">' +
       '<div class="thumb">' + thumb +
-      '<span class="badge' + (mine ? " new" : "") + '">' + (mine ? "✨ YOURS" : esc(l.category)) + "</span>" +
+      (l.pinned ? '<span class="badge pinned-badge">' + t("pinned_badge") + "</span>" : "") +
+      '<span class="badge' + (mine ? " new" : "") + (l.pinned ? " below-pin" : "") + '">' +
+        (mine ? "✨ YOURS" : esc(l.category)) + "</span>" +
       "</div>" +
       '<div class="card-body"><h3>' + esc(l.title) + "</h3><p>" + esc(l.description) + "</p>" +
       (tags ? '<div class="tags">' + tags + "</div>" : "") +
@@ -655,11 +657,18 @@
       (activeCat === "all" || l.category === activeCat) &&
       (!query || (l.title + " " + l.description + " " + l.category + " " + l.seller_name)
         .toLowerCase().includes(query)));
-    if (activeSort === "price-low") list.sort((a, b) => a.price_usd - b.price_usd);
-    else if (activeSort === "price-high") list.sort((a, b) => b.price_usd - a.price_usd);
-    else if (activeSort === "newest") list.sort((a, b) =>
-      String(b.created_at || b.id).localeCompare(String(a.created_at || a.id)));
-    else list.sort((a, b) => (b.sales || 0) - (a.sales || 0));
+    /* Paid pins stay above EVERYTHING — even newer products and in
+       every sort order (owner direction). Within pinned/unpinned,
+       the chosen sort applies; newest breaks ties by id desc. */
+    const byNewest = (a, b) =>
+      String(b.created_at || "").localeCompare(String(a.created_at || "")) ||
+      (Number(b.id) || 0) - (Number(a.id) || 0);
+    let bySort;
+    if (activeSort === "price-low") bySort = (a, b) => a.price_usd - b.price_usd || byNewest(a, b);
+    else if (activeSort === "price-high") bySort = (a, b) => b.price_usd - a.price_usd || byNewest(a, b);
+    else if (activeSort === "newest") bySort = byNewest;
+    else bySort = (a, b) => (b.sales || 0) - (a.sales || 0) || byNewest(a, b);
+    list.sort((a, b) => ((b.pinned ? 1 : 0) - (a.pinned ? 1 : 0)) || bySort(a, b));
 
     const limit = Number(grid.dataset.limit || 0);
     if (limit > 0) list = list.slice(0, limit); /* home: latest 6 */
@@ -1444,7 +1453,7 @@
          big for localStorage — keep them if they fit, else cover only,
          else none. The ZIP URL is never stored locally. */
       const local = Object.assign({}, payload, {
-        id: "local-" + Date.now(), user_id: currentUser.id, rating: null, sales: 0,
+        id: "local-" + Date.now(), user_id: currentUser.id, rating: null, sales: 0, pinned: false,
         seller_verified: !!(isAdminUser() || verifyState.is_verified_seller),
         tags: ["Your listing"], created_at: new Date().toISOString(),
         cover_image: payload.cover_thumb || payload.images[0] || null,
