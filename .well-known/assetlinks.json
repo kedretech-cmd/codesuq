@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "cv.codemen.app",
+      "sha256_cert_fingerprints": [
+        "9A:63:9C:62:64:38:21:9C:02:96:B3:A3:6F:EC:E6:1D:17:DF:88:93:41:AE:0A:BC:3F:C4:48:C9:B7:69:B9:A0"
+      ]
+    }
+  }
+]
