@@ -25,10 +25,15 @@
                                       admin): gone from marketplace, but
                                       approved buyers keep their download
                                       and order history keeps its title
+   /api/reviews (rewrite ?reviews=1, merged here — function budget):
+   GET    ?listing_id=123          -> reviews + avg/count, public
+   POST   {listing_id,rating,comment} -> rate 1-5⭐ + comment (signed-in,
+                                      not own listing; re-post updates)
+   DELETE ?listing_id=123          -> delete own review
 
    Without DATABASE_URL: GET returns the 6 seed listings so the site works
    immediately; POST/DELETE return 503 until the database is connected. */
-const { getSql, ensureSchema, publicListing, getSessionUser, notify, isAdmin, CATEGORIES, PAYMENT_METHODS, SEED } = require("./_db");
+const { getSql, ensureSchema, publicListing, getSessionUser, notify, notifyAdmin, isAdmin, CATEGORIES, PAYMENT_METHODS, SEED } = require("./_db");
 
 const MAX_CODE = 60000;        // per legacy file (html/css/js), if sent
 const MAX_TOTAL_CODE = 150000; // all three together
@@ -251,9 +256,151 @@ function validateListing(b, user, existing) {
   };
 }
 
+/* ---------- product reviews: /api/reviews (rewrite ?reviews=1) ----------
+   Merged into this function — Hobby plan function budget (10).
+   GET    /api/reviews?listing_id=123 -> { reviews, avg_rating,
+          review_count, my_review } newest first, public.
+   POST   /api/reviews {listing_id, rating 1-5, comment ≤500}
+          signed-in only, never own listing; re-posting updates the
+          user's existing review (UNIQUE listing_id+user_id).
+   DELETE /api/reviews?listing_id=123 -> delete own review. */
+function publicReview(r) {
+  return {
+    id: Number(r.id),
+    user_id: Number(r.user_id),
+    name: r.name || "",
+    picture: r.picture || null,
+    is_verified_seller: !!r.is_verified_seller,
+    rating: Number(r.rating),
+    comment: r.comment || "",
+    created_at: r.created_at || null
+  };
+}
+
+async function reviewAggregate(sql, listingId) {
+  const rows = await sql`
+    SELECT AVG(rating)::float AS avg_rating, COUNT(*)::int AS review_count
+    FROM reviews WHERE listing_id = ${listingId}`;
+  const a = rows[0] || {};
+  return {
+    avg_rating: a.avg_rating == null ? null
+      : Math.round(Number(a.avg_rating) * 10) / 10,
+    review_count: Number(a.review_count || 0)
+  };
+}
+
+async function handleReviews(req, res, sql) {
+  if (!sql) {
+    if (req.method === "GET")
+      return res.status(200).json({ reviews: [], avg_rating: null, review_count: 0, my_review: null, source: "seed" });
+    return fail(res, 503, "Reviews open soon — the CodeMen database is being connected.");
+  }
+  try {
+    await ensureSchema(sql);
+
+    if (req.method === "GET") {
+      const listingId = Number(req.query && req.query.listing_id);
+      if (!Number.isInteger(listingId) || listingId <= 0)
+        return fail(res, 400, "A valid listing id is required.");
+      const found = await sql`
+        SELECT id FROM listings WHERE id = ${listingId} AND deleted_at IS NULL`;
+      if (!found.length) return fail(res, 404, "That listing no longer exists.");
+      const rows = await sql`
+        SELECT r.id, r.user_id, r.rating, r.comment, r.created_at,
+               u.name, u.picture, u.is_verified_seller
+        FROM reviews r JOIN users u ON u.id = r.user_id
+        WHERE r.listing_id = ${listingId}
+        ORDER BY r.created_at DESC, r.id DESC
+        LIMIT 100`;
+      const agg = await reviewAggregate(sql, listingId);
+      let myReview = null;
+      const user = await getSessionUser(sql, req);
+      if (user) {
+        const mine = rows.find((r) => Number(r.user_id) === user.id);
+        if (mine) myReview = publicReview(mine);
+      }
+      /* my_review is per-user: never shared-cache an authed response. */
+      cachePublicGet(req, res);
+      return res.status(200).json({
+        reviews: rows.map(publicReview),
+        avg_rating: agg.avg_rating, review_count: agg.review_count,
+        my_review: myReview
+      });
+    }
+
+    if (req.method === "POST") {
+      const user = await getSessionUser(sql, req);
+      if (!user) return fail(res, 401, "Continue with Google to rate this product.");
+      const b = req.body || {};
+      const listingId = Number(b.listing_id);
+      if (!Number.isInteger(listingId) || listingId <= 0)
+        return fail(res, 400, "A valid listing id is required.");
+      const rating = Number(b.rating);
+      if (!Number.isInteger(rating) || rating < 1 || rating > 5)
+        return fail(res, 400, "Choose a rating from 1 to 5 stars.");
+      const comment = String(b.comment || "").trim();
+      if (comment.length > 500)
+        return fail(res, 400, "Comment must be 500 characters or less.");
+      const found = await sql`
+        SELECT id, user_id, title FROM listings
+        WHERE id = ${listingId} AND deleted_at IS NULL`;
+      if (!found.length) return fail(res, 404, "That listing no longer exists.");
+      const listing = found[0];
+      if (listing.user_id != null && Number(listing.user_id) === user.id)
+        return fail(res, 403, "You cannot review your own product.");
+      const rows = await sql`
+        INSERT INTO reviews (listing_id, user_id, rating, comment)
+        VALUES (${listingId}, ${user.id}, ${rating}, ${comment})
+        ON CONFLICT (listing_id, user_id) DO UPDATE
+          SET rating = EXCLUDED.rating, comment = EXCLUDED.comment,
+              created_at = now()
+        RETURNING id, user_id, rating, comment, created_at`;
+      const agg = await reviewAggregate(sql, listingId);
+      /* Tell the seller (admin for seed listings) — in-app + push. */
+      const stars = "⭐".repeat(rating);
+      const title = "⭐ New review on your listing";
+      const body = stars + " " + rating + "/5 on \"" + listing.title + "\"" +
+        (comment ? " — \"" + comment.slice(0, 120) + "\"" : "");
+      if (listing.user_id != null)
+        await notify(sql, Number(listing.user_id), "review", title, body, listingId, null);
+      else
+        await notifyAdmin(sql, "review", title, body, listingId, null);
+      return res.status(200).json({
+        review: publicReview(Object.assign({}, rows[0], {
+          name: user.name, picture: user.picture,
+          is_verified_seller: user.is_verified_seller
+        })),
+        avg_rating: agg.avg_rating, review_count: agg.review_count
+      });
+    }
+
+    if (req.method === "DELETE") {
+      const user = await getSessionUser(sql, req);
+      if (!user) return fail(res, 401, "Continue with Google to manage your review.");
+      const listingId = Number(req.query && req.query.listing_id);
+      if (!Number.isInteger(listingId) || listingId <= 0)
+        return fail(res, 400, "A valid listing id is required.");
+      await sql`
+        DELETE FROM reviews
+        WHERE listing_id = ${listingId} AND user_id = ${user.id}`;
+      const agg = await reviewAggregate(sql, listingId);
+      return res.status(200).json({
+        ok: true, avg_rating: agg.avg_rating, review_count: agg.review_count
+      });
+    }
+
+    res.setHeader("Allow", "GET, POST, DELETE");
+    return fail(res, 405, "Method not allowed.");
+  } catch (err) {
+    console.error("/api/reviews failed:", err);
+    return fail(res, 503, "Could not load reviews. Please try again.");
+  }
+}
+
 module.exports = async (req, res) => {
   res.setHeader("Cache-Control", "no-store"); /* public GET success overrides */
   const sql = getSql();
+  if (req.query && req.query.reviews) return handleReviews(req, res, sql);
 
   if (req.method === "GET") {
     const q = String((req.query && req.query.q) || "").trim().toLowerCase();
@@ -287,9 +434,13 @@ module.exports = async (req, res) => {
             l.seller_contact, l.description, l.stripe_link, l.payment_method,
             l.payment_account, l.payment_name, l.images, l.cover_thumb,
             l.zip_name, l.zip_size, l.pinned, l.rating, l.sales, l.created_at,
+            rv.avg_rating, rv.review_count,
             (l.user_id IS NULL OR COALESCE(u.is_verified_seller, false)) AS seller_verified
           FROM listings l
           LEFT JOIN users u ON u.id = l.user_id
+          LEFT JOIN (SELECT listing_id, AVG(rating)::float AS avg_rating,
+                       COUNT(*)::int AS review_count
+                     FROM reviews GROUP BY listing_id) rv ON rv.listing_id = l.id
           WHERE l.id = ${detailId} AND l.deleted_at IS NULL`;
         if (!rows.length) return fail(res, 404, "That listing no longer exists.");
         const row = rows[0];
@@ -308,9 +459,13 @@ module.exports = async (req, res) => {
           l.pinned, l.rating, l.sales, l.created_at,
           COALESCE(l.cover_thumb, l.images->>0) AS cover_image,
           jsonb_array_length(l.images) AS image_count,
+          rv.avg_rating, rv.review_count,
           (l.user_id IS NULL OR COALESCE(u.is_verified_seller, false)) AS seller_verified
         FROM listings l
         LEFT JOIN users u ON u.id = l.user_id
+        LEFT JOIN (SELECT listing_id, AVG(rating)::float AS avg_rating,
+                     COUNT(*)::int AS review_count
+                   FROM reviews GROUP BY listing_id) rv ON rv.listing_id = l.id
         WHERE l.deleted_at IS NULL
           AND (${category} = '' OR ${category} = 'all' OR l.category = ${category})
           AND (${q} = '' OR l.title ILIKE ${like} OR l.description ILIKE ${like}

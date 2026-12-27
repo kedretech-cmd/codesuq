@@ -104,6 +104,10 @@
       "destination": "/api/demo?icon=1"
     },
     {
+      "source": "/api/reviews",
+      "destination": "/api/listings?reviews=1"
+    },
+    {
       "source": "/admin",
       "destination": "/admin.html"
     },

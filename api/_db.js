@@ -214,7 +214,23 @@ function ensureSchema(sql) {
           auth       TEXT NOT NULL,
           created_at TIMESTAMPTZ NOT NULL DEFAULT now()
         )`,
-        sql`CREATE INDEX IF NOT EXISTS push_subscriptions_user_idx ON push_subscriptions (user_id)`
+        sql`CREATE INDEX IF NOT EXISTS push_subscriptions_user_idx ON push_subscriptions (user_id)`,
+        /* Product reviews: signed-in users rate OTHER people's listings
+           1-5 stars + optional comment (owner direction 2026-12-27).
+           One review per user per listing — re-posting updates it.
+           Served via /api/reviews (rewrite into api/listings.js, no
+           new serverless function — Hobby 10-function budget). */
+        sql`
+        CREATE TABLE IF NOT EXISTS reviews (
+          id         SERIAL PRIMARY KEY,
+          listing_id INTEGER NOT NULL REFERENCES listings(id) ON DELETE CASCADE,
+          user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          rating     INTEGER NOT NULL CHECK (rating >= 1 AND rating <= 5),
+          comment    TEXT NOT NULL DEFAULT '',
+          created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+          UNIQUE (listing_id, user_id)
+        )`,
+        sql`CREATE INDEX IF NOT EXISTS reviews_listing_idx ON reviews (listing_id, created_at DESC)`
       ];
       if (typeof sql.transaction === "function") {
         await sql.transaction(ddl);
@@ -282,6 +298,11 @@ function publicListing(r) {
       : !!r.seller_verified,
     /* Paid pin: admin-pinned listings stay on top of the marketplace. */
     pinned: !!r.pinned,
+    /* User reviews aggregate (LEFT JOIN in listings queries):
+       avg_rating 1-decimal or null, review_count 0 when none. */
+    avg_rating: r.avg_rating == null ? null
+      : Math.round(Number(r.avg_rating) * 10) / 10,
+    review_count: r.review_count == null ? 0 : Number(r.review_count),
     rating: r.rating == null ? null : Number(r.rating),
     sales: r.sales == null ? 0 : Number(r.sales),
     tags: r.tags || [],
