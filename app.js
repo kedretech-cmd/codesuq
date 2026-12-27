@@ -55,134 +55,7 @@
      (textContent) or data-i18n-html (innerHTML, for the hero H1);
      dynamic strings go through t(). Choice persists in
      localStorage codemen_lang; switching is instant, no reload. */
-  const I18N = {
-    en: {
-      nav_home: "Home", nav_market: "Marketplace", nav_sell: "Sell",
-      nav_orders: "Orders", nav_help: "Help", nav_profile: "Profile",
-      nav_settings: "Settings", nav_admin: "Admin dashboard", nav_how: "How it works",
-      latest_eyebrow: "Latest", latest_h2: "Fresh in the marketplace",
-      see_all: "See all →", see_all_market: "See all listings →",
-      stat_live: "listings live now", how_full: "Full guide + questions →",
-      cta_h2: "Have code sitting on your laptop?",
-      cta_p: "Sell it on CodeMen — any website, mobile app, plugin or software as one ZIP. You set the price, buyers pay your account.",
-      cta_btn: "Start selling →", orders_gate_h2: "Your orders & downloads",
-      sell_btn: "+ Sell", sell_your_code: " your code", sign_out: "Sign out",
-      hero_pill: "Code & software marketplace — buy & sell",
-      hero_h1: 'Buy &amp; sell<br>code &amp; software.<br><span class="accent">One marketplace.</span>',
-      browse_btn: "Browse code →", sell_yours_btn: "Sell yours — set your price",
-      market_eyebrow: "Marketplace", market_h2: "Fresh code & software, ready to ship",
-      how_eyebrow: "How it works", how_h2: "Screenshots first. Pay second. Ship today.",
-      sell_eyebrow: "Sell on CodeMen", sell_h2: "Your code. Your price.",
-      shop_eyebrow: "Your shop", my_listings_h2: "My listings",
-      downloads_eyebrow: "Your downloads", my_purchases_h2: "My purchases",
-      seller_dash_eyebrow: "Seller dashboard", orders_h2: "Orders to approve",
-      faq_eyebrow: "Questions", faq_h2: "Good to know",
-      s_title: "Listing title *", s_category: "Category *", s_price: "Your price (USD) *",
-      s_name: "Your name *", s_contact: "Contact *", s_desc: "Short description",
-      pay_title: "💳 How buyers pay you *", pay_method: "Payment method",
-      pay_account: "Account / wallet address", pay_name: "Account holder name",
-      publish_btn: "Publish my listing →",
-      shots_title: "🖼 Screenshots *", shots_opt: "(1–5 · first one is the cover)",
-      zip_title: "📦 Code ZIP *", zip_opt: "(one .zip · max 30MB)",
-      verified_line: "✓ ID-verified seller — safer to pay",
-      buy_now: "Buy now →",
-      lock_note: "🔒 The ZIP unlocks after the seller approves your payment.",
-      profile_link: "👤 Profile", profile_eyebrow: "Profile", profile_h2: "My profile",
-      stat_listings: "My listings", stat_orders: "Orders to approve",
-      stat_purchases: "My purchases", stat_sales: "Approved sales",
-      edit_title: "✏️ Edit profile", edit_name: "Display name *",
-      edit_contact: "Contact (Telegram / phone)",
-      edit_pay_title: "💳 Default payment — how buyers pay you",
-      pay_none: "— Not set —",
-      edit_hint: "Saved defaults prefill the sell form — buyers pay your account directly.",
-      save_profile: "Save profile", settings_title: "⚙️ Settings",
-      set_notif: "🔔 Phone notifications", set_sound: "🔊 Notification sound",
-      set_sound_hint: "Chime when an alert arrives while CodeMen is open.",
-      set_lang: "🌐 Language / ቋንቋ", set_lang_hint: "English or Amharic interface.",
-      set_install: "📱 CodeMen app",
-      set_install_hint: "Install for faster access, sound alerts and offline.",
-      install_btn: "Install app", logout_btn: "Log out",
-      set_theme: "🌓 Theme", set_theme_hint: "Dark or light appearance.",
-      theme_dark: "🌙 Dark", theme_light: "☀️ Light",
-      member_since: "Member since",
-      badge_verified: "✓ Verified Seller", badge_pending: "⏳ Verification pending",
-      badge_rejected: "❌ Verification rejected", badge_not_verified: "🪪 Not verified",
-      badge_admin: "👑 Admin", pinned_badge: "📌 Pinned",
-      verify_btn: "🪪 Verify your ID to sell", reapply_btn: "Re-apply for verification",
-      push_on: "✅ On — alerts pop up with sound, even when CodeMen is closed",
-      push_off: "⭕ Off — tap Enable to get order & approval alerts",
-      push_blocked: "🔕 Blocked in browser settings — allow notifications for codemen.cv",
-      push_unsupported: "📱 Push not supported in this browser (on iPhone, add CodeMen to your Home Screen first)",
-      push_enable: "Enable", push_disable: "Disable",
-      profile_saved: "✅ Profile saved",
-      profile_save_fail: "Could not save profile — please try again",
-      logged_out: "Signed out. See you soon 👋",
-      signin_first: "Continue with Google first"
-    },
-    am: {
-      nav_home: "መነሻ", nav_market: "ገበያ", nav_sell: "ሽጥ",
-      nav_orders: "ትዕዛዞች", nav_help: "እርዳታ", nav_profile: "ፕሮፋይል",
-      nav_settings: "ቅንብሮች", nav_admin: "የAdmin ዳሽቦርድ", nav_how: "እንዴት ይሠራል",
-      latest_eyebrow: "አዳዲስ", latest_h2: "በገበያው ውስጥ አዳዲስ",
-      see_all: "ሁሉንም ይመልከቱ →", see_all_market: "ሁሉንም ዝርዝሮች ይመልከቱ →",
-      stat_live: "ዝርዝሮች አሁን live ናቸው", how_full: "ሙሉ መመሪያ + ጥያቄዎች →",
-      cta_h2: "በላፕቶፕዎ ላይ ኮድ ተቀምጧል?",
-      cta_p: "በCodeMen ይሽጡት — ማንኛውንም ዌብሳይት፣ ሞባይል አፕ፣ ፕለጊን ወይም ሶፍትዌር በአንድ ZIP። ዋጋውን እርስዎ ያስቀምጣሉ፣ ገዢዎች ወደ አካውንትዎ ይከፍላሉ።",
-      cta_btn: "መሸጥ ጀምር →", orders_gate_h2: "ትዕዛዞችዎ እና ማውረጃዎችዎ",
-      sell_btn: "+ ሽጥ", sell_your_code: " ኮድዎን", sign_out: "ውጣ",
-      hero_pill: "የኮድ እና ሶፍትዌር ገበያ — ይግዙ እና ይሽጡ",
-      hero_h1: 'ኮድ እና ሶፍትዌር<br>ይግዙ እና ይሽጡ።<br><span class="accent">አንድ ገበያ።</span>',
-      browse_btn: "ኮድ ይመልከቱ →", sell_yours_btn: "የእርስዎን ይሽጡ — ዋጋዎን ያስቀምጡ",
-      market_eyebrow: "ገበያ", market_h2: "አዳዲስ ኮድ እና ሶፍትዌር፣ ዝግጁ ናቸው",
-      how_eyebrow: "እንዴት ይሠራል", how_h2: "መጀመሪያ screenshots። ከዛ ክፍያ። ዛሬውኑ ይጀምሩ።",
-      sell_eyebrow: "በCodeMen ይሽጡ", sell_h2: "ኮድዎ። ዋጋዎ።",
-      shop_eyebrow: "ሱቅዎ", my_listings_h2: "የእኔ ዝርዝሮች",
-      downloads_eyebrow: "ማውረጃዎችዎ", my_purchases_h2: "የእኔ ግዢዎች",
-      seller_dash_eyebrow: "የሻጭ ዳሽቦርድ", orders_h2: "የሚጸድቁ ትዕዛዞች",
-      faq_eyebrow: "ጥያቄዎች", faq_h2: "ማወቅ ያለብዎት",
-      s_title: "የዝርዝሩ ርዕስ *", s_category: "ምድብ *", s_price: "ዋጋዎ (USD) *",
-      s_name: "ስምዎ *", s_contact: "አድራሻ *", s_desc: "አጭር መግለጫ",
-      pay_title: "💳 ገዢዎች እንዴት ይከፍሉዎታል *", pay_method: "የክፍያ ዘዴ",
-      pay_account: "አካውንት / የኪስ አድራሻ", pay_name: "የአካውንቱ ባለቤት ስም",
-      publish_btn: "ዝርዝሬን አትም →",
-      shots_title: "🖼 Screenshots *", shots_opt: "(1–5 · መጀመሪያው ሽፋኑ ነው)",
-      zip_title: "📦 የኮድ ZIP *", zip_opt: "(አንድ .zip · እስከ 30MB)",
-      verified_line: "✓ በማንነት የተረጋገጠ ሻጭ — መክፈል ደህንነቱ የተጠበቀ ነው",
-      buy_now: "አሁን ግዛ →",
-      lock_note: "🔒 ZIP የሚከፈተው ሻጩ ክፍያዎን ካጸደቀ በኋላ ነው።",
-      profile_link: "👤 ፕሮፋይል", profile_eyebrow: "ፕሮፋይል", profile_h2: "የእኔ ፕሮፋይል",
-      stat_listings: "የእኔ ዝርዝሮች", stat_orders: "የሚጸድቁ ትዕዛዞች",
-      stat_purchases: "የእኔ ግዢዎች", stat_sales: "የጸደቁ ሽያጮች",
-      edit_title: "✏️ ፕሮፋይል አርትዕ", edit_name: "የሚታይ ስም *",
-      edit_contact: "አድራሻ (Telegram / ስልክ)",
-      edit_pay_title: "💳 ነባሪ ክፍያ — ገዢዎች እንዴት ይከፍሉዎታል",
-      pay_none: "— አልተቀመጠም —",
-      edit_hint: "የተቀመጡ ነባሪዎች የሽያጭ ቅጹን ይሞላሉ — ገዢዎች በቀጥታ ወደ አካውንትዎ ይከፍላሉ።",
-      save_profile: "ፕሮፋይል አስቀምጥ", settings_title: "⚙️ ቅንብሮች",
-      set_notif: "🔔 የስልክ ማሳወቂያዎች", set_sound: "🔊 የማሳወቂያ ድምፅ",
-      set_sound_hint: "CodeMen ክፍት ሆኖ ሳለ ማስጠንቅቂያ ሲደርስ ድምፅ።",
-      set_lang: "🌐 ቋንቋ / Language", set_lang_hint: "የእንግሊዝኛ ወይም የአማርኛ በይነገጽ።",
-      set_install: "📱 የCodeMen መተግበሪያ",
-      set_install_hint: "ለፈጣን መዳረሻ፣ የድምፅ ማስጠንቅቂያ እና offline ይጫኑ።",
-      install_btn: "መተግበሪያ ጫን", logout_btn: "ውጣ",
-      set_theme: "🌓 ገጽታ", set_theme_hint: "ጨለማ ወይም ብርሃን ገጽታ።",
-      theme_dark: "🌙 ጨለማ", theme_light: "☀️ ብርሃን",
-      member_since: "አባል ከ",
-      badge_verified: "✓ የተረጋገጠ ሻጭ", badge_pending: "⏳ ማረጋገጫ በመጠባበቅ ላይ",
-      badge_rejected: "❌ ማረጋገጫ ተቀባይነት አላገኘም", badge_not_verified: "🪪 አልተረጋገጠም",
-      badge_admin: "👑 Admin", pinned_badge: "📌 ተሰክቷል",
-      verify_btn: "🪪 ለማረጋገጥ ID አስገባ", reapply_btn: "እንደገና አመልክት",
-      push_on: "✅ በርቷል — CodeMen ዝግ ቢሆንም ማስጠንቅቂያዎች በድምፅ ይደርሳሉ",
-      push_off: "⭕ ጠፍቷል — የትዕዛዝ እና የጽድቅ ማስጠንቅቂያ ለማግኘት Enable ንካ",
-      push_blocked: "🔕 በብራውዘር ቅንብር ታግዷል — ለcodemen.cv ማሳወቂያ ፍቃድ ስጥ",
-      push_unsupported: "📱 ይህ ብራውዘር push አይደግፍም (iPhone ላይ መጀመሪያ CodeMen ወደ Home Screen ጨምር)",
-      push_enable: "አብራ", push_disable: "አጥፋ",
-      profile_saved: "✅ ፕሮፋይል ተቀምጧል",
-      profile_save_fail: "ፕሮፋይል ማስቀመጥ አልተቻለም — እንደገና ሞክር",
-      logged_out: "ወጥተዋል። ቶሎ እንገናኛለን 👋",
-      signin_first: "መጀመሪያ በGoogle ግባ"
-    }
-  };
+  const I18N = window.CODEMEN_I18N; /* dictionary lives in lang.js */
   let lang = "en";
   try { lang = localStorage.getItem("codemen_lang") === "am" ? "am" : "en"; } catch (e) {}
   const t = (key) => (I18N[lang] && I18N[lang][key]) || I18N.en[key] || key;
@@ -199,6 +72,7 @@
     const dsel = document.querySelector("#drawerLang");
     if (dsel) dsel.value = lang;
     if (typeof renderProfile === "function") renderProfile();
+    if (typeof renderMyListings === "function") renderMyListings();
   }
   /* Theme: head inline script already applied stored/OS choice
      before paint; here we sync the Settings select + theme-color. */
@@ -246,8 +120,13 @@
   let sellImages = [];      // compressed screenshot data URLs (max 5)
   let sellZipFile = null;   // { file, name, size } — required delivery ZIP
   let sellZipUploaded = null; // { key, url, pathname, name, size } once in Blob (retry-safe)
-  let notifications = [], unreadCount = 0, lastNotifId = null, notifTimer = null;
-  let swRegistration = null, pushSyncUserId = null, audioCtx = null;
+  let editingId = null;       // listing id being edited in the sell form
+  let editingListing = null;  // its current data (existing ZIP/images)
+  let sellImagesDirty = false; // screenshots changed during this edit
+  let pendingDeleteId = null; // listing awaiting delete confirmation
+  /* Shared with lang.js notifications factory (window.CODEMEN_NOTIFICATIONS). */
+  const notifState = { notifications: [], unreadCount: 0, lastNotifId: null,
+    notifTimer: null, swRegistration: null, pushSyncUserId: null, audioCtx: null };
   /* Seller ID verification state (GET /api/verify). dbDown = verify API
      503 (no database yet) -> sell form behaves as before (local save). */
   let verifyState = { status: "none", note: "", is_verified_seller: false, dbDown: false };
@@ -286,6 +165,16 @@
       VERIFIED_SEAL_SVG + "</span>"
     : "";
   const verifiedBadge = (l) => verifiedCheck(sellerVerified(l));
+  /* Review stars: filled ★ for whole part of avg, ☆ for the rest. */
+  const starsHTML = (avg) => {
+    const full = Math.max(0, Math.min(5, Math.round(Number(avg) || 0)));
+    return '<span class="stars" aria-label="' + esc(avg) + ' / 5">' +
+      "★".repeat(full) + '<span class="stars-off">' + "★".repeat(5 - full) + "</span></span>";
+  };
+  const ratingLine = (l) => Number(l.review_count) > 0
+    ? starsHTML(l.avg_rating) + " <b>" + esc(Number(l.avg_rating).toFixed(1)) +
+      "</b> (" + esc(l.review_count) + ")"
+    : "";
   const currentUserVerified = () => signedIn() &&
     (isAdminUser() || verifyState.is_verified_seller ||
      !!(currentUser && currentUser.is_verified_seller));
@@ -476,7 +365,7 @@
     if (!inNow) {
       tog("#notifPanel", true);
       stopNotifPolling();
-      notifications = []; unreadCount = 0; lastNotifId = null;
+      notifState.notifications = []; notifState.unreadCount = 0; notifState.lastNotifId = null;
       verifyState = { status: "none", note: "", is_verified_seller: false, dbDown: false };
       verifyImages = { id: null, idBack: null, selfie: null };
       adminQueue = [];
@@ -484,7 +373,7 @@
       renderBell();
     }
     if (inNow) { restoreVerifyImages(); renderMyListings(); renderOrders(); renderProfile(); loadProfile(); startNotifPolling(); maybeSyncPush(); }
-    else { myPurchases = []; sellerOrders = []; pushSyncUserId = null; updatePushUI(); }
+    else { myPurchases = []; sellerOrders = []; notifState.pushSyncUserId = null; updatePushUI(); }
   }
 
   function renderSellState() {
@@ -627,7 +516,11 @@
   /* ---------- marketplace ---------- */
   function cardHTML(l) {
     const mine = isMine(l);
-    const rating = l.rating != null ? '<span><span class="star">★</span> <b>' + esc(l.rating) + "</b></span>" : "";
+    /* User reviews win over the legacy seed rating once they exist. */
+    const rating = Number(l.review_count) > 0
+      ? '<span><span class="star">★</span> <b>' + esc(Number(l.avg_rating).toFixed(1)) +
+        "</b> (" + esc(l.review_count) + ")</span>"
+      : l.rating != null ? '<span><span class="star">★</span> <b>' + esc(l.rating) + "</b></span>" : "";
     const sales = l.sales ? "<span><b>" + esc(l.sales) + "</b> sales</span>" : "";
     const tags = (l.tags || []).slice(0, 3).map((t) => "<span>" + esc(t) + "</span>").join("");
     const cover = coverOf(l), count = imageCountOf(l);
@@ -700,31 +593,144 @@
     b.classList.add("active"); activeCat = b.dataset.cat; render();
   });
 
-  /* ---------- my listings ---------- */
+  /* ---------- my listings: edit + delete anytime ---------- */
   function renderMyListings() {
     if (!signedIn() || !$("#myGrid")) return; /* sell page only */
-    const mine = all().filter(isMine);
+    /* Admin also manages the KEDRE TECH starter (seed) listings here. */
+    const mine = all().filter((l) => isMine(l) ||
+      (isAdminUser() && l.user_id == null));
     $("#myEmpty").classList.toggle("hidden", mine.length > 0);
     $("#myGrid").innerHTML = mine.map((l) =>
       '<div class="my-card">' +
       "<div><h3>" + esc(l.title) + "</h3>" +
       '<p class="muted">' + esc(l.category) + " · " + price(l) + " · " + birr(l) +
       (l.zip_size ? " · 📦 " + fmtSize(Number(l.zip_size)) : "") +
-      (l.payment_method ? " · paid via " + esc(l.payment_method) : "") + "</p></div>" +
-      '<button class="btn btn-ghost btn-sm my-del" data-del="' + esc(l.id) + '" type="button">🗑 Delete</button>' +
+      (l.payment_method ? " · paid via " + esc(l.payment_method) : "") +
+      (l.pinned ? " · " + t("pinned_badge") : "") +
+      (l.user_id == null && !String(l.id).startsWith("local-")
+        ? " · " + t("seed_listing") : "") + "</p></div>" +
+      '<span class="my-actions">' +
+      '<button class="btn btn-ghost btn-sm" data-edit="' + esc(l.id) +
+        '" type="button">' + t("edit_btn") + "</button>" +
+      '<button class="btn btn-danger btn-sm my-del" data-del="' + esc(l.id) +
+        '" type="button">' + t("delete_btn") + "</button></span>" +
       "</div>").join("");
+    $("#myGrid").querySelectorAll("[data-edit]").forEach((btn) =>
+      btn.addEventListener("click", () => startEdit(btn.dataset.edit)));
     $("#myGrid").querySelectorAll("[data-del]").forEach((btn) =>
-      btn.addEventListener("click", () => deleteListing(btn.dataset.del)));
+      btn.addEventListener("click", () => openDeleteModal(btn.dataset.del)));
   }
+
+  /* Edit reuses the sell form: prefill everything, show existing
+     screenshots (remove/add up to 5), ZIP optional replace. */
+  async function startEdit(id) {
+    let l = all().find((x) => String(x.id) === String(id));
+    if (!l || !$("#sellForm")) return;
+    if (!String(id).startsWith("local-")) {
+      try {
+        const r = await fetch("/api/listings?id=" + encodeURIComponent(id),
+          { headers: { accept: "application/json" } });
+        const data = await r.json().catch(() => ({}));
+        if (r.ok && data.listing) l = Object.assign({}, l, data.listing);
+      } catch (e) { /* fall back to list data already loaded */ }
+    }
+    editingId = l.id;
+    editingListing = l;
+    sellImagesDirty = false;
+    sellImages = Array.isArray(l.images) ? l.images.slice(0, 5) : [];
+    sellZipFile = null; sellZipUploaded = null;
+    $("#sTitle").value = l.title || "";
+    $("#sCat").value = l.category || $("#sCat").value;
+    $("#sPrice").value = l.price_usd != null ? Number(l.price_usd) : "";
+    $("#sSeller").value = l.seller_name || currentUser.name || "";
+    $("#sContact").value = l.seller_contact || "";
+    $("#sDesc").value = l.description || "";
+    /* Seed listings carry no payment account — prefill KEDRE TECH's. */
+    const pay = l.payment_method
+      ? { method: l.payment_method, account: l.payment_account || "", name: l.payment_name || "" }
+      : KEDRE_PAYMENTS[0];
+    $("#sPayMethod").value = pay.method;
+    $("#sPayAccount").value = pay.account;
+    $("#sPayName").value = pay.name;
+    const btn = $("#publishBtn");
+    btn.dataset.i18n = "save_changes";
+    btn.textContent = t("save_changes");
+    tog("#cancelEditBtn", false);
+    const banner = $("#editBanner");
+    if (banner) {
+      banner.textContent = t("editing_listing") + " “" + (l.title || "") + "”";
+      banner.classList.remove("hidden");
+    }
+    setMsg("#sellMsg", "", "");
+    renderShotPreviews(); updateShotHint(); renderZipFile();
+    $("#sellForm").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function resetSellForm() {
+    const form = $("#sellForm");
+    if (form) form.reset();
+    sellImages = []; sellZipFile = null; sellZipUploaded = null;
+    sellImagesDirty = false;
+    editingId = null; editingListing = null;
+    setZipProgress(null);
+    renderShotPreviews(); updateShotHint(); renderZipFile();
+    const btn = $("#publishBtn");
+    if (btn) {
+      btn.disabled = false;
+      btn.dataset.i18n = "publish_btn";
+      btn.textContent = t("publish_btn");
+    }
+    tog("#cancelEditBtn", true);
+    tog("#editBanner", true);
+    if (currentUser) {
+      if ($("#sSeller")) $("#sSeller").value = currentUser.name || "";
+      if ($("#sPayName")) $("#sPayName").value = currentUser.name || "";
+    }
+  }
+  on("#cancelEditBtn", "click", () => {
+    resetSellForm();
+    setMsg("#sellMsg", "", "");
+    const mine = $("#myListings");
+    if (mine) mine.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+
+  /* Delete warning modal (never browser confirm). */
+  function openDeleteModal(id) {
+    const l = all().find((x) => String(x.id) === String(id));
+    if (!l || !$("#deleteModal")) return;
+    pendingDeleteId = id;
+    $("#deleteTitle").textContent = t("delete_title");
+    $("#deleteCancelBtn").textContent = t("cancel_btn");
+    $("#deleteConfirmBtn").textContent = t("delete_confirm");
+    $("#deleteModal").classList.remove("hidden");
+    $("#deleteCancelBtn").focus();
+  }
+  function closeDeleteModal() {
+    pendingDeleteId = null;
+    tog("#deleteModal", true);
+  }
+  on("#deleteCancelBtn", "click", closeDeleteModal);
+  on("#deleteClose", "click", closeDeleteModal);
+  on("#deleteModal", "click", (e) => {
+    if (e.target === $("#deleteModal")) closeDeleteModal();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") closeDeleteModal();
+  });
+  on("#deleteConfirmBtn", "click", async () => {
+    const id = pendingDeleteId;
+    closeDeleteModal();
+    if (id != null) await deleteListing(id);
+  });
 
   async function deleteListing(id) {
     const l = all().find((x) => String(x.id) === String(id));
     if (!l) return;
-    if (!window.confirm("Delete \"" + l.title + "\"? Buyers will no longer see it.")) return;
     if (String(id).startsWith("local-")) {
       localListings = localListings.filter((x) => String(x.id) !== String(id));
       try { localStorage.setItem("codemen_my", JSON.stringify(localListings)); } catch (e) {}
-      toast("Listing deleted ✓"); render(); renderMyListings(); return;
+      if (String(editingId) === String(id)) resetSellForm();
+      toast(t("listing_deleted")); render(); renderMyListings(); return;
     }
     try {
       const r = await fetch("/api/listings?id=" + encodeURIComponent(id), {
@@ -733,7 +739,8 @@
       const data = await r.json().catch(() => ({}));
       if (r.ok) {
         listings = listings.filter((x) => String(x.id) !== String(id));
-        toast("Listing deleted ✓"); render(); renderMyListings();
+        if (String(editingId) === String(id)) resetSellForm();
+        toast(t("listing_deleted")); render(); renderMyListings();
       } else if (r.status === 401) {
         saveSession(null, null); toast("Please Continue with Google again.");
       } else {
@@ -770,13 +777,161 @@
     $("#dLiveTag").classList.remove("hidden");
     setDemoFrame(frame, l);
   }
+  /* ---------- product reviews (1-5 ⭐ + comments) ---------- */
+  let myRatingPick = 0;
+  function reviewsBox() {
+    let box = $("#detailReviews");
+    if (box) return box;
+    const card = document.querySelector("#detailModal .modal-card");
+    if (!card) return null;
+    box = document.createElement("div");
+    box.id = "detailReviews";
+    box.className = "reviews-box";
+    card.appendChild(box);
+    return box;
+  }
+  function reviewDate(iso) {
+    if (!iso) return "";
+    try {
+      return new Date(iso).toLocaleDateString(lang === "am" ? "am-ET" : "en-GB",
+        { day: "numeric", month: "short", year: "numeric" });
+    } catch (e) { return ""; }
+  }
+  function renderReviews(l, data) {
+    const box = reviewsBox();
+    if (!box) return;
+    const reviews = (data && data.reviews) || [];
+    const avg = data ? data.avg_rating : l.avg_rating;
+    const count = data ? data.review_count : l.review_count;
+    const mine = data && data.my_review;
+    myRatingPick = mine ? Number(mine.rating) : 0;
+    /* Average line under the title. */
+    let line = $("#dRating");
+    if (!line) {
+      line = document.createElement("p");
+      line.id = "dRating";
+      line.className = "d-rating";
+      const title = $("#dTitle");
+      if (title && title.parentNode) title.parentNode.insertBefore(line, title.nextSibling);
+    }
+    line.innerHTML = Number(count) > 0
+      ? ratingLine({ avg_rating: avg, review_count: count }) +
+        ' <span class="muted">' + t("reviews_count") + "</span>"
+      : "";
+    const list = reviews.length
+      ? reviews.map((r) =>
+          '<div class="review">' +
+          (r.picture
+            ? '<img class="review-ava" src="' + esc(r.picture) + '" alt="" loading="lazy" decoding="async">'
+            : '<span class="review-ava review-initial">' +
+              esc(String(r.name || "?").trim().charAt(0).toUpperCase() || "?") + "</span>") +
+          '<div class="review-body"><p class="review-head"><b>' + esc(r.name) + "</b>" +
+          verifiedCheck(r.is_verified_seller) +
+          ' <span class="muted">· ' + esc(reviewDate(r.created_at)) + "</span></p>" +
+          '<p class="review-stars">' + starsHTML(r.rating) + "</p>" +
+          (r.comment ? '<p class="review-text">' + esc(r.comment) + "</p>" : "") +
+          "</div></div>").join("")
+      : '<p class="muted">' + t("reviews_none") + "</p>";
+    let form;
+    if (!dbMode || String(l.id).startsWith("local-")) {
+      form = "";
+    } else if (!signedIn()) {
+      form = '<p class="hint">' + t("rate_signin") + "</p>";
+    } else if (isMine(l)) {
+      form = '<p class="hint">' + t("rate_own") + "</p>";
+    } else {
+      form =
+        '<div class="rate-form"><p class="rate-title">' + t("rate_title") + "</p>" +
+        '<div class="star-picker" id="starPicker" role="radiogroup" aria-label="' + t("rate_title") + '">' +
+        [1, 2, 3, 4, 5].map((n) =>
+          '<button type="button" class="star-btn' + (n <= myRatingPick ? " on" : "") +
+          '" data-star="' + n + '" aria-label="' + n + ' ★">★</button>').join("") +
+        "</div>" +
+        '<textarea id="rateComment" rows="2" maxlength="500" placeholder="' +
+          esc(t("rate_comment_ph")) + '">' + esc(mine ? mine.comment : "") + "</textarea>" +
+        '<button class="btn btn-accent btn-sm" id="ratePost" type="button">' +
+          (mine ? t("rate_update") : t("rate_post")) + "</button>" +
+        '<p class="form-msg" id="rateMsg" role="status"></p></div>';
+    }
+    box.innerHTML =
+      '<h4 class="reviews-h">' + t("reviews_title") +
+      (Number(count) > 0 ? " · " + ratingLine({ avg_rating: avg, review_count: count }) : "") +
+      "</h4>" + form + '<div class="reviews-list">' + list + "</div>";
+    const picker = $("#starPicker");
+    if (picker) {
+      const paint = (n) => picker.querySelectorAll(".star-btn").forEach((b) =>
+        b.classList.toggle("on", Number(b.dataset.star) <= n));
+      picker.querySelectorAll(".star-btn").forEach((b) => {
+        b.addEventListener("click", () => { myRatingPick = Number(b.dataset.star); paint(myRatingPick); });
+        b.addEventListener("mouseenter", () => paint(Number(b.dataset.star)));
+      });
+      picker.addEventListener("mouseleave", () => paint(myRatingPick));
+    }
+    const post = $("#ratePost");
+    if (post) post.addEventListener("click", () => postReview(l));
+  }
+  async function loadReviews(l) {
+    const box = reviewsBox();
+    if (!box) return;
+    if (!dbMode || String(l.id).startsWith("local-") ||
+        !Number.isInteger(Number(l.id))) {
+      renderReviews(l, { reviews: [], avg_rating: l.avg_rating, review_count: l.review_count || 0, my_review: null });
+      return;
+    }
+    renderReviews(l, null); /* instant shell with known avg/count */
+    try {
+      const r = await fetch("/api/reviews?listing_id=" + encodeURIComponent(l.id),
+        { headers: authHeaders() });
+      const data = await r.json().catch(() => ({}));
+      if (r.ok && current === l) {
+        l.avg_rating = data.avg_rating;
+        l.review_count = data.review_count;
+        renderReviews(l, data);
+      }
+    } catch (e) { /* shell stays */ }
+  }
+  async function postReview(l) {
+    if (!myRatingPick) { setMsg("#rateMsg", t("rate_pick"), "err"); return; }
+    const btn = $("#ratePost");
+    if (btn) btn.disabled = true;
+    try {
+      const r = await fetch("/api/reviews", {
+        method: "POST",
+        headers: Object.assign({ "content-type": "application/json" }, authHeaders()),
+        body: JSON.stringify({
+          listing_id: Number(l.id), rating: myRatingPick,
+          comment: ($("#rateComment") && $("#rateComment").value || "").trim()
+        })
+      });
+      const data = await r.json().catch(() => ({}));
+      if (r.ok) {
+        l.avg_rating = data.avg_rating;
+        l.review_count = data.review_count;
+        toast(t("rate_thanks"));
+        render(); /* card ★ refresh */
+        await loadReviews(l);
+      } else if (r.status === 401) {
+        saveSession(null, null); toast(t("signin_first"));
+      } else {
+        setMsg("#rateMsg", data.error || "Could not post review.", "err");
+      }
+    } catch (e) {
+      setMsg("#rateMsg", "Could not post — check your connection.", "err");
+    } finally {
+      const b = $("#ratePost");
+      if (b) b.disabled = false;
+    }
+  }
+
   async function openDetail(l) {
     current = l;
     $("#dCat").textContent = l.category;
     $("#dTitle").textContent = l.title;
     $("#dDesc").textContent = l.description || "";
     $("#dMeta").innerHTML =
-      (l.rating != null ? "★ " + esc(l.rating) + "  •  " : "") +
+      (Number(l.review_count) > 0
+        ? "★ " + esc(Number(l.avg_rating).toFixed(1)) + " (" + esc(l.review_count) + ")  •  "
+        : l.rating != null ? "★ " + esc(l.rating) + "  •  " : "") +
       (l.sales ? esc(l.sales) + " sales  •  " : "") +
       "Seller: <b>" + esc(l.seller_name) + "</b>" + verifiedBadge(l) +
       (l.seller_contact ? "  •  " + esc(l.seller_contact) : "");
@@ -791,6 +946,7 @@
     $("#dBuy").textContent = "Buy now →";
     $("#dUrl").textContent = "codemen.cv — " + l.title;
     show("#detailModal");
+    loadReviews(l);
     const localImages = Array.isArray(l.images) ? l.images.filter(Boolean) : [];
     if (localImages.length) { showGallery(localImages); return; }
     if (coverOf(l) || imageCountOf(l) > 0) {
@@ -1119,86 +1275,8 @@
       ? "USDT TRC20 wallet address" : "e.g. 0911 234 567";
   });
 
-  /* Memory-safe image compression. Full-res camera photos (12MP+)
-     decoded at native size crash low-memory Android Chrome ("Unable
-     to complete previous operation due to low memory"), so decode
-     DOWNSCALED via createImageBitmap resize options when available —
-     the full bitmap never enters memory. Fallback: Image+objectURL.
-     Screenshots: max width 1280, JPEG 0.82, cap 600KB (server cap).
-     ID/selfie:  max width 1024, JPEG 0.8,  cap 900KB. */
-  async function compressImage(file, opts) {
-    const o = Object.assign({ maxDim: 1280, quality: 0.82, capKB: 600 }, opts || {});
-    const attempts = [
-      [o.maxDim, o.quality],
-      [Math.round(o.maxDim * 0.8), Math.max(0.6, o.quality - 0.1)],
-      [Math.round(o.maxDim * 0.625), Math.max(0.5, o.quality - 0.2)]
-    ];
-    let source = null, srcW = 0, srcH = 0, objectUrl = null;
-    try {
-      if (window.createImageBitmap) {
-        try {
-          source = await createImageBitmap(file, {
-            resizeWidth: o.maxDim, resizeQuality: "medium"
-          });
-        } catch (e) { source = null; /* fall through to Image */ }
-      }
-      if (!source) {
-        objectUrl = URL.createObjectURL(file);
-        source = await new Promise((resolve, reject) => {
-          const img = new Image();
-          img.onload = () => resolve(img);
-          img.onerror = () => reject(new Error("bad image"));
-          img.src = objectUrl;
-        });
-      }
-      srcW = source.width || source.naturalWidth;
-      srcH = source.height || source.naturalHeight;
-      if (!srcW || !srcH) throw new Error("bad image");
-      let out = null;
-      for (const [maxW, quality] of attempts) {
-        const scale = Math.min(1, maxW / srcW);
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.max(1, Math.round(srcW * scale));
-        canvas.height = Math.max(1, Math.round(srcH * scale));
-        canvas.getContext("2d").drawImage(source, 0, 0, canvas.width, canvas.height);
-        out = canvas.toDataURL("image/jpeg", quality);
-        canvas.width = 0; canvas.height = 0; /* release bitmap memory */
-        if (out.length <= o.capKB * 1024) break;
-      }
-      return out;
-    } finally {
-      if (source && source.close) source.close(); /* ImageBitmap */
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    }
-  }
-
-  /* Small 640px cover thumbnail from the first screenshot's data URL,
-     so the marketplace grid downloads a light image instead of the
-     full screenshot for every card. Best-effort: null on any failure,
-     the server then falls back to the first screenshot. */
-  function makeCoverThumb(dataUrl) {
-    return new Promise((resolve) => {
-      const img = new Image();
-      img.onload = () => {
-        try {
-          const attempts = [[640, 0.75], [480, 0.65], [360, 0.55]];
-          let out = null;
-          for (const [maxW, quality] of attempts) {
-            const scale = Math.min(1, maxW / img.naturalWidth);
-            const canvas = document.createElement("canvas");
-            canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
-            canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
-            canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
-            out = canvas.toDataURL("image/jpeg", quality);
-            if (out.length <= 150 * 1024) break;
-          }
-          resolve(out && out.length <= 150 * 1024 ? out : null);
-        } catch (err) { resolve(null); }
-      };
-      img.onerror = () => resolve(null);
-      img.src = dataUrl;
-    });
-  }
+  /* compressImage + makeCoverThumb live in lang.js (CODEMEN_IMAGE). */
+  const { compressImage, makeCoverThumb } = window.CODEMEN_IMAGE;
 
   function renderShotPreviews() {
     const box = $("#shotPreviews");
@@ -1210,6 +1288,7 @@
       '" aria-label="Remove screenshot ' + (i + 1) + '">✕</button></div>').join("");
     box.querySelectorAll("[data-shot]").forEach((b) => b.addEventListener("click", () => {
       sellImages.splice(Number(b.dataset.shot), 1);
+      sellImagesDirty = true;
       renderShotPreviews(); updateShotHint();
     }));
   }
@@ -1230,6 +1309,7 @@
       }
       try {
         sellImages.push(await compressImage(file));
+        sellImagesDirty = true;
       } catch (e) {
         setMsg("#sellMsg", "One image could not be read — try another file.", "err");
       }
@@ -1258,7 +1338,15 @@
   function renderZipFile() {
     const el = $("#zipFileName");
     if (!el) return;
-    if (!sellZipFile) { el.classList.add("hidden"); el.innerHTML = ""; return; }
+    if (!sellZipFile) {
+      if (editingListing && editingListing.zip_name) {
+        el.classList.remove("hidden");
+        el.innerHTML = "📦 <b>" + esc(editingListing.zip_name) + "</b>" +
+          (editingListing.zip_size ? " · " + fmtSize(Number(editingListing.zip_size)) : "") +
+          " — " + esc(t("current_zip"));
+      } else { el.classList.add("hidden"); el.innerHTML = ""; }
+      return;
+    }
     el.classList.remove("hidden");
     el.innerHTML = "📦 <b>" + esc(sellZipFile.name) + "</b> · " + fmtSize(sellZipFile.size) +
       ' <button class="btn btn-ghost btn-sm" id="zipFileRemove" type="button">✕ Remove</button>';
@@ -1363,7 +1451,7 @@
       renderAuth();
       return;
     }
-    if (!canSell()) {
+    if (!canSell() && !editingId) {
       setMsg("#sellMsg", "🪪 Seller verification required — upload your ID card and selfie above and wait for admin approval.", "err");
       renderSellState();
       $("#verifyGate").scrollIntoView({ behavior: "smooth", block: "center" });
@@ -1381,11 +1469,14 @@
       payment_name: $("#sPayName").value.trim(),
       images: sellImages.slice()
     };
+    const editing = editingId != null;
+    if (editing && !sellImagesDirty) delete payload.images; /* keep existing */
     if (!payload.title || !payload.price_usd) {
       setMsg("#sellMsg", "Please add a title and your price.", "err");
       return;
     }
-    if (!payload.images.length) {
+    if (payload.images && !payload.images.length &&
+        !(editing && editingListing && !(editingListing.images || []).length)) {
       setMsg("#sellMsg", "Add at least 1 screenshot — buyers need to see your code.", "err");
       $("#shotDrop").scrollIntoView({ behavior: "smooth", block: "center" });
       return;
@@ -1394,30 +1485,91 @@
       setMsg("#sellMsg", "Please add your contact and your payment account — buyers pay you directly.", "err");
       return;
     }
-    if (!sellZipFile) {
+    if (!sellZipFile && !editing) {
       setMsg("#sellMsg", "Add your code ZIP — any code, software, plugin or mobile app, one .zip up to 30 MB.", "err");
       $("#zipDrop").scrollIntoView({ behavior: "smooth", block: "center" });
       return;
     }
-    payload.cover_thumb = await makeCoverThumb(payload.images[0]);
+    if (payload.images && payload.images.length)
+      payload.cover_thumb = await makeCoverThumb(payload.images[0]);
     const btn = $("#publishBtn");
-    btn.disabled = true; btn.textContent = "Uploading ZIP…";
+    const restoreBtn = () => {
+      btn.disabled = false;
+      btn.textContent = editing ? t("save_changes") : t("publish_btn");
+    };
+    btn.disabled = true;
+    btn.textContent = sellZipFile ? "Uploading ZIP…" : "Saving…";
     setMsg("#sellMsg", "", "");
 
     /* ZIP first (browser -> Blob with progress), then publish.
        No ZIP uploaded = no publish — buyers must receive a file. */
-    try {
-      const uploaded = await uploadZipToBlob();
-      payload.zip_url = uploaded.url;
-      payload.zip_pathname = uploaded.pathname;
-      payload.zip_name = uploaded.name;
-      payload.zip_size = uploaded.size;
-    } catch (e) {
-      btn.disabled = false; btn.textContent = "Publish my listing →";
-      setMsg("#sellMsg", e.message, "err");
+    if (sellZipFile) {
+      try {
+        const uploaded = await uploadZipToBlob();
+        payload.zip_url = uploaded.url;
+        payload.zip_pathname = uploaded.pathname;
+        payload.zip_name = uploaded.name;
+        payload.zip_size = uploaded.size;
+      } catch (e) {
+        restoreBtn();
+        setMsg("#sellMsg", e.message, "err");
+        return;
+      }
+    }
+    btn.textContent = editing ? "Saving…" : "Publishing…";
+
+    /* ---- edit: local listing (device-only) ---- */
+    if (editing && String(editingId).startsWith("local-")) {
+      const idx = localListings.findIndex((x) => String(x.id) === String(editingId));
+      if (idx >= 0) {
+        const prev = localListings[idx];
+        localListings[idx] = Object.assign({}, prev, payload, {
+          id: prev.id, user_id: prev.user_id, pinned: prev.pinned,
+          images: payload.images || prev.images || [],
+          cover_image: payload.cover_thumb || prev.cover_image || null,
+          image_count: (payload.images || prev.images || []).length
+        });
+        delete localListings[idx].cover_thumb;
+        delete localListings[idx].zip_url;
+        try { localStorage.setItem("codemen_my", JSON.stringify(localListings)); } catch (e) {}
+      }
+      resetSellForm();
+      setMsg("#sellMsg", t("listing_saved"), "ok");
+      toast(t("listing_saved"));
+      render(); renderMyListings();
       return;
     }
-    btn.textContent = "Publishing…";
+
+    /* ---- edit: PUT owner-or-admin, pinned preserved server-side ---- */
+    if (editing) {
+      let saved = null, editError = "";
+      try {
+        const r = await fetch("/api/listings", {
+          method: "PUT",
+          headers: Object.assign({ "content-type": "application/json" }, authHeaders()),
+          body: JSON.stringify(Object.assign({ id: editingId }, payload))
+        });
+        const data = await r.json().catch(() => ({}));
+        if (r.ok && data.listing) saved = data.listing;
+        else if (r.status === 401) {
+          saveSession(null, null);
+          editError = "Your session expired — Continue with Google again.";
+        } else editError = data.error || "Could not save your changes. Please try again.";
+      } catch (err) {
+        editError = "Could not save — check your connection and try again.";
+      }
+      if (!saved) { restoreBtn(); setMsg("#sellMsg", editError, "err"); return; }
+      const at = listings.findIndex((x) => String(x.id) === String(saved.id));
+      if (at >= 0) listings[at] = Object.assign({}, listings[at], saved);
+      else listings.unshift(saved);
+      resetSellForm();
+      setMsg("#sellMsg", t("listing_saved"), "ok");
+      toast(t("listing_saved"));
+      render(); renderMyListings();
+      const mine = $("#myListings");
+      if (mine) mine.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
 
     let published = null, error = "";
     try {
@@ -1440,7 +1592,7 @@
       }
     } catch (err) { /* API unreachable -> local fallback */ }
 
-    btn.disabled = false; btn.textContent = "Publish my listing →";
+    restoreBtn();
     if (error) { setMsg("#sellMsg", error, "err"); return; }
 
     if (published) {
@@ -1481,12 +1633,7 @@
         " — public publishing opens very soon, and your listing is already showing in My listings below.", "ok");
       toast("✨ Listing saved — publishing opens soon");
     }
-    e.target.reset();
-    sellImages = []; sellZipFile = null; sellZipUploaded = null;
-    setZipProgress(null);
-    renderShotPreviews(); updateShotHint(); renderZipFile();
-    $("#sSeller").value = currentUser.name || "";
-    $("#sPayName").value = currentUser.name || "";
+    resetSellForm();
     activeCat = "all"; query = "";
     if ($("#searchInput")) $("#searchInput").value = "";
     document.querySelectorAll(".cat").forEach((c) => c.classList.toggle("active", c.dataset.cat === "all"));
@@ -1757,294 +1904,19 @@
   }
   on("#imageClose", "click", () => hide("#imageModal"));
 
-  /* ---------- notifications (bell) ---------- */
-  function timeAgo(iso) {
-    const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
-    if (s < 60) return "just now";
-    if (s < 3600) return Math.floor(s / 60) + "m ago";
-    if (s < 86400) return Math.floor(s / 3600) + "h ago";
-    return Math.floor(s / 86400) + "d ago";
-  }
-  function renderBell() {
-    const badge = $("#bellBadge"); if (!badge) return;
-    badge.textContent = unreadCount > 99 ? "99+" : String(unreadCount);
-    badge.classList.toggle("hidden", unreadCount === 0);
-  }
-  function renderNotifications() {
-    renderBell();
-    if (!$("#notifList")) return;
-    $("#notifEmpty").classList.toggle("hidden", notifications.length > 0);
-    $("#notifList").innerHTML = notifications.map((n) =>
-      '<button class="notif-item' + (n.is_read ? "" : " unread") + '" data-notif="' + esc(n.id) +
-      '" data-type="' + esc(n.type) + '" type="button">' +
-      '<span class="notif-title">' + esc(n.title) +
-      '<small>' + esc(timeAgo(n.created_at)) + "</small></span>" +
-      '<span class="notif-body">' + esc(n.body) + "</span></button>").join("");
-    $("#notifList").querySelectorAll("[data-notif]").forEach((el) =>
-      el.addEventListener("click", () => openNotification(el.dataset.notif, el.dataset.type)));
-  }
-  async function loadNotifications(announce) {
-    if (!signedIn()) return;
-    try {
-      const r = await fetch("/api/notifications", { headers: authHeaders() });
-      if (!r.ok) return;
-      const data = await r.json();
-      const list = data.notifications || [];
-      const newest = list.length ? list[0] : null;
-      if (announce && newest && lastNotifId != null && Number(newest.id) > Number(lastNotifId)
-          && !newest.is_read) {
-        /* Pop in from the top with a chime — not buried at the bottom. */
-        toastTop(newest.title, newest.body);
-        chime();
-        loadOrders(); /* order/approval state may have changed too */
-        loadVerify(); /* verification decision / new request may have landed */
-      }
-      if (newest) lastNotifId = newest.id;
-      notifications = list;
-      unreadCount = Number(data.unread || 0);
-      renderNotifications();
-    } catch (e) { /* keep last known */ }
-  }
-  function startNotifPolling() {
-    if (notifTimer) return;
-    notifTimer = setInterval(() => loadNotifications(true), 30000);
-  }
-  function stopNotifPolling() {
-    if (notifTimer) { clearInterval(notifTimer); notifTimer = null; }
-  }
-  async function markNotifRead(id) {
-    try {
-      await fetch("/api/notifications", {
-        method: "POST",
-        headers: Object.assign({ "content-type": "application/json" }, authHeaders()),
-        body: JSON.stringify(id ? { action: "read", id: Number(id) } : { action: "read" })
-      });
-    } catch (e) {}
-    loadNotifications();
-  }
-  function openNotification(id, type) {
-    markNotifRead(id);
-    $("#notifPanel").classList.add("hidden");
-    const target = type === "new_order" ? "/orders"
-      : (type === "order_approved" || type === "order_rejected") ? "/orders"
-      : type === "verification_request" ? "/sell"
-      : (type === "verification_approved" || type === "verification_rejected") ? "/sell"
-      : type === "listing_published" ? "/sell" : "/market";
-    loadOrders(); loadVerify();
-    if (window.location.pathname !== target) window.location.href = target;
-    else window.scrollTo({ top: 0, behavior: "smooth" });
-  }
-  on("#bellBtn", "click", (e) => {
-    e.stopPropagation();
-    const panel = $("#notifPanel");
-    panel.classList.toggle("hidden");
-    if (!panel.classList.contains("hidden")) { loadNotifications(); updatePushUI(); }
+  /* Bell + Web Push + top toast live in lang.js
+     (window.CODEMEN_NOTIFICATIONS factory, shared notifState). */
+  const notif = window.CODEMEN_NOTIFICATIONS({
+    $: $, esc: esc, on: on, signedIn: signedIn, authHeaders: authHeaders,
+    loadOrders: loadOrders, loadVerify: loadVerify, toast: toast,
+    updateProfilePushUI: updateProfilePushUI,
+    getCurrentUser: () => currentUser,
+    VAPID_PUBLIC_KEY: VAPID_PUBLIC_KEY, state: notifState
   });
-  on("#notifReadAll", "click", () => markNotifRead(null));
-  document.addEventListener("click", (e) => {
-    const panel = $("#notifPanel");
-    if (panel && !panel.classList.contains("hidden") && !panel.contains(e.target))
-      panel.classList.add("hidden");
-  });
-
-  /* ---------- phone notifications (Web Push) + top toast ----------
-     Owner direction: notifications must pop up from the top, not
-     only inside the website, and must make a sound. Real Web Push
-     (sw.js + /api/push) alerts the phone with sound/vibration even
-     when CodeMen is closed; in-site, new arrivals slide in from
-     the top (toastTop) with a two-tone chime. */
-  const pushSupported = () =>
-    "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
-
-  function urlBase64ToUint8Array(base64String) {
-    const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
-    const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
-    const raw = atob(base64);
-    const out = new Uint8Array(raw.length);
-    for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
-    return out;
-  }
-
-  async function registerServiceWorker() {
-    if (!("serviceWorker" in navigator)) return null;
-    try {
-      swRegistration = await navigator.serviceWorker.register("/sw.js");
-      return swRegistration;
-    } catch (e) { return null; }
-  }
-
-  async function currentPushSubscription() {
-    const reg = swRegistration || await registerServiceWorker();
-    if (!reg || !reg.pushManager) return null;
-    try { return await reg.pushManager.getSubscription(); } catch (e) { return null; }
-  }
-
-  /* Subscribe this device (or reuse the existing subscription) and
-     save it server-side for the signed-in user. Throws on failure. */
-  async function subscribePush() {
-    const reg = swRegistration || await registerServiceWorker();
-    if (!reg || !reg.pushManager) throw new Error("push unavailable");
-    let sub = await reg.pushManager.getSubscription();
-    if (!sub) {
-      sub = await reg.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
-      });
-    }
-    const r = await fetch("/api/push", {
-      method: "POST",
-      headers: Object.assign({ "content-type": "application/json" }, authHeaders()),
-      body: JSON.stringify({ subscription: sub.toJSON() })
-    });
-    if (!r.ok) throw new Error("push save failed: " + r.status);
-    return sub;
-  }
-
-  /* Banner (under the topbar) + bell-panel hint, by permission state. */
-  function updatePushUI() {
-    const banner = $("#pushBanner");
-    const hint = $("#notifPushHint");
-    const btn = $("#pushEnableBtn");
-    if (!banner || !hint || !btn) return;
-    let dismissed = false;
-    try { dismissed = localStorage.getItem("codemen_push_dismissed") === "1"; } catch (e) {}
-    if (!signedIn()) { banner.classList.add("hidden"); return; }
-    if (!pushSupported()) {
-      banner.classList.add("hidden");
-      hint.textContent = "📱 Phone notifications need a browser with push support — " +
-        "on iPhone, add CodeMen to your Home Screen first, then enable them here.";
-      btn.classList.add("hidden");
-      return;
-    }
-    if (Notification.permission === "granted") {
-      banner.classList.add("hidden");
-      hint.textContent = "✅ Phone notifications are on — order & approval alerts " +
-        "pop up with sound, even when CodeMen is closed.";
-      btn.classList.add("hidden");
-    } else if (Notification.permission === "denied") {
-      banner.classList.add("hidden");
-      hint.textContent = "🔕 Phone notifications are blocked in your browser settings. " +
-        "Allow notifications for codemen.cv, then reopen this panel.";
-      btn.classList.add("hidden");
-    } else {
-      hint.textContent = "📱 Enable phone notifications — order & approval alerts " +
-        "pop up with sound, even when CodeMen is closed.";
-      btn.classList.remove("hidden");
-      banner.classList.toggle("hidden", dismissed);
-    }
-    if (typeof updateProfilePushUI === "function") updateProfilePushUI();
-  }
-
-  async function enablePush() {
-    if (!pushSupported()) {
-      toast("Phone notifications are not supported in this browser");
-      updatePushUI();
-      return;
-    }
-    try {
-      const perm = await Notification.requestPermission();
-      if (perm !== "granted") {
-        toast(perm === "denied"
-          ? "Notifications blocked — allow them in your browser settings"
-          : "Notifications not enabled yet");
-        updatePushUI();
-        return;
-      }
-      await subscribePush();
-      pushSyncUserId = currentUser ? currentUser.id : null;
-      try { localStorage.removeItem("codemen_push_dismissed"); } catch (e) {}
-      toast("🔔 Phone notifications on — alerts will pop up with sound");
-      chime();
-    } catch (e) {
-      toast("Could not enable phone notifications — please try again");
-    }
-    updatePushUI();
-  }
-
-  /* On sign-in: refresh the banner/hint, and if permission was
-     already granted make sure this device's subscription is saved
-     for the current account (once per user per page load). */
-  function maybeSyncPush() {
-    updatePushUI();
-    if (!signedIn() || !pushSupported()) return;
-    if (Notification.permission !== "granted") return;
-    if (pushSyncUserId === currentUser.id) return;
-    pushSyncUserId = currentUser.id;
-    subscribePush().catch(() => { pushSyncUserId = null; });
-  }
-
-  /* Sign-out: delete this device's subscription server-side and
-     unsubscribe locally, so alerts never reach the wrong account
-     on a shared phone. Fire-and-forget with the captured token. */
-  async function removePushOnSignOut(token) {
-    try {
-      const sub = await currentPushSubscription();
-      if (!sub) return;
-      if (token) {
-        await fetch("/api/push", {
-          method: "DELETE",
-          headers: { "content-type": "application/json", authorization: "Bearer " + token },
-          body: JSON.stringify({ endpoint: sub.endpoint })
-        }).catch(() => {});
-      }
-      await sub.unsubscribe().catch(() => {});
-    } catch (e) { /* best-effort */ }
-    updatePushUI();
-  }
-
-  on("#pushEnableBtn", "click", enablePush);
-  on("#pushBannerEnable", "click", enablePush);
-  on("#pushBannerDismiss", "click", () => {
-    try { localStorage.setItem("codemen_push_dismissed", "1"); } catch (e) {}
-    $("#pushBanner").classList.add("hidden");
-  });
-
-  /* Short two-tone chime + vibration for in-site arrivals. Browsers
-     only allow audio after a user gesture, so failures are silent. */
-  function chime() {
-    try {
-      if (localStorage.getItem("codemen_sound") === "0") {
-        if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
-        return;
-      }
-    } catch (e) {}
-    try {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (AC) {
-        if (!audioCtx) audioCtx = new AC();
-        if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
-        const t0 = audioCtx.currentTime;
-        [[880, 0], [1318.5, 0.16]].forEach(([freq, offset]) => {
-          const osc = audioCtx.createOscillator();
-          const gain = audioCtx.createGain();
-          osc.type = "sine";
-          osc.frequency.value = freq;
-          gain.gain.setValueAtTime(0.0001, t0 + offset);
-          gain.gain.exponentialRampToValueAtTime(0.22, t0 + offset + 0.02);
-          gain.gain.exponentialRampToValueAtTime(0.0001, t0 + offset + 0.34);
-          osc.connect(gain);
-          gain.connect(audioCtx.destination);
-          osc.start(t0 + offset);
-          osc.stop(t0 + offset + 0.38);
-        });
-      }
-      if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
-    } catch (e) { /* sound is best-effort */ }
-  }
-
-  /* Notification toast that slides in from the TOP of the screen. */
-  let toastTopT;
-  function toastTop(title, body) {
-    const t = $("#toastTop"); if (!t) return;
-    t.innerHTML = "<b>" + esc(title) + "</b>" +
-      (body ? "<span>" + esc(body) + "</span>" : "");
-    t.classList.remove("hidden");
-    t.style.animation = "none";
-    void t.offsetWidth; /* restart the slide-in animation */
-    t.style.animation = "";
-    clearTimeout(toastTopT);
-    toastTopT = setTimeout(() => t.classList.add("hidden"), 6000);
-  }
+  const { loadNotifications, startNotifPolling, stopNotifPolling, renderBell,
+    updatePushUI, enablePush, maybeSyncPush, removePushOnSignOut,
+    registerServiceWorker, chime, pushSupported, timeAgo,
+    currentPushSubscription } = notif;
 
   /* ---------- helpers ---------- */
   function show(sel) { const el = $(sel); if (!el) return; el.classList.remove("hidden"); document.body.style.overflow = "hidden"; }
