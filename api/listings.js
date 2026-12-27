@@ -17,8 +17,14 @@
                                       already uploaded to Vercel Blob via
                                       POST /api/upload; body carries
                                       zip_url/zip_name/zip_size)
-   DELETE /api/listings?id=123     -> delete own listing (owner only;
-                                      best-effort Blob ZIP cleanup)
+   PUT    /api/listings            -> edit own listing (owner or admin;
+                                      {id, ...} same validation as POST,
+                                      screenshots/ZIP optional — omitted
+                                      keeps existing; pinned preserved)
+   DELETE /api/listings?id=123     -> soft-delete own listing (owner or
+                                      admin): gone from marketplace, but
+                                      approved buyers keep their download
+                                      and order history keeps its title
 
    Without DATABASE_URL: GET returns the 6 seed listings so the site works
    immediately; POST/DELETE return 503 until the database is connected. */
@@ -173,7 +179,10 @@ function validateCodeFile(b) {
   return { file_name: name, mime: FILE_MIME[ext], data_base64: data };
 }
 
-function validateListing(b, user) {
+/* existing (edit only): omitted screenshots/ZIP/legacy code/stripe
+   keep the stored values, so seed demos and the delivery ZIP survive
+   an edit that only changes e.g. the price. */
+function validateListing(b, user, existing) {
   if (!b || typeof b !== "object") return "Invalid request body.";
   const title = String(b.title || "").trim();
   if (title.length < 3 || title.length > 100) return "Title must be 3–100 characters.";
@@ -186,7 +195,8 @@ function validateListing(b, user) {
   if (!contact || contact.length > 80) return "Seller contact (Telegram/WhatsApp/email) is required.";
   const desc = String(b.description || "").trim();
   if (desc.length > 500) return "Description must be 500 characters or less.";
-  let stripe = String(b.stripe_link || "").trim();
+  let stripe = String(b.stripe_link != null ? b.stripe_link
+    : (existing && existing.stripe_link) || "").trim();
   if (stripe) {
     let u;
     try { u = new URL(stripe); } catch { return "Stripe Payment Link is not a valid URL."; }
@@ -195,18 +205,37 @@ function validateListing(b, user) {
   } else stripe = null;
   const pay = validatePayment(b);
   if (typeof pay === "string") return pay;
-  const images = validateImages(b);
-  if (typeof images === "string") return images;
+  let images;
+  if (existing && b.images == null) {
+    images = Array.isArray(existing.images) ? existing.images : [];
+  } else {
+    images = validateImages(b);
+    if (typeof images === "string") return images;
+  }
   const thumb = validateCoverThumb(b);
   if (typeof thumb === "string") return thumb;
-  const coverThumb = thumb.cover_thumb;
-  const zip = validateZip(b);
-  if (typeof zip === "string") return zip;
+  const coverThumb = thumb.cover_thumb != null ? thumb.cover_thumb
+    : (existing ? (existing.cover_thumb || null) : null);
+  let zip, zipReplaced = false;
+  if (existing && !String(b.zip_url || "").trim()) {
+    zip = {
+      zip_url: existing.zip_url || null,
+      zip_pathname: existing.zip_pathname || null,
+      zip_name: existing.zip_name || null,
+      zip_size: existing.zip_size == null ? null : Number(existing.zip_size)
+    };
+  } else {
+    zip = validateZip(b);
+    if (typeof zip === "string") return zip;
+    zipReplaced = true;
+  }
   const codeFile = validateCodeFile(b);
   if (typeof codeFile === "string") return codeFile;
   /* Legacy inline code is no longer collected in the sell form; accept
      it if sent (capped) but never require it — new listings store ''. */
-  const html = String(b.html || ""), css = String(b.css || ""), js = String(b.js || "");
+  const html = String(b.html != null ? b.html : (existing && existing.html) || ""),
+        css = String(b.css != null ? b.css : (existing && existing.css) || ""),
+        js = String(b.js != null ? b.js : (existing && existing.js) || "");
   if (html.length > MAX_CODE || css.length > MAX_CODE || js.length > MAX_CODE)
     return "Each code file must be under 60,000 characters.";
   if (html.length + css.length + js.length > MAX_TOTAL_CODE)
@@ -217,6 +246,7 @@ function validateListing(b, user) {
     stripe_link: stripe, html, css, js, images, cover_thumb: coverThumb,
     zip_url: zip.zip_url, zip_pathname: zip.zip_pathname,
     zip_name: zip.zip_name, zip_size: zip.zip_size,
+    zip_replaced: zipReplaced,
     code_file: codeFile, ...pay
   };
 }
@@ -260,7 +290,7 @@ module.exports = async (req, res) => {
             (l.user_id IS NULL OR COALESCE(u.is_verified_seller, false)) AS seller_verified
           FROM listings l
           LEFT JOIN users u ON u.id = l.user_id
-          WHERE l.id = ${detailId}`;
+          WHERE l.id = ${detailId} AND l.deleted_at IS NULL`;
         if (!rows.length) return fail(res, 404, "That listing no longer exists.");
         const row = rows[0];
         cachePublicGet(req, res);
@@ -281,7 +311,8 @@ module.exports = async (req, res) => {
           (l.user_id IS NULL OR COALESCE(u.is_verified_seller, false)) AS seller_verified
         FROM listings l
         LEFT JOIN users u ON u.id = l.user_id
-        WHERE (${category} = '' OR ${category} = 'all' OR l.category = ${category})
+        WHERE l.deleted_at IS NULL
+          AND (${category} = '' OR ${category} = 'all' OR l.category = ${category})
           AND (${q} = '' OR l.title ILIKE ${like} OR l.description ILIKE ${like}
                OR l.category ILIKE ${like} OR l.seller_name ILIKE ${like})
         ORDER BY l.pinned DESC, l.created_at DESC, l.id DESC
@@ -343,6 +374,72 @@ module.exports = async (req, res) => {
     }
   }
 
+  if (req.method === "PUT") {
+    if (!sql) return fail(res, 503, "Publishing opens soon — the CodeMen database is being connected.");
+    const b = req.body || {};
+    const id = Number(b.id != null ? b.id : (req.query && req.query.id));
+    if (!Number.isInteger(id) || id <= 0) return fail(res, 400, "A valid listing id is required.");
+    try {
+      await ensureSchema(sql);
+      const user = await getSessionUser(sql, req);
+      if (!user) return fail(res, 401, "Continue with Google to manage your listings.");
+      const found = await sql`
+        SELECT * FROM listings WHERE id = ${id} AND deleted_at IS NULL`;
+      if (!found.length) return fail(res, 404, "That listing no longer exists.");
+      const existing = found[0];
+      /* Owner edits anytime; seed listings (no owner) are admin-only. */
+      const isOwner = existing.user_id != null &&
+        Number(existing.user_id) === user.id;
+      if (!isOwner && !isAdmin(user))
+        return fail(res, 403, "You can only edit your own listings.");
+      const v = validateListing(b, user, existing);
+      if (typeof v === "string") return fail(res, 400, v);
+      /* pinned / user_id / sales / rating / created_at untouched. */
+      const rows = await sql`
+        UPDATE listings SET
+          title = ${v.title}, category = ${v.category},
+          price_usd = ${v.price_usd}, seller_name = ${v.seller_name},
+          seller_contact = ${v.seller_contact}, description = ${v.description},
+          stripe_link = ${v.stripe_link}, payment_method = ${v.payment_method},
+          payment_account = ${v.payment_account}, payment_name = ${v.payment_name},
+          html = ${v.html}, css = ${v.css}, js = ${v.js},
+          images = ${JSON.stringify(v.images)}::jsonb,
+          cover_thumb = ${v.cover_thumb},
+          zip_url = ${v.zip_url}, zip_pathname = ${v.zip_pathname},
+          zip_name = ${v.zip_name}, zip_size = ${v.zip_size}
+        WHERE id = ${id} AND deleted_at IS NULL
+        RETURNING *`;
+      if (!rows.length) return fail(res, 404, "That listing no longer exists.");
+      if (v.code_file) {
+        await sql`
+          INSERT INTO listing_files (listing_id, file_name, mime, data_base64)
+          VALUES (${id}, ${v.code_file.file_name}, ${v.code_file.mime},
+            ${v.code_file.data_base64})
+          ON CONFLICT (listing_id) DO UPDATE
+            SET file_name = EXCLUDED.file_name, mime = EXCLUDED.mime,
+                data_base64 = EXCLUDED.data_base64`;
+      }
+      /* Replaced ZIP: best-effort remove the OLD blob so storage
+         doesn't leak; failure never fails the edit. */
+      if (v.zip_replaced && existing.zip_pathname &&
+          existing.zip_pathname !== v.zip_pathname &&
+          process.env.BLOB_READ_WRITE_TOKEN) {
+        try {
+          const { del } = require("@vercel/blob");
+          await del(existing.zip_pathname);
+        } catch (err) {
+          console.error("old blob delete failed:", err && err.message);
+        }
+      }
+      rows[0].seller_verified = existing.user_id == null
+        ? true : !!user.is_verified_seller || isAdmin(user);
+      return res.status(200).json({ listing: publicListing(rows[0]) });
+    } catch (err) {
+      console.error("PUT /api/listings failed:", err);
+      return fail(res, 503, "Could not save your changes. Please try again.");
+    }
+  }
+
   if (req.method === "DELETE") {
     if (!sql) return fail(res, 503, "Publishing opens soon — the CodeMen database is being connected.");
     const id = Number(req.query && req.query.id);
@@ -351,23 +448,20 @@ module.exports = async (req, res) => {
       await ensureSchema(sql);
       const user = await getSessionUser(sql, req);
       if (!user) return fail(res, 401, "Continue with Google to manage your listings.");
-      const found = await sql`SELECT id, user_id, zip_url, zip_pathname FROM listings WHERE id = ${id}`;
+      const found = await sql`
+        SELECT id, user_id FROM listings
+        WHERE id = ${id} AND deleted_at IS NULL`;
       if (!found.length) return fail(res, 404, "That listing no longer exists.");
-      if (Number(found[0].user_id) !== user.id)
+      const isOwner = found[0].user_id != null &&
+        Number(found[0].user_id) === user.id;
+      if (!isOwner && !isAdmin(user))
         return fail(res, 403, "You can only delete your own listings.");
-      await sql`DELETE FROM listings WHERE id = ${id} AND user_id = ${user.id}`;
-      /* Best-effort: remove the delivery ZIP from Vercel Blob so deleted
-         listings don't leave downloadable files behind. A failure here
-         (no token yet, module absent, network) must not fail the delete. */
-      if ((found[0].zip_pathname || found[0].zip_url) &&
-          process.env.BLOB_READ_WRITE_TOKEN) {
-        try {
-          const { del } = require("@vercel/blob");
-          await del(found[0].zip_pathname || found[0].zip_url);
-        } catch (err) {
-          console.error("blob delete failed:", err && err.message);
-        }
-      }
+      /* Soft delete: marketplace/detail/orders/demo exclude it, but the
+         row + ZIP stay so existing approved buyers keep their download
+         (GET /api/code) and order history keeps its title. */
+      await sql`
+        UPDATE listings SET deleted_at = now()
+        WHERE id = ${id} AND deleted_at IS NULL`;
       return res.status(200).json({ ok: true, id });
     } catch (err) {
       console.error("DELETE /api/listings failed:", err);
@@ -375,6 +469,6 @@ module.exports = async (req, res) => {
     }
   }
 
-  res.setHeader("Allow", "GET, POST, DELETE");
+  res.setHeader("Allow", "GET, POST, PUT, DELETE");
   return fail(res, 405, "Method not allowed.");
 };

@@ -127,6 +127,11 @@ function ensureSchema(sql) {
            payment; pinned listings always sort above everything else,
            even newer products (owner direction 2026-12-27). */
         sql`ALTER TABLE listings ADD COLUMN IF NOT EXISTS pinned BOOLEAN NOT NULL DEFAULT false`,
+        /* Soft delete (seller/admin): deleted listings vanish from the
+           marketplace but the row + ZIP stay, so existing approved
+           buyers keep their download and order history keeps its
+           title (owner direction 2026-12-27). */
+        sql`ALTER TABLE listings ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ`,
         /* Category expansion (HTML/CSS/JS-only -> any code/software):
            remap pre-expansion rows onto the new category set.
            Idempotent — after the first run no old names remain. */
