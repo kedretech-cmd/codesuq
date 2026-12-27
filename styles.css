@@ -729,9 +729,9 @@ html[data-theme="light"] .drawer{background:#ffffff}
   .hamburger{flex-shrink:0}
 }
 
-/* Small green verified check beside a verified seller's name */
-.verified-check{display:inline-flex;align-items:center;justify-content:center;flex:none;
-  width:17px;height:17px;margin-left:3px;border-radius:50%;background:#1d9bf0;color:#fff;box-shadow:0 0 0 1.5px #1d9bf0;
-  font-size:10px;font-weight:900;line-height:1;vertical-align:-2px;white-space:nowrap}
-.profile-id h3 .verified-check{width:19px;height:19px;font-size:12px;vertical-align:-3px}
-.drawer-user b .verified-check{vertical-align:-2px}
+/* Twitter/X-style blue verified seal beside a verified seller's name,
+   vertically centered straight with the name text */
+.verified-check{display:inline-flex;vertical-align:middle;margin-left:4px;line-height:0;flex:none}
+.verified-check svg{width:18px;height:18px;display:block}
+.profile-id h3 .verified-check svg{width:21px;height:21px}
+.card .verified-check svg,.modal-card .verified-check svg{width:16px;height:16px}
