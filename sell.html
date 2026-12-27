@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sell Your Code &amp; Software — Your Price | CodeMen</title>
+<meta name="description" content="Sell any code, software, plugin or mobile app on CodeMen as one ZIP up to 30MB. ID-verified sellers, your own price, buyers pay your Telebirr, CBE or USDT account.">
+<link rel="canonical" href="https://codemen.cv/sell">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CodeMen">
+<meta property="og:title" content="Sell Your Code &amp; Software — Your Price | CodeMen">
+<meta property="og:description" content="Sell any code, software, plugin or mobile app on CodeMen as one ZIP up to 30MB. ID-verified sellers, your own price, buyers pay your Telebirr, CBE or USDT account.">
+<meta property="og:url" content="https://codemen.cv/sell">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#0a0c0e">
+<script>/* theme before first paint (no flash): stored choice, else OS preference */
+try{var _t=localStorage.getItem("codemen_theme");
+if(_t==="light"||(!_t&&window.matchMedia("(prefers-color-scheme: light)").matches)){
+document.documentElement.dataset.theme="light";
+document.querySelector('meta[name="theme-color"]').content="#f6f7f4";}}catch(e){}</script>
+<link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/api/icon?s=apple">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="CodeMen">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230a0c0e'/%3E%3Ctext x='32' y='43' font-size='27' font-family='monospace' font-weight='bold' fill='%23b6f34a' text-anchor='middle'%3E%3C/%3E%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://accounts.google.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Noto+Serif+Ethiopic:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  "name": "CodeMen",
+  "url": "https://codemen.cv/",
+  "description": "Marketplace to buy and sell any code and software — website code, mobile app code, plugins, software and tools, scripts and bots, UI kits — with screenshots on every listing and ZIP delivery up to 30MB.",
+  "publisher": {
+    "@type": "Organization",
+    "name": "KEDRE TECH",
+    "url": "https://kedre.tech",
+    "email": "kedretech@gmail.com",
+    "telephone": "+251982923434"
+  }
+}
+</script>
+</head>
+<body data-page="sell">
+
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <a class="brand" href="/" aria-label="CodeMen home">
+      <span class="brand-mark">&lt;/&gt;</span>
+      <span class="brand-name">Code<em>Men</em></span>
+      <span class="brand-by">by KEDRE TECH</span>
+    </a>
+    <nav class="nav" aria-label="Main">
+      <a href="/" data-nav="home" data-i18n="nav_home">Home</a>
+      <a href="/market" data-nav="market" data-i18n="nav_market">Marketplace</a>
+      <a href="/sell" data-nav="sell" class="active" data-i18n="nav_sell">Sell</a>
+      <a href="/orders" data-nav="orders" data-i18n="nav_orders">Orders</a>
+      <a href="/help" data-nav="help" data-i18n="nav_help">Help</a>
+    </nav>
+    <a class="btn btn-accent btn-sm sell-cta" href="/sell"><span data-i18n="sell_btn">+ Sell</span><span class="sell-long" data-i18n="sell_your_code"> your code</span></a>
+    <div class="auth-area" id="authArea">
+      <div id="googleBtn" class="google-btn"></div>
+      <span class="auth-soon hidden" id="authSoon">Sign-in opens soon</span>
+      <button class="bell hidden" id="bellBtn" type="button" aria-label="Notifications">
+        🔔<span class="bell-badge hidden" id="bellBadge">0</span>
+      </button>
+      <div class="user-chip hidden" id="userChip">
+        <img id="userAvatar" alt="" referrerpolicy="no-referrer">
+        <span id="userName"></span>
+        <button class="btn btn-ghost btn-sm" id="signOutBtn" type="button" data-i18n="sign_out">Sign out</button>
+      </div>
+    </div>
+    <button class="hamburger" id="hamburgerBtn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="drawer">
+      <span></span><span></span><span></span>
+    </button>
+  </div>
+</header>
+
+<!-- MOBILE DRAWER MENU -->
+<div class="drawer-backdrop hidden" id="drawerBackdrop"></div>
+<aside class="drawer" id="drawer" aria-label="Menu" aria-hidden="true">
+  <div class="drawer-head">
+    <span class="brand-name">Code<em>Men</em></span>
+    <button class="drawer-x" id="drawerClose" type="button" aria-label="Close menu">✕</button>
+  </div>
+  <div class="drawer-user hidden" id="drawerUser">
+    <img id="drawerAvatar" alt="" referrerpolicy="no-referrer">
+    <div><b id="drawerName"></b><p class="hint" id="drawerEmail"></p></div>
+  </div>
+  <nav class="drawer-nav" aria-label="Menu">
+      <a class="drawer-link" href="/" data-nav="home"><span class="drawer-ico">🏠</span><span data-i18n="nav_home">Home</span></a>
+      <a class="drawer-link" href="/market" data-nav="market"><span class="drawer-ico">🛒</span><span data-i18n="nav_market">Marketplace</span></a>
+      <a class="drawer-link active" href="/sell" data-nav="sell"><span class="drawer-ico">💰</span><span data-i18n="nav_sell">Sell</span></a>
+      <a class="drawer-link" href="/orders" data-nav="orders"><span class="drawer-ico">📦</span><span data-i18n="nav_orders">Orders</span></a>
+      <a class="drawer-link" href="/help" data-nav="help"><span class="drawer-ico">❓</span><span data-i18n="nav_help">Help</span></a>
+      <a class="drawer-link" href="/profile" data-nav="profile"><span class="drawer-ico">👤</span><span data-i18n="nav_profile">Profile</span></a>
+      <a class="drawer-link" href="/profile#settings"><span class="drawer-ico">⚙️</span><span data-i18n="nav_settings">Settings</span></a>
+      <a class="drawer-link hidden" id="drawerAdmin" href="/admin"><span class="drawer-ico">👑</span><span data-i18n="nav_admin">Admin dashboard</span></a>
+  </nav>
+  <div class="drawer-toggles">
+    <label class="drawer-toggle"><span data-i18n="set_lang">🌐 Language / ቋንቋ</span>
+      <select id="drawerLang" aria-label="Language">
+        <option value="en">English</option>
+        <option value="am">አማርኛ</option>
+      </select>
+    </label>
+    <label class="drawer-toggle"><span data-i18n="set_theme">🌓 Theme</span>
+      <select id="drawerTheme" aria-label="Theme">
+        <option value="dark" data-i18n="theme_dark">🌙 Dark</option>
+        <option value="light" data-i18n="theme_light">☀️ Light</option>
+      </select>
+    </label>
+  </div>
+  <button class="btn btn-danger btn-block hidden" id="drawerSignOut" type="button" data-i18n="logout_btn">Log out</button>
+  <p class="drawer-foot">CodeMen by KEDRE TECH<br><span lang="am">ኮድዎ። ዋጋዎ። ገበያዎ።</span></p>
+</aside>
+
+<!-- NOTIFICATIONS PANEL -->
+<div class="notif-panel hidden" id="notifPanel" role="dialog" aria-label="Notifications">
+  <div class="notif-head">
+    <b>🔔 Notifications</b>
+    <button class="btn btn-ghost btn-sm" id="notifReadAll" type="button">Mark all read</button>
+  </div>
+  <div class="notif-push" id="notifPush">
+    <p id="notifPushHint">📱 Enable phone notifications — order &amp; approval alerts pop up with sound, even when CodeMen is closed.</p>
+    <button class="btn btn-accent btn-sm" id="pushEnableBtn" type="button">🔔 Enable phone notifications</button>
+  </div>
+  <div class="notif-list" id="notifList"></div>
+  <p class="empty hidden" id="notifEmpty">No notifications yet — orders and approvals will appear here.</p>
+</div>
+
+<!-- PHONE NOTIFICATIONS BANNER (signed in, permission not yet granted) -->
+<div class="push-banner hidden" id="pushBanner" role="region" aria-label="Enable phone notifications">
+  <span>🔔 <b>Phone notifications</b> — get order &amp; approval alerts with sound, even when CodeMen is closed.</span>
+  <span class="push-banner-actions">
+    <button class="btn btn-accent btn-sm" id="pushBannerEnable" type="button">Enable</button>
+    <button class="btn btn-ghost btn-sm" id="pushBannerDismiss" type="button" aria-label="Dismiss">✕</button>
+  </span>
+</div>
+
+<main id="top">
+  <!-- SELL -->
+  <section class="wrap section" id="sell">
+    <p class="eyebrow" data-i18n="sell_eyebrow">Sell on CodeMen</p>
+    <h2 data-i18n="sell_h2">Your code. Your price.</h2>
+    <p class="sec-sub">Anyone can sell on CodeMen — after <b>ID verification</b>. Upload your ID card front + back + selfie, the admin approves you as a <b>✓ Verified Seller</b>, then publish any code, software, plugin or mobile app as <b>one ZIP up to 30MB</b> with screenshots. Buyers pay <b>your</b> Telebirr, CBE or USDT account.</p>
+    <div class="sell-gate" id="sellGate">
+      <p class="gate-title">Continue with Google to sell</p>
+      <p class="muted">Sellers and buyers sign in with Google — no password to remember. Your listings and your payment account stay yours.</p>
+      <div id="googleBtnSell" class="google-btn"></div>
+      <p class="auth-soon hidden" id="authSoonSell">Sign-in opens soon — check back shortly.</p>
+    </div>
+
+    <!-- SELLER ID VERIFICATION (signed-in, not yet verified) -->
+    <div class="sell-gate verify-gate hidden" id="verifyGate">
+      <p class="gate-title">🪪 Verify your ID to sell</p>
+      <p class="muted">To protect buyers' money, every seller proves who they are: upload clear photos of the <b>front and back of your ID card</b> and a <b>selfie of your face</b>. The KEDRE TECH admin reviews them — only the admin sees these photos, never buyers. Once approved you get the <b>✓ Verified Seller</b> badge and can publish listings.</p>
+      <div class="verify-pending hidden" id="verifyPending">
+        <p class="done-big">⏳ Verification under admin review</p>
+        <p class="muted">Your ID front, ID back and selfie were sent to the admin. You'll get a 🔔 notification here as soon as you're approved — then you can publish right away.</p>
+      </div>
+      <p class="verify-rejected hidden" id="verifyRejected"></p>
+      <form id="verifyForm">
+        <div class="verify-uploads">
+          <div class="upload-box">
+            <p class="upload-title">🪪 ID card FRONT *</p>
+            <label class="dropzone" id="idDrop">
+              <input id="vIdImage" type="file" accept="image/*" hidden>
+              <span class="dropzone-icon">🪪</span>
+              <span><b>Tap to add ID front</b><br><small>front side · name and photo readable</small></span>
+            </label>
+            <div class="verify-preview hidden" id="idPreview"></div>
+          </div>
+          <div class="upload-box">
+            <p class="upload-title">🪪 ID card BACK *</p>
+            <label class="dropzone" id="idBackDrop">
+              <input id="vIdBackImage" type="file" accept="image/*" hidden>
+              <span class="dropzone-icon">🪪</span>
+              <span><b>Tap to add ID back</b><br><small>back side · all text readable</small></span>
+            </label>
+            <div class="verify-preview hidden" id="idBackPreview"></div>
+          </div>
+          <div class="upload-box">
+            <p class="upload-title">🤳 Selfie / face photo *</p>
+            <label class="dropzone" id="selfieDrop">
+              <input id="vSelfieImage" type="file" accept="image/*" hidden>
+              <span class="dropzone-icon">🤳</span>
+              <span><b>Tap to add a selfie</b><br><small>camera or gallery · face clear and well-lit</small></span>
+            </label>
+            <div class="verify-preview hidden" id="selfiePreview"></div>
+          </div>
+        </div>
+        <button class="btn btn-accent btn-lg btn-block" id="verifyBtn" type="submit">Send for admin approval →</button>
+        <p class="form-msg" id="verifyMsg" role="status"></p>
+        <p class="hint">🔒 Your ID front, ID back and selfie stay private — only the KEDRE TECH admin sees them for verification.</p>
+      </form>
+    </div>
+
+    <p class="verified-chip hidden" id="sellVerifiedChip">✓ Verified Seller — ID checked by admin</p>
+    <form class="sell-grid hidden" id="sellForm">
+      <div class="sell-fields">
+        <label><span data-i18n="s_title">Listing title *</span><input id="sTitle" required maxlength="100" placeholder="e.g. Flutter Food Delivery App / WordPress Booking Plugin"></label>
+        <div class="two">
+          <label><span data-i18n="s_category">Category *</span>
+            <select id="sCat">
+              <option>Website Code</option><option>Mobile Apps</option><option>Plugins</option>
+              <option>Software &amp; Tools</option><option>Scripts &amp; Bots</option>
+              <option>UI Kits &amp; Templates</option>
+            </select>
+          </label>
+          <label><span data-i18n="s_price">Your price (USD) *</span>
+            <input id="sPrice" type="number" min="1" max="9999" step="1" required placeholder="e.g. 19">
+          </label>
+        </div>
+        <div class="two">
+          <label><span data-i18n="s_name">Your name *</span><input id="sSeller" required maxlength="60" placeholder="e.g. Kedre"></label>
+          <label><span data-i18n="s_contact">Contact *</span><input id="sContact" required maxlength="80" placeholder="@telegram or phone"></label>
+        </div>
+        <label><span data-i18n="s_desc">Short description</span><textarea id="sDesc" maxlength="500" rows="3" placeholder="What is it — website, mobile app, plugin, software? What's inside the ZIP?"></textarea></label>
+        <div class="pay-fields">
+          <p class="pay-fields-title" data-i18n="pay_title">💳 How buyers pay you *</p>
+          <div class="two">
+            <label><span data-i18n="pay_method">Payment method *</span>
+              <select id="sPayMethod">
+                <option value="Telebirr">📱 Telebirr</option>
+                <option value="CBE">🏦 CBE</option>
+                <option value="USDT">💵 USDT (TRC20)</option>
+              </select>
+            </label>
+            <label><span data-i18n="pay_account">Account / wallet address *</span>
+              <input id="sPayAccount" required maxlength="64" placeholder="e.g. 0911 234 567">
+            </label>
+          </div>
+          <label><span data-i18n="pay_name">Account holder name *</span>
+            <input id="sPayName" required maxlength="60" placeholder="Name buyers see when paying">
+          </label>
+          <p class="hint">Buyers pay this account directly, then send you the screenshot. CodeMen never touches your money.</p>
+        </div>
+        <button class="btn btn-accent btn-lg btn-block" id="publishBtn" type="submit" data-i18n="publish_btn">Publish my listing →</button>
+        <p class="form-msg" id="sellMsg" role="status"></p>
+      </div>
+      <div class="sell-uploads">
+        <div class="upload-box">
+          <p class="upload-title"><span data-i18n="shots_title">🖼 Screenshots *</span> <span class="opt" data-i18n="shots_opt">(1–5 · first one is the cover)</span></p>
+          <label class="dropzone" id="shotDrop">
+            <input id="sShots" type="file" accept="image/*" multiple hidden>
+            <span class="dropzone-icon">🖼</span>
+            <span><b>Tap to add screenshots</b><br><small>or drag &amp; drop · up to 5 images</small></span>
+          </label>
+          <div class="shot-previews" id="shotPreviews"></div>
+          <p class="hint" id="shotHint">Show buyers exactly what they get — home page, dashboard, mobile view…</p>
+        </div>
+        <div class="upload-box">
+          <p class="upload-title"><span data-i18n="zip_title">📦 Code ZIP *</span> <span class="opt" data-i18n="zip_opt">(one .zip · max 30MB)</span></p>
+          <label class="dropzone" id="zipDrop">
+            <input id="sZipFile" type="file" accept=".zip,application/zip" hidden>
+            <span class="dropzone-icon">📦</span>
+            <span><b>Tap to add your code ZIP</b><br><small>any code, software, plugin or mobile app</small></span>
+          </label>
+          <p class="code-file-name hidden" id="zipFileName"></p>
+          <div class="zip-progress hidden" id="zipProgress">
+            <div class="zip-bar"><i id="zipBarFill"></i></div>
+            <p class="hint" id="zipProgressText">Uploading ZIP… 0%</p>
+          </div>
+          <p class="hint">Code ZIP — any code, software, plugin or mobile app, max 30MB. Buyer downloads after you approve payment.</p>
+        </div>
+      </div>
+    </form>
+  </section>
+
+  <!-- MY LISTINGS (signed-in sellers) -->
+  <section class="wrap section hidden" id="myListings">
+    <p class="eyebrow" data-i18n="shop_eyebrow">Your shop</p>
+    <h2 data-i18n="my_listings_h2">My listings</h2>
+    <p class="sec-sub">Listings you published. Buyers pay your account directly.</p>
+    <div class="my-grid" id="myGrid"></div>
+    <p class="empty hidden" id="myEmpty">You have not published anything yet — <a href="/sell">sell your first code</a>.</p>
+  </section>
+
+  <!-- SELLER VERIFICATION QUEUE (admin only) -->
+  <section class="wrap section hidden" id="adminVerify">
+    <p class="eyebrow">Admin</p>
+    <h2>🪪 Seller verification requests</h2>
+    <p class="sec-sub">Check the ID card front and back match the selfie, then approve. Approved sellers get the ✓ Verified Seller badge and can publish. Tap a photo to enlarge it.</p>
+    <div class="my-grid" id="verifyQueue"></div>
+    <p class="empty hidden" id="verifyQueueEmpty">No verification requests yet. When a seller uploads ID front + back + selfie, it appears here for approval.</p>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <div class="foot-brand">
+      <span class="brand-name">Code<em>Men</em></span>
+      <p>Buy &amp; sell code &amp; software — websites, mobile apps, plugins &amp; tools, delivered as ZIP.</p>
+      <p class="am" lang="am">የኮድ እና ሶፍትዌር ገበያ — ከመግዛትዎ በፊት screenshots ይመልከቱ</p>
+    </div>
+    <div>
+      <b>Marketplace</b>
+      <a href="/market">Browse code</a>
+      <a href="/sell">Sell your code</a>
+      <a href="/help">How it works</a>
+      <a href="/profile" id="profileLink" data-i18n="profile_link">👤 Profile</a>
+      <a href="#" id="installAppLink">📱 Install app</a>
+    </div>
+    <div>
+      <b>KEDRE TECH</b>
+      <a href="https://kedre.tech" target="_blank" rel="noopener">kedre.tech</a>
+      <a href="https://t.me/kedres" target="_blank" rel="noopener">Telegram @kedres</a>
+      <a href="mailto:kedretech@gmail.com">kedretech@gmail.com</a>
+      <span>📞 0982923434</span>
+    </div>
+  </div>
+  <p class="copy">© 2026 CodeMen • by KEDRE TECH — Turning Ideas Into Digital Solutions</p>
+</footer>
+
+<!-- IMAGE MODAL (admin verification photo enlarge) -->
+<div class="modal hidden" id="imageModal" role="dialog" aria-modal="true" aria-label="Verification photo">
+  <div class="modal-card small-card image-card">
+    <button class="modal-x" id="imageClose" type="button" aria-label="Close">✕</button>
+    <h3 id="imageTitle">Photo</h3>
+    <img id="imageFull" alt="Verification photo">
+  </div>
+</div>
+
+<div class="toast hidden" id="toast" role="status"></div>
+<div class="toast-top hidden" id="toastTop" role="alert"></div>
+
+<!-- INSTALL APP BANNER (PWA — bottom sheet on phone) -->
+<div class="install-banner hidden" id="installBanner" role="dialog" aria-label="Install CodeMen app">
+  <img class="install-icon" src="/api/icon?s=192" alt="" width="54" height="54">
+  <div class="install-copy">
+    <b>Install CodeMen app</b>
+    <span id="installText">Faster, notifications with sound, works offline.</span>
+  </div>
+  <span class="install-actions">
+    <button class="btn btn-accent btn-sm" id="installBtn" type="button">Install</button>
+    <button class="btn btn-ghost btn-sm" id="installLater" type="button">Later</button>
+  </span>
+</div>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="app.js"></script>
+</body>
+</html>
