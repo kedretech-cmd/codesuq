@@ -234,7 +234,7 @@
   let listings = [];        // from API / seed
   let localListings = [];   // seller's own, saved on this device (DB-down fallback)
   try { localListings = JSON.parse(localStorage.getItem("codemen_my") || "[]"); } catch (e) { localListings = []; }
-  let activeCat = "all", activeSort = "popular", query = "";
+  let activeCat = "all", activeSort = "newest", query = "";
   try {
     const catParam = new URLSearchParams(window.location.search).get("cat");
     if (catParam) activeCat = catParam;
