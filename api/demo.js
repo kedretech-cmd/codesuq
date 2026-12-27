@@ -29,7 +29,7 @@ async function handleDemo(req, res) {
     if (sql) {
       await ensureSchema(sql);
       const rows = await sql`
-        SELECT id, title, html, css, js FROM listings WHERE id = ${id}`;
+        SELECT id, title, html, css, js FROM listings WHERE id = ${id} AND deleted_at IS NULL`;
       listing = rows[0] || null;
     } else {
       listing = SEED.find((l) => Number(l.id) === id) || null;
