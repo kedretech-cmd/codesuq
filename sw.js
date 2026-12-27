@@ -11,12 +11,12 @@
    Served with Cache-Control: no-cache (vercel.json) so updates to
    this file land immediately. Bump CACHE_VERSION on shell changes. */
 
-const CACHE_VERSION = "codemen-v11";
+const CACHE_VERSION = "codemen-v13";
 const SHELL_CACHE = CACHE_VERSION + "-shell";
 const RUNTIME_CACHE = CACHE_VERSION + "-runtime";
 const APP_SHELL = ["/", "/index.html", "/market.html", "/sell.html",
   "/orders.html", "/profile.html", "/help.html",
-  "/styles.css", "/app.js", "/manifest.json", "/icon.svg"];
+  "/styles.css", "/lang.js", "/app.js", "/manifest.json", "/icon.svg"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
