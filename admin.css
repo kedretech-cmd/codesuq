@@ -203,6 +203,11 @@ input:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:tran
 .pill.approved{color:var(--accent);border-color:rgba(182,243,74,.45);background:rgba(182,243,74,.08)}
 .pill.rejected{color:var(--red);border-color:rgba(255,107,94,.45);background:rgba(255,107,94,.08)}
 .pill.verified{color:var(--accent);border-color:rgba(182,243,74,.45);background:rgba(182,243,74,.08)}
+.pill.pinned{color:var(--accent-ink,#141a05);border-color:var(--accent);background:var(--accent)}
+.row-actions{display:flex;gap:8px;flex-wrap:wrap}
+.act.pin{color:var(--accent);border-color:rgba(182,243,74,.5)}
+.act.pin:hover{background:rgba(182,243,74,.1)}
+.act.pin-on{background:var(--accent);color:var(--accent-ink,#141a05);border-color:var(--accent)}
 .mono{font-family:"JetBrains Mono",monospace;font-size:13px}
 
 /* ---------- toolbar / chips ---------- */

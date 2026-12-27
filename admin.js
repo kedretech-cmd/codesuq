@@ -609,6 +609,7 @@
       rows.map(function (l) {
         return "<tr>" +
           '<td data-label="Listing"><div class="cell-main"><b>' + esc(l.title) +
+            (l.pinned ? ' <span class="pill pinned">📌 Pinned</span>' : "") +
             "</b><small>" + esc(l.category) + "</small></div></td>" +
           '<td data-label="Seller"><div class="cell-main"><b>' +
             esc(l.seller_name || "KEDRE TECH") +
@@ -622,11 +623,30 @@
               '<small style="color:var(--faint)">' + fmtSize(l.zip_size) + "</small>"
             : '<span style="color:var(--faint)">demo / legacy</span>') + "</td>" +
           '<td data-label="Published">' + when(l.created_at) + "</td>" +
-          '<td data-label="Actions"><button class="act no" data-listing-delete="' +
-            l.id + '">🗑 Delete</button></td></tr>';
+          '<td data-label="Actions"><div class="row-actions">' +
+            (l.pinned
+              ? '<button class="act pin-on" data-listing-pin="' + l.id + '" data-pin="0">📌 Unpin</button>'
+              : '<button class="act pin" data-listing-pin="' + l.id + '" data-pin="1">📌 Pin</button>') +
+            '<button class="act no" data-listing-delete="' + l.id + '">🗑 Delete</button>' +
+            "</div></td></tr>";
       }).join("") +
       "</tbody></table></div>";
 
+    $$("[data-listing-pin]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var id = Number(btn.dataset.listingPin);
+        var pin = btn.dataset.pin === "1";
+        btn.disabled = true;
+        api("/api/admin", { method: "POST",
+            body: { action: pin ? "pin" : "unpin", id: id } })
+          .then(function () {
+            toast(pin ? "📌 Listing pinned on top." : "Listing unpinned.", "ok");
+            state.listings = null;
+            loadView("listings", true);
+          })
+          .catch(function (e) { btn.disabled = false; handleApiError(e, "Pin failed"); });
+      });
+    });
     $$("[data-listing-delete]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         var id = Number(btn.dataset.listingDelete);

@@ -113,6 +113,10 @@ select:focus,input:focus,textarea:focus{border-color:var(--accent-text);box-shad
 .badge{position:absolute;top:12px;left:12px;background:rgba(10,12,14,.85);color:#fff;
   font-size:11.5px;font-weight:700;letter-spacing:.05em;padding:5px 11px;border-radius:999px;backdrop-filter:blur(6px)}
 .badge.new{background:var(--accent);color:var(--accent-ink)}
+/* Paid pin badge: lime, top-left; category badge drops below it.
+   Image-count badge is bottom-right, never covered. */
+.badge.pinned-badge{background:var(--accent);color:var(--accent-ink);z-index:2}
+.badge.below-pin{top:46px}
 .demo-tag{position:absolute;bottom:12px;right:12px;background:rgba(10,12,14,.85);color:#b6f34a;
   font:600 11.5px var(--mono);padding:5px 11px;border-radius:999px;opacity:0;transition:.2s}
 .card:hover .demo-tag{opacity:1}
