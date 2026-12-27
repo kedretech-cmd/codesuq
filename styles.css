@@ -728,3 +728,10 @@ html[data-theme="light"] .drawer{background:#ffffff}
   .auth-area{flex-shrink:0}
   .hamburger{flex-shrink:0}
 }
+
+/* Small green verified check beside a verified seller's name */
+.verified-check{display:inline-flex;align-items:center;justify-content:center;flex:none;
+  width:16px;height:16px;margin-left:2px;border-radius:50%;background:#22c55e;color:#fff;
+  font-size:10px;font-weight:900;line-height:1;vertical-align:-2px;white-space:nowrap}
+.profile-id h3 .verified-check{width:19px;height:19px;font-size:12px;vertical-align:-3px}
+.drawer-user b .verified-check{vertical-align:-2px}

@@ -25,6 +25,8 @@ function publicOrder(r) {
     listing_title: r.listing_title || null,
     price_usd: r.price_usd == null ? null : Number(r.price_usd),
     seller_name: r.seller_name || null,
+    seller_verified: r.seller_verified == null ? null : !!r.seller_verified,
+    buyer_verified: r.buyer_verified == null ? null : !!r.buyer_verified,
     seller_user_id: r.seller_user_id == null ? null : Number(r.seller_user_id),
     buyer_name: r.buyer_name || null,
     buyer_phone: r.buyer_phone || null,
@@ -150,8 +152,12 @@ async function listOrders(sql, req, res, user) {
     const rows = await sql`
       SELECT o.id, o.listing_id, o.seller_user_id, o.buyer_name, o.buyer_phone,
         o.message, o.status, o.created_at,
-        l.title AS listing_title, l.price_usd, l.seller_name
+        l.title AS listing_title, l.price_usd, l.seller_name,
+        (o.seller_user_id IS NULL OR COALESCE(su.is_verified_seller, false)) AS seller_verified,
+        COALESCE(bu.is_verified_seller, false) AS buyer_verified
       FROM orders o LEFT JOIN listings l ON l.id = o.listing_id
+      LEFT JOIN users su ON su.id = o.seller_user_id
+      LEFT JOIN users bu ON bu.id = o.buyer_user_id
       WHERE o.buyer_user_id = ${user.id}
       ORDER BY o.created_at DESC, o.id DESC
       LIMIT 100`;
@@ -162,8 +168,12 @@ async function listOrders(sql, req, res, user) {
     const rows = await sql`
       SELECT o.id, o.listing_id, o.seller_user_id, o.buyer_name, o.buyer_phone,
         o.message, o.status, o.created_at,
-        l.title AS listing_title, l.price_usd, l.seller_name
+        l.title AS listing_title, l.price_usd, l.seller_name,
+        (o.seller_user_id IS NULL OR COALESCE(su.is_verified_seller, false)) AS seller_verified,
+        COALESCE(bu.is_verified_seller, false) AS buyer_verified
       FROM orders o LEFT JOIN listings l ON l.id = o.listing_id
+      LEFT JOIN users su ON su.id = o.seller_user_id
+      LEFT JOIN users bu ON bu.id = o.buyer_user_id
       WHERE o.seller_user_id = ${user.id}
          OR (${admin} AND o.seller_user_id IS NULL)
       ORDER BY o.created_at DESC, o.id DESC
