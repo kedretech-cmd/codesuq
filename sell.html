@@ -205,6 +205,7 @@ document.querySelector('meta[name="theme-color"]').content="#f6f7f4";}}catch(e){
     <p class="verified-chip hidden" id="sellVerifiedChip">✓ Verified Seller — ID checked by admin</p>
     <form class="sell-grid hidden" id="sellForm">
       <div class="sell-fields">
+        <p class="edit-banner hidden" id="editBanner" role="status"></p>
         <label><span data-i18n="s_title">Listing title *</span><input id="sTitle" required maxlength="100" placeholder="e.g. Flutter Food Delivery App / WordPress Booking Plugin"></label>
         <div class="two">
           <label><span data-i18n="s_category">Category *</span>
@@ -243,6 +244,7 @@ document.querySelector('meta[name="theme-color"]').content="#f6f7f4";}}catch(e){
           <p class="hint">Buyers pay this account directly, then send you the screenshot. CodeMen never touches your money.</p>
         </div>
         <button class="btn btn-accent btn-lg btn-block" id="publishBtn" type="submit" data-i18n="publish_btn">Publish my listing →</button>
+        <button class="btn btn-ghost btn-lg btn-block hidden" id="cancelEditBtn" type="button" data-i18n="cancel_edit">Cancel edit</button>
         <p class="form-msg" id="sellMsg" role="status"></p>
       </div>
       <div class="sell-uploads">
@@ -319,6 +321,18 @@ document.querySelector('meta[name="theme-color"]').content="#f6f7f4";}}catch(e){
   </div>
   <p class="copy">© 2026 CodeMen • by KEDRE TECH — Turning Ideas Into Digital Solutions</p>
 </footer>
+
+<!-- DELETE LISTING WARNING MODAL -->
+<div class="modal hidden" id="deleteModal" role="alertdialog" aria-modal="true" aria-labelledby="deleteTitle">
+  <div class="modal-card small-card delete-card">
+    <button class="modal-x" id="deleteClose" type="button" aria-label="Close">✕</button>
+    <h3 id="deleteTitle">Are you sure you want to delete this listing?</h3>
+    <div class="delete-actions">
+      <button class="btn btn-ghost" id="deleteCancelBtn" type="button">Cancel</button>
+      <button class="btn btn-danger-solid" id="deleteConfirmBtn" type="button">Delete</button>
+    </div>
+  </div>
+</div>
 
 <!-- IMAGE MODAL (admin verification photo enlarge) -->
 <div class="modal hidden" id="imageModal" role="dialog" aria-modal="true" aria-label="Verification photo">
