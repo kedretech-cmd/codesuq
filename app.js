@@ -280,13 +280,7 @@
      center with the name text. Name stays escaped by callers. */
   const VERIFIED_SEAL_SVG =
     '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
-    '<path fill="#1d9bf0" d="M9.49 2.63 Q12.00 0.60 14.48 2.73 Q17.70 2.13 18.79 5.21 ' +
-    'Q21.87 6.30 21.27 9.52 Q23.40 12.00 21.27 14.48 Q21.87 17.70 18.79 18.79 ' +
-    'Q17.70 21.87 14.48 21.27 Q12.00 23.40 9.52 21.27 Q6.30 21.87 5.21 18.79 ' +
-    'Q2.13 17.70 2.73 14.48 Q0.60 12.00 2.73 9.52 Q2.13 6.30 5.21 5.21 ' +
-    'Q6.30 2.13 9.52 2.73 Z"/>' +
-    '<path fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" ' +
-    'stroke-linejoin="round" d="M8.3 12.4 L11.1 15.2 L15.9 9.2"/></svg>';
+    '<path fill="#1d9bf0" d="M22.25 12c0-1.43-.88-2.67-2.19-3.34.46-1.39.2-2.9-.81-3.91s-2.52-1.27-3.91-.81c-.66-1.31-1.91-2.19-3.34-2.19s-2.67.88-3.33 2.19c-1.4-.46-2.91-.2-3.92.81s-1.27 2.52-.8 3.91c-1.31.67-2.2 1.91-2.2 3.34s.89 2.67 2.2 3.34c-.47 1.39-.21 2.9.8 3.91s2.52 1.27 3.91.81c.67 1.31 1.91 2.19 3.34 2.19s2.68-.88 3.34-2.19c1.39.46 2.9.2 3.91-.81s1.27-2.52.81-3.91c1.31-.67 2.19-1.91 2.19-3.34zm-11.71 4.2L6.8 12.46l1.41-1.42 2.26 2.26 4.8-5.23 1.47 1.36-6.2 6.77z"/></svg>';
   const verifiedCheck = (verified) => verified
     ? ' <span class="verified-check" role="img" aria-label="Verified Seller" title="Verified Seller">' +
       VERIFIED_SEAL_SVG + "</span>"
