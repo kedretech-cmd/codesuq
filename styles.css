@@ -566,10 +566,19 @@ footer{border-top:1px solid var(--line);margin-top:90px;background:var(--bg2)}
 .profile-verify-action{margin-top:14px}
 .profile-card .verify-rejected{margin-top:14px}
 .profile-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:16px}
-.profile-stat{background:var(--card);border:1px solid var(--line);border-radius:var(--radius-sm);
-  padding:18px 14px;text-align:center}
+.profile-stat{position:relative;display:block;background:var(--card);border:1px solid var(--line);border-radius:var(--radius-sm);
+  padding:18px 14px;text-align:center;color:inherit;text-decoration:none;cursor:pointer;
+  -webkit-tap-highlight-color:transparent;transition:transform .15s,border-color .15s,background .15s}
+.profile-stat:hover{transform:translateY(-2px);border-color:var(--accent)}
+.profile-stat:active{transform:scale(.98)}
+.profile-stat:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .profile-stat b{display:block;font:800 30px var(--display);color:var(--accent-text);line-height:1.1}
 .profile-stat span{color:var(--muted);font-size:13.5px}
+.profile-stat .profile-stat-go{position:absolute;top:8px;right:12px;font-size:20px;font-weight:700;
+  line-height:1;transition:transform .15s,color .15s}
+.profile-stat:hover .profile-stat-go,.profile-stat:active .profile-stat-go{color:var(--accent-text);transform:translateX(2px)}
+/* deep-link targets from profile stat cards: clear the sticky topbar */
+#my-listings,#purchases,#to-approve{scroll-margin-top:84px}
 .profile-grid{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:22px;align-items:start}
 .profile-box{display:flex;flex-direction:column;gap:15px;background:var(--card);
   border:1px solid var(--line);border-radius:var(--radius);padding:26px;min-width:0}
