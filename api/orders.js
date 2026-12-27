@@ -49,7 +49,7 @@ async function createOrder(sql, req, res, user) {
   if (message.length > 500) return fail(res, 400, "Message must be 500 characters or less.");
 
   const found = await sql`
-    SELECT id, user_id, title, price_usd, seller_name FROM listings WHERE id = ${listingId}`;
+    SELECT id, user_id, title, price_usd, seller_name FROM listings WHERE id = ${listingId} AND deleted_at IS NULL`;
   if (!found.length) return fail(res, 404, "That listing no longer exists.");
   const listing = found[0];
   if (listing.user_id != null && Number(listing.user_id) === user.id)

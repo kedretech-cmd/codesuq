@@ -85,7 +85,7 @@ async function viewStats(sql, res) {
         SELECT
           (SELECT COUNT(*)::int FROM users) AS users,
           (SELECT COUNT(*)::int FROM users WHERE is_verified_seller) AS verified_sellers,
-          (SELECT COUNT(*)::int FROM listings) AS listings,
+          (SELECT COUNT(*)::int FROM listings WHERE deleted_at IS NULL) AS listings,
           (SELECT COUNT(*)::int FROM orders) AS orders_total,
           (SELECT COUNT(*)::int FROM orders WHERE status = 'pending') AS orders_pending,
           (SELECT COUNT(*)::int FROM orders WHERE status = 'approved') AS orders_approved,
@@ -106,7 +106,7 @@ async function viewStats(sql, res) {
         GROUP BY d.day ORDER BY d.day`,
       sql`/*admin:categories*/
         SELECT category, COUNT(*)::int AS n
-        FROM listings GROUP BY category ORDER BY n DESC, category`,
+        FROM listings WHERE deleted_at IS NULL GROUP BY category ORDER BY n DESC, category`,
       sql`/*admin:recent_orders*/
         SELECT o.id, o.listing_id, o.buyer_name, o.buyer_phone, o.message,
                o.status, o.created_at,
@@ -193,6 +193,7 @@ async function viewListings(sql, res) {
            u.email AS seller_email, u.is_verified_seller AS seller_verified
     FROM listings l
     LEFT JOIN users u ON u.id = l.user_id
+    WHERE l.deleted_at IS NULL
     ORDER BY l.pinned DESC, l.created_at DESC, l.id DESC LIMIT 100`;
   return res.status(200).json({
     listings: rows.map((r) => ({
@@ -216,7 +217,7 @@ async function viewUsers(sql, res) {
   const rows = await sql`/*admin:users*/
     SELECT u.id, u.name, u.email, u.picture, u.is_verified_seller,
            u.created_at,
-           (SELECT COUNT(*)::int FROM listings l WHERE l.user_id = u.id) AS listings_count,
+           (SELECT COUNT(*)::int FROM listings l WHERE l.user_id = u.id AND l.deleted_at IS NULL) AS listings_count,
            (SELECT COUNT(*)::int FROM orders o WHERE o.buyer_user_id = u.id) AS orders_count
     FROM users u
     ORDER BY u.created_at DESC, u.id DESC LIMIT 100`;
@@ -279,8 +280,10 @@ async function decideOrder(sql, res, body) {
 async function deleteListing(sql, res, body) {
   const listingId = intId(body.listing_id);
   if (!listingId) return fail(res, 400, "A valid listing_id is required.");
+  /* Soft delete: row + ZIP stay so approved buyers keep downloads. */
   const deleted = await sql`/*admin:delete_listing*/
-    DELETE FROM listings WHERE id = ${listingId} RETURNING id`;
+    UPDATE listings SET deleted_at = now()
+    WHERE id = ${listingId} AND deleted_at IS NULL RETURNING id`;
   if (!deleted.length) return fail(res, 404, "That listing no longer exists.");
   return res.status(200).json({ ok: true, listing_id: listingId });
 }
@@ -294,7 +297,7 @@ async function setPinned(sql, res, body) {
   const pinned = body.action === "pin";
   const updated = await sql`/*admin:set_pinned*/
     UPDATE listings SET pinned = ${pinned}
-    WHERE id = ${listingId}
+    WHERE id = ${listingId} AND deleted_at IS NULL
     RETURNING id, title, user_id, pinned`;
   if (!updated.length) return fail(res, 404, "That listing no longer exists.");
   const row = updated[0];

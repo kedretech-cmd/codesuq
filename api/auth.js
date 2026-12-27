@@ -96,7 +96,7 @@ async function profilePayload(sql, user) {
   const admin = isAdmin(me);
   const crows = await sql`
     SELECT
-      (SELECT COUNT(*)::int FROM listings WHERE user_id = ${user.id}) AS listings,
+      (SELECT COUNT(*)::int FROM listings WHERE user_id = ${user.id} AND deleted_at IS NULL) AS listings,
       (SELECT COUNT(*)::int FROM orders
         WHERE status = 'pending'
           AND (seller_user_id = ${user.id}
