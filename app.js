@@ -57,11 +57,19 @@
      localStorage codemen_lang; switching is instant, no reload. */
   const I18N = {
     en: {
-      nav_market: "Marketplace", nav_how: "How it works",
+      nav_home: "Home", nav_market: "Marketplace", nav_sell: "Sell",
+      nav_orders: "Orders", nav_help: "Help", nav_profile: "Profile",
+      nav_settings: "Settings", nav_admin: "Admin dashboard", nav_how: "How it works",
+      latest_eyebrow: "Latest", latest_h2: "Fresh in the marketplace",
+      see_all: "See all →", see_all_market: "See all listings →",
+      stat_live: "listings live now", how_full: "Full guide + questions →",
+      cta_h2: "Have code sitting on your laptop?",
+      cta_p: "Sell it on CodeMen — any website, mobile app, plugin or software as one ZIP. You set the price, buyers pay your account.",
+      cta_btn: "Start selling →", orders_gate_h2: "Your orders & downloads",
       sell_btn: "+ Sell", sell_your_code: " your code", sign_out: "Sign out",
       hero_pill: "Code & software marketplace — buy & sell",
       hero_h1: 'Buy &amp; sell<br>code &amp; software.<br><span class="accent">One marketplace.</span>',
-      browse_btn: "Browse code ↓", sell_yours_btn: "Sell yours — set your price",
+      browse_btn: "Browse code →", sell_yours_btn: "Sell yours — set your price",
       market_eyebrow: "Marketplace", market_h2: "Fresh code & software, ready to ship",
       how_eyebrow: "How it works", how_h2: "Screenshots first. Pay second. Ship today.",
       sell_eyebrow: "Sell on CodeMen", sell_h2: "Your code. Your price.",
@@ -112,11 +120,19 @@
       signin_first: "Continue with Google first"
     },
     am: {
-      nav_market: "ገበያ", nav_how: "እንዴት ይሠራል",
+      nav_home: "መነሻ", nav_market: "ገበያ", nav_sell: "ሽጥ",
+      nav_orders: "ትዕዛዞች", nav_help: "እርዳታ", nav_profile: "ፕሮፋይል",
+      nav_settings: "ቅንብሮች", nav_admin: "የAdmin ዳሽቦርድ", nav_how: "እንዴት ይሠራል",
+      latest_eyebrow: "አዳዲስ", latest_h2: "በገበያው ውስጥ አዳዲስ",
+      see_all: "ሁሉንም ይመልከቱ →", see_all_market: "ሁሉንም ዝርዝሮች ይመልከቱ →",
+      stat_live: "ዝርዝሮች አሁን live ናቸው", how_full: "ሙሉ መመሪያ + ጥያቄዎች →",
+      cta_h2: "በላፕቶፕዎ ላይ ኮድ ተቀምጧል?",
+      cta_p: "በCodeMen ይሽጡት — ማንኛውንም ዌብሳይት፣ ሞባይል አፕ፣ ፕለጊን ወይም ሶፍትዌር በአንድ ZIP። ዋጋውን እርስዎ ያስቀምጣሉ፣ ገዢዎች ወደ አካውንትዎ ይከፍላሉ።",
+      cta_btn: "መሸጥ ጀምር →", orders_gate_h2: "ትዕዛዞችዎ እና ማውረጃዎችዎ",
       sell_btn: "+ ሽጥ", sell_your_code: " ኮድዎን", sign_out: "ውጣ",
       hero_pill: "የኮድ እና ሶፍትዌር ገበያ — ይግዙ እና ይሽጡ",
       hero_h1: 'ኮድ እና ሶፍትዌር<br>ይግዙ እና ይሽጡ።<br><span class="accent">አንድ ገበያ።</span>',
-      browse_btn: "ኮድ ይመልከቱ ↓", sell_yours_btn: "የእርስዎን ይሽጡ — ዋጋዎን ያስቀምጡ",
+      browse_btn: "ኮድ ይመልከቱ →", sell_yours_btn: "የእርስዎን ይሽጡ — ዋጋዎን ያስቀምጡ",
       market_eyebrow: "ገበያ", market_h2: "አዳዲስ ኮድ እና ሶፍትዌር፣ ዝግጁ ናቸው",
       how_eyebrow: "እንዴት ይሠራል", how_h2: "መጀመሪያ screenshots። ከዛ ክፍያ። ዛሬውኑ ይጀምሩ።",
       sell_eyebrow: "በCodeMen ይሽጡ", sell_h2: "ኮድዎ። ዋጋዎ።",
@@ -180,6 +196,8 @@
     });
     const sel = document.querySelector("#langSelect");
     if (sel) sel.value = lang;
+    const dsel = document.querySelector("#drawerLang");
+    if (dsel) dsel.value = lang;
     if (typeof renderProfile === "function") renderProfile();
   }
   /* Theme: head inline script already applied stored/OS choice
@@ -193,6 +211,8 @@
     if (meta) meta.content = theme === "light" ? "#f6f7f4" : "#0a0c0e";
     const sel = document.querySelector("#themeSelect");
     if (sel) sel.value = theme;
+    const dsel = document.querySelector("#drawerTheme");
+    if (dsel) dsel.value = theme;
     if (persist) {
       try { localStorage.setItem("codemen_theme", theme); } catch (e) {}
     }
@@ -204,12 +224,21 @@
   }
 
   const $ = (s) => document.querySelector(s);
-  const grid = $("#grid");
+  /* Multi-page guards: elements exist only on their own page, so every
+     access goes through on()/tog() or an existence check. */
+  const on = (sel, ev, fn) => { const el = $(sel); if (el) el.addEventListener(ev, fn); };
+  const tog = (sel, hideIt) => { const el = $(sel); if (el) el.classList.toggle("hidden", !!hideIt); };
+  const PAGE = (document.body && document.body.dataset.page) || "home";
+  const grid = $("#grid"); /* home (latest 6) + market only */
 
   let listings = [];        // from API / seed
   let localListings = [];   // seller's own, saved on this device (DB-down fallback)
   try { localListings = JSON.parse(localStorage.getItem("codemen_my") || "[]"); } catch (e) { localListings = []; }
   let activeCat = "all", activeSort = "popular", query = "";
+  try {
+    const catParam = new URLSearchParams(window.location.search).get("cat");
+    if (catParam) activeCat = catParam;
+  } catch (e) {}
   let current = null, buyListing = null;
   let dbMode = false;       // true when listings came from the database API
   let myPurchases = [], sellerOrders = [];
@@ -314,7 +343,7 @@
         saveSession(data.token, data.user);
         toast("👋 Welcome, " + (data.user.name || "seller") + "!");
         render(); renderMyListings(); loadOrders(); loadNotifications(); loadVerify();
-        if (buyListing && !$("#buyModal").classList.contains("hidden")) openBuy(buyListing);
+        if (buyListing && $("#buyModal") && !$("#buyModal").classList.contains("hidden")) openBuy(buyListing);
       } else if (r.status === 503) {
         toast("Sign-in opens soon — almost there");
       } else {
@@ -326,16 +355,14 @@
   }
 
   function initGoogle() {
+    const googleBtns = ["#googleBtn", "#googleBtnSell", "#googleBtnBuy",
+      "#googleBtnOrders", "#googleBtnProfile"];
+    const soonNotes = ["#authSoon", "#authSoonSell", "#authSoonBuy",
+      "#authSoonOrders", "#authSoonProfile"];
     if (!GOOGLE_CLIENT_ID) {
       /* No client ID yet: show the "opens soon" note, hide empty buttons. */
-      $("#googleBtn").classList.add("hidden");
-      $("#googleBtnSell").classList.add("hidden");
-      $("#googleBtnBuy").classList.add("hidden");
-      if (!signedIn()) {
-        $("#authSoon").classList.remove("hidden");
-        $("#authSoonSell").classList.remove("hidden");
-        $("#authSoonBuy").classList.remove("hidden");
-      }
+      googleBtns.forEach((sel) => tog(sel, true));
+      if (!signedIn()) soonNotes.forEach((sel) => tog(sel, false));
       return;
     }
     let tries = 0;
@@ -359,51 +386,68 @@
         const headerOpts = window.innerWidth <= 640
           ? { theme: "filled_black", type: "icon", shape: "circle", size: "large" }
           : opts;
-        google.accounts.id.renderButton($("#googleBtn"), headerOpts);
-        google.accounts.id.renderButton($("#googleBtnSell"), opts);
-        google.accounts.id.renderButton($("#googleBtnBuy"), opts);
+        googleBtns.forEach((sel) => {
+          const el = $(sel);
+          if (el) google.accounts.id.renderButton(el, sel === "#googleBtn" ? headerOpts : opts);
+        });
         renderAuth();
       } else if (tries > 60) {
         clearInterval(wait); /* GSI blocked/offline — page keeps working */
-        if (!signedIn()) {
-          $("#authSoon").classList.remove("hidden");
-          $("#authSoonSell").classList.remove("hidden");
-          $("#authSoonBuy").classList.remove("hidden");
-        }
+        if (!signedIn()) soonNotes.forEach((sel) => tog(sel, false));
       }
     }, 150);
   }
 
   function renderAuth() {
     const inNow = signedIn();
-    $("#googleBtn").classList.toggle("hidden", inNow || !GOOGLE_CLIENT_ID);
-    $("#userChip").classList.toggle("hidden", !inNow);
+    tog("#googleBtn", inNow || !GOOGLE_CLIENT_ID);
+    tog("#userChip", !inNow);
     if (inNow) {
-      $("#authSoon").classList.add("hidden");
-      $("#authSoonSell").classList.add("hidden");
-      $("#authSoonBuy").classList.add("hidden");
-      $("#userName").textContent = currentUser.name || currentUser.email || "";
+      ["#authSoon", "#authSoonSell", "#authSoonBuy", "#authSoonOrders", "#authSoonProfile"]
+        .forEach((sel) => tog(sel, true));
+      const un = $("#userName");
+      if (un) un.textContent = currentUser.name || currentUser.email || "";
       const av = $("#userAvatar");
-      if (currentUser.picture) { av.src = currentUser.picture; av.classList.remove("hidden"); }
-      else av.classList.add("hidden");
-      if (!$("#sSeller").value) $("#sSeller").value = currentUser.name || "";
-      if (!$("#sContact").value && currentUser.contact) $("#sContact").value = currentUser.contact;
-      if (!$("#sPayAccount").value && currentUser.payment_account) $("#sPayAccount").value = currentUser.payment_account;
-      if (currentUser.payment_method) $("#sPayMethod").value = currentUser.payment_method;
-      if (!$("#sPayName").value) $("#sPayName").value = currentUser.payment_name || currentUser.name || "";
-      if (!$("#oName").value) $("#oName").value = currentUser.name || "";
+      if (av) {
+        if (currentUser.picture) { av.src = currentUser.picture; av.classList.remove("hidden"); }
+        else av.classList.add("hidden");
+      }
+      const fillIf = (sel, val) => { const el = $(sel); if (el && val && !el.value) el.value = val; };
+      fillIf("#sSeller", currentUser.name);
+      fillIf("#sContact", currentUser.contact);
+      fillIf("#sPayAccount", currentUser.payment_account);
+      if (currentUser.payment_method && $("#sPayMethod"))
+        $("#sPayMethod").value = currentUser.payment_method;
+      fillIf("#sPayName", currentUser.payment_name || currentUser.name);
+      fillIf("#oName", currentUser.name);
     }
+    /* Drawer identity + admin/sign-out rows */
+    tog("#drawerUser", !inNow);
+    tog("#drawerSignOut", !inNow);
+    tog("#drawerAdmin", !isAdminUser());
+    if (inNow) {
+      const dn = $("#drawerName"), de = $("#drawerEmail"), da = $("#drawerAvatar");
+      if (dn) dn.textContent = currentUser.name || currentUser.email || "";
+      if (de) de.textContent = currentUser.email || "";
+      if (da) {
+        if (currentUser.picture) { da.src = currentUser.picture; da.classList.remove("hidden"); }
+        else da.classList.add("hidden");
+      }
+    }
+    /* Signed-out gates on orders/profile pages */
+    tog("#ordersGate", inNow);
+    tog("#profileGate", inNow);
     /* Sell states: signed out -> Google gate; signed in + unverified ->
        ID verification panel; verified/admin (or no-DB fallback) -> form. */
     renderSellState();
-    $("#profile").classList.toggle("hidden", !inNow);
-    $("#myListings").classList.toggle("hidden", !inNow);
-    $("#myPurchases").classList.toggle("hidden", !inNow);
-    $("#sellerOrders").classList.toggle("hidden", !inNow);
-    $("#adminVerify").classList.toggle("hidden", !isAdminUser());
-    $("#bellBtn").classList.toggle("hidden", !inNow);
+    tog("#profile", !inNow);
+    tog("#myListings", !inNow);
+    tog("#myPurchases", !inNow);
+    tog("#sellerOrders", !inNow);
+    tog("#adminVerify", !isAdminUser());
+    tog("#bellBtn", !inNow);
     if (!inNow) {
-      $("#notifPanel").classList.add("hidden");
+      tog("#notifPanel", true);
       stopNotifPolling();
       notifications = []; unreadCount = 0; lastNotifId = null;
       verifyState = { status: "none", note: "", is_verified_seller: false, dbDown: false };
@@ -417,6 +461,7 @@
   }
 
   function renderSellState() {
+    if (!$("#sellGate")) return; /* sell page only */
     const inNow = signedIn();
     const sell = canSell();
     $("#sellGate").classList.toggle("hidden", inNow);
@@ -460,7 +505,7 @@
       } catch (e) {}
     }
   }
-  $("#signOutBtn").addEventListener("click", signOut);
+  on("#signOutBtn", "click", signOut);
 
   /* Confirm a restored session with the server (expired/revoked -> sign out). */
   async function verifySession() {
@@ -538,7 +583,7 @@
         if (r.ok) { listings = await r.json(); source = "seed"; }
       } catch (e) { /* grid shows empty state */ }
     }
-    if (source === "seed") {
+    if (source === "seed" && $("#dbNote")) {
       const note = $("#dbNote");
       note.textContent = "Showing starter listings — full marketplace publishing opens soon.";
       note.classList.remove("hidden");
@@ -578,6 +623,7 @@
   }
 
   function render() {
+    if (!grid) return; /* home + market only */
     let list = all().filter((l) =>
       (activeCat === "all" || l.category === activeCat) &&
       (!query || (l.title + " " + l.description + " " + l.category + " " + l.seller_name)
@@ -588,9 +634,11 @@
       String(b.created_at || b.id).localeCompare(String(a.created_at || a.id)));
     else list.sort((a, b) => (b.sales || 0) - (a.sales || 0));
 
+    const limit = Number(grid.dataset.limit || 0);
+    if (limit > 0) list = list.slice(0, limit); /* home: latest 6 */
     grid.innerHTML = list.map(cardHTML).join("");
-    $("#emptyMsg").classList.toggle("hidden", list.length > 0);
-    $("#statListings").textContent = all().length;
+    tog("#emptyMsg", list.length > 0);
+    if ($("#statListings")) $("#statListings").textContent = all().length;
 
     grid.querySelectorAll(".card").forEach((card) => {
       const l = all().find((x) => String(x.id) === card.dataset.id);
@@ -606,9 +654,11 @@
     });
   }
 
-  $("#searchInput").addEventListener("input", (e) => { query = e.target.value.trim().toLowerCase(); render(); });
-  $("#sortSelect").addEventListener("change", (e) => { activeSort = e.target.value; render(); });
-  $("#catRow").addEventListener("click", (e) => {
+  on("#searchInput", "input", (e) => { query = e.target.value.trim().toLowerCase(); render(); });
+  on("#sortSelect", "change", (e) => { activeSort = e.target.value; render(); });
+  document.querySelectorAll("#catRow .cat").forEach((c) =>
+    c.classList.toggle("active", c.dataset.cat === activeCat));
+  on("#catRow", "click", (e) => {
     const b = e.target.closest(".cat"); if (!b) return;
     document.querySelectorAll(".cat").forEach((c) => c.classList.remove("active"));
     b.classList.add("active"); activeCat = b.dataset.cat; render();
@@ -616,7 +666,7 @@
 
   /* ---------- my listings ---------- */
   function renderMyListings() {
-    if (!signedIn()) return;
+    if (!signedIn() || !$("#myGrid")) return; /* sell page only */
     const mine = all().filter(isMine);
     $("#myEmpty").classList.toggle("hidden", mine.length > 0);
     $("#myGrid").innerHTML = mine.map((l) =>
@@ -725,8 +775,8 @@
     }
     showDetailDemo(l);
   }
-  $("#detailClose").addEventListener("click", () => hide("#detailModal", "#detailFrame"));
-  $("#dBuy").addEventListener("click", () => { if (current) { hide("#detailModal", "#detailFrame"); openBuy(current); } });
+  on("#detailClose", "click", () => hide("#detailModal", "#detailFrame"));
+  on("#dBuy", "click", () => { if (current) { hide("#detailModal", "#detailFrame"); openBuy(current); } });
 
   /* ---------- buy / order ---------- */
   function payRowHTML(p) {
@@ -779,10 +829,10 @@
     }
     show("#buyModal");
   }
-  $("#buyClose").addEventListener("click", () => hide("#buyModal"));
+  on("#buyClose", "click", () => hide("#buyModal"));
 
   /* tap a payment account -> copy only the number / address (like Applywork) */
-  $("#payRows").addEventListener("click", async (e) => {
+  on("#payRows", "click", async (e) => {
     const row = e.target.closest(".pay-row");
     if (!row) return;
     const value = row.dataset.copy;
@@ -790,7 +840,7 @@
     catch (err) { toast(value); }
   });
 
-  $("#orderForm").addEventListener("submit", async (e) => {
+  on("#orderForm", "submit", async (e) => {
     e.preventDefault();
     if (!buyListing) return;
     const btn = $("#orderBtn");
@@ -862,7 +912,7 @@
   }
 
   function renderOrders() {
-    if (!signedIn()) return;
+    if (!signedIn() || !$("#purchaseGrid")) return; /* orders page only */
     $("#purchaseEmpty").classList.toggle("hidden", myPurchases.length > 0);
     $("#purchaseGrid").innerHTML = myPurchases.map((o) =>
       '<div class="my-card"><div><h3>' + esc(o.listing_title || "Listing") + "</h3>" +
@@ -994,7 +1044,7 @@
       toast("Download started ✓");
     } catch (e) { toast(e.message); }
   }
-  $("#dlCodeFile").addEventListener("click", () => {
+  on("#dlCodeFile", "click", () => {
     if (!codeData) return;
     if (codeData.zip_url) { startZipDownload(codeData); toast("Download started ✓"); }
     else if (codeData.data_base64) { saveCodeFile(codeData); toast("Downloaded ✓"); }
@@ -1010,25 +1060,25 @@
     document.querySelectorAll(".tab[data-ctab]").forEach((x) => x.classList.toggle("active", x === t));
     showCodeTab();
   }));
-  $("#copyCodeTab").addEventListener("click", () => {
+  on("#copyCodeTab", "click", () => {
     if (codeData) copyText(codeData[codeTab] || "", "Copied " + codeTab.toUpperCase() + " code ✓");
   });
-  $("#codeClose").addEventListener("click", () => hide("#codeModal"));
-  $("#dlCombined").addEventListener("click", () => {
+  on("#codeClose", "click", () => hide("#codeModal"));
+  on("#dlCombined", "click", () => {
     if (codeData) { download(slug(codeData.title) + ".html", buildDoc(codeData)); toast("Downloaded ✓"); }
   });
-  $("#dlHtml").addEventListener("click", () => {
+  on("#dlHtml", "click", () => {
     if (codeData) download("index.html", codeData.html || "");
   });
-  $("#dlCss").addEventListener("click", () => {
+  on("#dlCss", "click", () => {
     if (codeData) download("styles.css", codeData.css || "", "text/css");
   });
-  $("#dlJs").addEventListener("click", () => {
+  on("#dlJs", "click", () => {
     if (codeData) download("script.js", codeData.js || "", "text/javascript");
   });
 
   /* ---------- sell: screenshots + code file upload ---------- */
-  $("#sPayMethod").addEventListener("change", (e) => {
+  on("#sPayMethod", "change", (e) => {
     $("#sPayAccount").placeholder = e.target.value === "USDT"
       ? "USDT TRC20 wallet address" : "e.g. 0911 234 567";
   });
@@ -1116,6 +1166,7 @@
 
   function renderShotPreviews() {
     const box = $("#shotPreviews");
+    if (!box) return;
     box.innerHTML = sellImages.map((src, i) =>
       '<div class="shot-preview"><img src="' + src + '" alt="Screenshot ' + (i + 1) + '">' +
       (i === 0 ? '<span class="shot-cover">COVER</span>' : "") +
@@ -1127,6 +1178,7 @@
     }));
   }
   function updateShotHint() {
+    if (!$("#shotHint")) return;
     $("#shotHint").textContent = sellImages.length
       ? sellImages.length + " of 5 screenshots added" +
         (sellImages.length < 5 ? " — you can add " + (5 - sellImages.length) + " more." : " — maximum reached ✓")
@@ -1148,18 +1200,20 @@
       renderShotPreviews(); updateShotHint();
     }
   }
-  $("#sShots").addEventListener("change", (e) => {
+  on("#sShots", "change", (e) => {
     addScreenshots(e.target.files);
     e.target.value = ""; /* allow re-picking the same file */
   });
   const shotDrop = $("#shotDrop");
-  ["dragenter", "dragover"].forEach((ev) => shotDrop.addEventListener(ev, (e) => {
-    e.preventDefault(); shotDrop.classList.add("dragging");
-  }));
-  ["dragleave", "drop"].forEach((ev) => shotDrop.addEventListener(ev, (e) => {
-    e.preventDefault(); shotDrop.classList.remove("dragging");
-  }));
-  shotDrop.addEventListener("drop", (e) => addScreenshots(e.dataTransfer.files));
+  if (shotDrop) {
+    ["dragenter", "dragover"].forEach((ev) => shotDrop.addEventListener(ev, (e) => {
+      e.preventDefault(); shotDrop.classList.add("dragging");
+    }));
+    ["dragleave", "drop"].forEach((ev) => shotDrop.addEventListener(ev, (e) => {
+      e.preventDefault(); shotDrop.classList.remove("dragging");
+    }));
+    shotDrop.addEventListener("drop", (e) => addScreenshots(e.dataTransfer.files));
+  }
 
   /* Delivery ZIP: ONE .zip ≤30MB — any code, software, plugin or
      mobile app code. The File object is kept as-is and uploaded
@@ -1167,11 +1221,12 @@
   const MAX_ZIP_BYTES = 30 * 1024 * 1024;
   function renderZipFile() {
     const el = $("#zipFileName");
+    if (!el) return;
     if (!sellZipFile) { el.classList.add("hidden"); el.innerHTML = ""; return; }
     el.classList.remove("hidden");
     el.innerHTML = "📦 <b>" + esc(sellZipFile.name) + "</b> · " + fmtSize(sellZipFile.size) +
       ' <button class="btn btn-ghost btn-sm" id="zipFileRemove" type="button">✕ Remove</button>';
-    $("#zipFileRemove").addEventListener("click", () => {
+    on("#zipFileRemove", "click", () => {
       sellZipFile = null; sellZipUploaded = null;
       $("#sZipFile").value = ""; renderZipFile();
     });
@@ -1195,22 +1250,25 @@
     renderZipFile();
     setMsg("#sellMsg", "", "");
   }
-  $("#sZipFile").addEventListener("change", (e) => {
+  on("#sZipFile", "change", (e) => {
     pickZipFile(e.target.files && e.target.files[0]);
     e.target.value = ""; /* allow re-picking the same file */
   });
   const zipDrop = $("#zipDrop");
-  ["dragenter", "dragover"].forEach((ev) => zipDrop.addEventListener(ev, (e) => {
-    e.preventDefault(); zipDrop.classList.add("dragging");
-  }));
-  ["dragleave", "drop"].forEach((ev) => zipDrop.addEventListener(ev, (e) => {
-    e.preventDefault(); zipDrop.classList.remove("dragging");
-  }));
-  zipDrop.addEventListener("drop", (e) =>
-    pickZipFile(e.dataTransfer.files && e.dataTransfer.files[0]));
+  if (zipDrop) {
+    ["dragenter", "dragover"].forEach((ev) => zipDrop.addEventListener(ev, (e) => {
+      e.preventDefault(); zipDrop.classList.add("dragging");
+    }));
+    ["dragleave", "drop"].forEach((ev) => zipDrop.addEventListener(ev, (e) => {
+      e.preventDefault(); zipDrop.classList.remove("dragging");
+    }));
+    zipDrop.addEventListener("drop", (e) =>
+      pickZipFile(e.dataTransfer.files && e.dataTransfer.files[0]));
+  }
 
   function setZipProgress(pct, label) {
     const box = $("#zipProgress");
+    if (!box) return;
     if (pct == null) { box.classList.add("hidden"); return; }
     box.classList.remove("hidden");
     $("#zipBarFill").style.width = Math.max(0, Math.min(100, pct)) + "%";
@@ -1262,7 +1320,7 @@
     return sellZipUploaded;
   }
 
-  $("#sellForm").addEventListener("submit", async (e) => {
+  on("#sellForm", "submit", async (e) => {
     e.preventDefault();
     if (!signedIn()) {
       setMsg("#sellMsg", "Continue with Google to sell on CodeMen.", "err");
@@ -1384,7 +1442,7 @@
         }
       }
       setMsg("#sellMsg", "Saved on this device ✓" + savedNote +
-        " — public publishing opens very soon, and your listing is already showing in the marketplace above.", "ok");
+        " — public publishing opens very soon, and your listing is already showing in My listings below.", "ok");
       toast("✨ Listing saved — publishing opens soon");
     }
     e.target.reset();
@@ -1393,10 +1451,11 @@
     renderShotPreviews(); updateShotHint(); renderZipFile();
     $("#sSeller").value = currentUser.name || "";
     $("#sPayName").value = currentUser.name || "";
-    activeCat = "all"; query = ""; $("#searchInput").value = "";
+    activeCat = "all"; query = "";
+    if ($("#searchInput")) $("#searchInput").value = "";
     document.querySelectorAll(".cat").forEach((c) => c.classList.toggle("active", c.dataset.cat === "all"));
     render(); renderMyListings();
-    document.querySelector("#market").scrollIntoView({ behavior: "smooth" });
+    if (published) setTimeout(() => { window.location.href = "/market"; }, 1200);
   });
 
   /* ---------- seller ID verification (🪪 ID card + selfie) ---------- */
@@ -1467,6 +1526,7 @@
   };
   function renderVerifyPreview(kind) {
     const box = $(VERIFY_BOXES[kind][0]);
+    if (!box) return; /* sell page only */
     const src = verifyImages[kind];
     box.classList.toggle("hidden", !src);
     box.innerHTML = src
@@ -1517,20 +1577,20 @@
       input.click();
     });
   });
-  $("#vIdImage").addEventListener("change", (e) => {
+  on("#vIdImage", "change", (e) => {
     pickVerifyPhoto("id", e.target.files && e.target.files[0]);
     e.target.value = "";
   });
-  $("#vIdBackImage").addEventListener("change", (e) => {
+  on("#vIdBackImage", "change", (e) => {
     pickVerifyPhoto("idBack", e.target.files && e.target.files[0]);
     e.target.value = "";
   });
-  $("#vSelfieImage").addEventListener("change", (e) => {
+  on("#vSelfieImage", "change", (e) => {
     pickVerifyPhoto("selfie", e.target.files && e.target.files[0]);
     e.target.value = "";
   });
 
-  $("#verifyForm").addEventListener("submit", async (e) => {
+  on("#verifyForm", "submit", async (e) => {
     e.preventDefault();
     if (!verifyImages.id || !verifyImages.idBack || !verifyImages.selfie) {
       setMsg("#verifyMsg",
@@ -1583,7 +1643,7 @@
     renderVerifyQueue();
   }
   function renderVerifyQueue() {
-    if (!isAdminUser()) return;
+    if (!isAdminUser() || !$("#verifyQueue")) return; /* sell page only */
     $("#verifyQueueEmpty").classList.toggle("hidden", adminQueue.length > 0);
     $("#verifyQueue").innerHTML = adminQueue.map((a) =>
       '<div class="my-card verify-card"><div class="verify-info">' +
@@ -1658,7 +1718,7 @@
       btn.disabled = false;
     }
   }
-  $("#imageClose").addEventListener("click", () => hide("#imageModal"));
+  on("#imageClose", "click", () => hide("#imageModal"));
 
   /* ---------- notifications (bell) ---------- */
   function timeAgo(iso) {
@@ -1669,12 +1729,13 @@
     return Math.floor(s / 86400) + "d ago";
   }
   function renderBell() {
-    const badge = $("#bellBadge");
+    const badge = $("#bellBadge"); if (!badge) return;
     badge.textContent = unreadCount > 99 ? "99+" : String(unreadCount);
     badge.classList.toggle("hidden", unreadCount === 0);
   }
   function renderNotifications() {
     renderBell();
+    if (!$("#notifList")) return;
     $("#notifEmpty").classList.toggle("hidden", notifications.length > 0);
     $("#notifList").innerHTML = notifications.map((n) =>
       '<button class="notif-item' + (n.is_read ? "" : " unread") + '" data-notif="' + esc(n.id) +
@@ -1727,25 +1788,25 @@
   function openNotification(id, type) {
     markNotifRead(id);
     $("#notifPanel").classList.add("hidden");
-    const target = type === "new_order" ? "#sellerOrders"
-      : (type === "order_approved" || type === "order_rejected") ? "#myPurchases"
-      : type === "verification_request" ? "#adminVerify"
-      : (type === "verification_approved" || type === "verification_rejected") ? "#sell"
-      : type === "listing_published" ? "#myListings" : "#market";
+    const target = type === "new_order" ? "/orders"
+      : (type === "order_approved" || type === "order_rejected") ? "/orders"
+      : type === "verification_request" ? "/sell"
+      : (type === "verification_approved" || type === "verification_rejected") ? "/sell"
+      : type === "listing_published" ? "/sell" : "/market";
     loadOrders(); loadVerify();
-    const el = document.querySelector(target);
-    if (el) el.scrollIntoView({ behavior: "smooth" });
+    if (window.location.pathname !== target) window.location.href = target;
+    else window.scrollTo({ top: 0, behavior: "smooth" });
   }
-  $("#bellBtn").addEventListener("click", (e) => {
+  on("#bellBtn", "click", (e) => {
     e.stopPropagation();
     const panel = $("#notifPanel");
     panel.classList.toggle("hidden");
     if (!panel.classList.contains("hidden")) { loadNotifications(); updatePushUI(); }
   });
-  $("#notifReadAll").addEventListener("click", () => markNotifRead(null));
+  on("#notifReadAll", "click", () => markNotifRead(null));
   document.addEventListener("click", (e) => {
     const panel = $("#notifPanel");
-    if (!panel.classList.contains("hidden") && !panel.contains(e.target))
+    if (panel && !panel.classList.contains("hidden") && !panel.contains(e.target))
       panel.classList.add("hidden");
   });
 
@@ -1894,9 +1955,9 @@
     updatePushUI();
   }
 
-  $("#pushEnableBtn").addEventListener("click", enablePush);
-  $("#pushBannerEnable").addEventListener("click", enablePush);
-  $("#pushBannerDismiss").addEventListener("click", () => {
+  on("#pushEnableBtn", "click", enablePush);
+  on("#pushBannerEnable", "click", enablePush);
+  on("#pushBannerDismiss", "click", () => {
     try { localStorage.setItem("codemen_push_dismissed", "1"); } catch (e) {}
     $("#pushBanner").classList.add("hidden");
   });
@@ -1937,7 +1998,7 @@
   /* Notification toast that slides in from the TOP of the screen. */
   let toastTopT;
   function toastTop(title, body) {
-    const t = $("#toastTop");
+    const t = $("#toastTop"); if (!t) return;
     t.innerHTML = "<b>" + esc(title) + "</b>" +
       (body ? "<span>" + esc(body) + "</span>" : "");
     t.classList.remove("hidden");
@@ -1949,13 +2010,15 @@
   }
 
   /* ---------- helpers ---------- */
-  function show(sel) { $(sel).classList.remove("hidden"); document.body.style.overflow = "hidden"; }
+  function show(sel) { const el = $(sel); if (!el) return; el.classList.remove("hidden"); document.body.style.overflow = "hidden"; }
   function hide(sel, frameSel) {
-    $(sel).classList.add("hidden"); document.body.style.overflow = "";
-    if (frameSel) { $(frameSel).srcdoc = ""; $(frameSel).removeAttribute("src"); }
+    const el = $(sel); if (el) el.classList.add("hidden");
+    document.body.style.overflow = "";
+    const f = frameSel ? $(frameSel) : null;
+    if (f) { f.srcdoc = ""; f.removeAttribute("src"); }
   }
   ["#detailModal", "#buyModal", "#codeModal", "#imageModal"].forEach((sel) => {
-    $(sel).addEventListener("click", (e) => {
+    on(sel, "click", (e) => {
       if (e.target === $(sel)) hide(sel, sel === "#detailModal" ? "#detailFrame" : null);
     });
   });
@@ -1963,7 +2026,7 @@
     if (e.key === "Escape") { hide("#detailModal", "#detailFrame"); hide("#buyModal"); hide("#codeModal"); hide("#imageModal"); }
   });
   function setMsg(sel, text, kind) {
-    const el = $(sel); el.textContent = text;
+    const el = $(sel); if (!el) return; el.textContent = text;
     el.className = "form-msg" + (kind ? " " + kind : "");
   }
   function download(name, text, mime) {
@@ -1979,7 +2042,7 @@
   }
   let toastT;
   function toast(msg) {
-    const t = $("#toast"); t.textContent = msg; t.classList.remove("hidden");
+    const t = $("#toast"); if (!t) return; t.textContent = msg; t.classList.remove("hidden");
     clearTimeout(toastT); toastT = setTimeout(() => t.classList.add("hidden"), 3400);
   }
 
@@ -2008,12 +2071,13 @@
       localStorage.setItem("codemen_install_dismissed_until",
         String(Date.now() + 7 * 24 * 60 * 60 * 1000));
     } catch (e) {}
-    $("#installBanner").classList.add("hidden");
+    tog("#installBanner", true);
   }
   function showInstallBanner(force) {
     if (isStandaloneApp()) return;
     if (!force && installDismissedRecently()) return;
     if (!deferredInstallPrompt && !isIOS()) return; /* nothing actionable yet */
+    if (!$("#installBanner")) return;
     $("#installText").textContent = deferredInstallPrompt
       ? "Faster, notifications with sound, works offline."
       : "Tap Share ⬆ then “Add to Home Screen” — faster, notifications with sound, works offline.";
@@ -2027,14 +2091,14 @@
   });
   window.addEventListener("appinstalled", () => {
     deferredInstallPrompt = null;
-    $("#installBanner").classList.add("hidden");
+    tog("#installBanner", true);
     toast("🎉 CodeMen app installed — open it from your home screen");
   });
-  $("#installBtn").addEventListener("click", async () => {
+  on("#installBtn", "click", async () => {
     if (!deferredInstallPrompt) { snoozeInstallBanner(); return; } /* iOS instructions */
     const promptEvent = deferredInstallPrompt;
     deferredInstallPrompt = null;
-    $("#installBanner").classList.add("hidden");
+    tog("#installBanner", true);
     try {
       await promptEvent.prompt();
       const choice = await promptEvent.userChoice;
@@ -2043,8 +2107,8 @@
       else snoozeInstallBanner();
     } catch (e) { snoozeInstallBanner(); }
   });
-  $("#installLater").addEventListener("click", snoozeInstallBanner);
-  $("#installAppLink").addEventListener("click", (e) => {
+  on("#installLater", "click", snoozeInstallBanner);
+  on("#installAppLink", "click", (e) => {
     e.preventDefault();
     if (isStandaloneApp()) { toast("✅ CodeMen app is already installed"); return; }
     if (deferredInstallPrompt || isIOS()) showInstallBanner(true);
@@ -2104,7 +2168,8 @@
     fill("#sContact", u.contact);
     fill("#sPayAccount", u.payment_account);
     fill("#sPayName", u.payment_name || u.name);
-    if (u.payment_method && (force || !$("#sPayAccount").dataset.fromProfile)) {
+    if (u.payment_method && $("#sPayAccount") && $("#sPayMethod") &&
+        (force || !$("#sPayAccount").dataset.fromProfile)) {
       $("#sPayMethod").value = u.payment_method;
       $("#sPayAccount").dataset.fromProfile = "1";
       $("#sPayMethod").dispatchEvent(new Event("change"));
@@ -2224,7 +2289,7 @@
     }
   }
 
-  $("#profilePushBtn").addEventListener("click", async (e) => {
+  on("#profilePushBtn", "click", async (e) => {
     const btn = e.currentTarget;
     btn.disabled = true;
     if (btn.dataset.pushAction === "disable") {
@@ -2238,21 +2303,21 @@
     updatePushUI();
   });
 
-  $("#soundToggle").addEventListener("change", (e) => {
+  on("#soundToggle", "change", (e) => {
     try { localStorage.setItem("codemen_sound", e.target.checked ? "1" : "0"); } catch (err) {}
     if (e.target.checked) chime(); /* instant feedback */
   });
 
-  $("#langSelect").addEventListener("change", (e) => setLang(e.target.value));
-  $("#themeSelect").addEventListener("change", (e) => applyTheme(e.target.value, true));
+  on("#langSelect", "change", (e) => setLang(e.target.value));
+  on("#themeSelect", "change", (e) => applyTheme(e.target.value, true));
 
-  $("#profileInstallBtn").addEventListener("click", () => {
+  on("#profileInstallBtn", "click", () => {
     if (isStandaloneApp()) { toast("✅ CodeMen app is already installed"); return; }
     if (deferredInstallPrompt || isIOS()) showInstallBanner(true);
     else toast("📱 Open your browser menu ⋮ → “Install app” / “Add to Home Screen”");
   });
 
-  $("#profileForm").addEventListener("submit", async (e) => {
+  on("#profileForm", "submit", async (e) => {
     e.preventDefault();
     const btn = $("#profileSaveBtn");
     btn.disabled = true;
@@ -2276,7 +2341,7 @@
         $("#profileForm").dataset.filledFor = ""; /* refill from saved values */
         currentUser = Object.assign({}, currentUser, data.user);
         try { localStorage.setItem("codemen_user", JSON.stringify(currentUser)); } catch (err) {}
-        $("#userName").textContent = currentUser.name || currentUser.email || "";
+        if ($("#userName")) $("#userName").textContent = currentUser.name || currentUser.email || "";
         applyProfileToSellForm(true);
         renderProfile();
         setMsg("#profileMsg", t("profile_saved"), "ok");
@@ -2290,21 +2355,39 @@
     btn.disabled = false;
   });
 
-  $("#profileLogoutBtn").addEventListener("click", () => signOut());
+  on("#profileLogoutBtn", "click", () => signOut());
 
-  /* Avatar / name / footer Profile link -> profile section */
+  /* Avatar / name / footer Profile link -> /profile page */
   const goProfile = () => {
-    if (!signedIn()) {
-      toast(t("signin_first"));
-      document.querySelector("#sell").scrollIntoView({ behavior: "smooth" });
-      return;
-    }
-    renderProfile();
-    document.querySelector("#profile").scrollIntoView({ behavior: "smooth" });
+    if (PAGE === "profile") { window.scrollTo({ top: 0, behavior: "smooth" }); return; }
+    window.location.href = "/profile";
   };
-  $("#userAvatar").addEventListener("click", goProfile);
-  $("#userName").addEventListener("click", goProfile);
-  $("#profileLink").addEventListener("click", (e) => { e.preventDefault(); goProfile(); });
+  on("#userAvatar", "click", goProfile);
+  on("#userName", "click", goProfile);
+  on("#profileLink", "click", (e) => { e.preventDefault(); goProfile(); });
+
+  /* ---------- hamburger drawer (phone) ---------- */
+  const drawer = $("#drawer"), drawerBackdrop = $("#drawerBackdrop");
+  function setDrawer(open) {
+    if (!drawer) return;
+    drawer.classList.toggle("open", open);
+    drawer.setAttribute("aria-hidden", open ? "false" : "true");
+    if (drawerBackdrop) drawerBackdrop.classList.toggle("hidden", !open);
+    const btn = $("#hamburgerBtn");
+    if (btn) btn.setAttribute("aria-expanded", open ? "true" : "false");
+    document.body.style.overflow = open ? "hidden" : "";
+  }
+  on("#hamburgerBtn", "click", () => setDrawer(!drawer.classList.contains("open")));
+  on("#drawerClose", "click", () => setDrawer(false));
+  on("#drawerBackdrop", "click", () => setDrawer(false));
+  if (drawer) drawer.querySelectorAll("a").forEach((a) =>
+    a.addEventListener("click", () => setDrawer(false)));
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") setDrawer(false);
+  });
+  on("#drawerSignOut", "click", () => { setDrawer(false); signOut(); });
+  on("#drawerLang", "change", (e) => setLang(e.target.value));
+  on("#drawerTheme", "change", (e) => applyTheme(e.target.value, true));
 
   /* ---------- init ---------- */
   applyLang();
