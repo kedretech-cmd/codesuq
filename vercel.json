@@ -92,6 +92,18 @@
   ],
   "rewrites": [
     {
+      "source": "/api/push",
+      "destination": "/api/notifications?push=1"
+    },
+    {
+      "source": "/api/profile",
+      "destination": "/api/auth?profile=1"
+    },
+    {
+      "source": "/api/icon",
+      "destination": "/api/demo?icon=1"
+    },
+    {
       "source": "/admin",
       "destination": "/admin.html"
     }
