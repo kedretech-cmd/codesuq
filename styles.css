@@ -710,3 +710,21 @@ html[data-theme="light"] .drawer{background:#ffffff}
   .brand-name{font-size:17px}
   .hamburger{width:40px;height:40px;padding:9px}
 }
+
+/* ---------- Google button clipping fix (header circle + gates) ----------
+   GIS renders an iframe wider than its container; without a fixed box
+   the right edge was clipped on phones (header circle + gate cards). */
+/* gate buttons (sell/profile/buy/orders): fit the card, centered */
+.google-btn{width:100%;max-width:320px;margin:0 auto;justify-content:center}
+.google-btn iframe{max-width:100% !important;margin:0 auto}
+/* header: full pill on desktop, fixed 40x40 circle with hamburger */
+.topbar .google-btn{width:auto;max-width:none;margin:0}
+@media (max-width:820px){
+  .topbar .google-btn{width:40px;height:40px;min-width:40px;min-height:40px;
+    max-width:40px;flex:0 0 40px;overflow:hidden;border-radius:50%;
+    display:flex;align-items:center;justify-content:center}
+  .topbar .google-btn iframe{width:40px !important;height:40px !important;
+    max-width:40px !important;margin:0 auto;flex:0 0 auto}
+  .auth-area{flex-shrink:0}
+  .hamburger{flex-shrink:0}
+}
