@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Orders &amp; Downloads | CodeMen</title>
+<meta name="description" content="Your CodeMen purchases, ZIP downloads after seller approval, and orders waiting for your approval as a seller.">
+<link rel="canonical" href="https://codemen.cv/orders">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CodeMen">
+<meta property="og:title" content="My Orders &amp; Downloads | CodeMen">
+<meta property="og:description" content="Your CodeMen purchases, ZIP downloads after seller approval, and orders waiting for your approval as a seller.">
+<meta property="og:url" content="https://codemen.cv/orders">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#0a0c0e">
+<script>/* theme before first paint (no flash): stored choice, else OS preference */
+try{var _t=localStorage.getItem("codemen_theme");
+if(_t==="light"||(!_t&&window.matchMedia("(prefers-color-scheme: light)").matches)){
+document.documentElement.dataset.theme="light";
+document.querySelector('meta[name="theme-color"]').content="#f6f7f4";}}catch(e){}</script>
+<link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/api/icon?s=apple">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="CodeMen">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230a0c0e'/%3E%3Ctext x='32' y='43' font-size='27' font-family='monospace' font-weight='bold' fill='%23b6f34a' text-anchor='middle'%3E%3C/%3E%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://accounts.google.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Noto+Serif+Ethiopic:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  "name": "CodeMen",
+  "url": "https://codemen.cv/",
+  "description": "Marketplace to buy and sell any code and software — website code, mobile app code, plugins, software and tools, scripts and bots, UI kits — with screenshots on every listing and ZIP delivery up to 30MB.",
+  "publisher": {
+    "@type": "Organization",
+    "name": "KEDRE TECH",
+    "url": "https://kedre.tech",
+    "email": "kedretech@gmail.com",
+    "telephone": "+251982923434"
+  }
+}
+</script>
+</head>
+<body data-page="orders">
+
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <a class="brand" href="/" aria-label="CodeMen home">
+      <span class="brand-mark">&lt;/&gt;</span>
+      <span class="brand-name">Code<em>Men</em></span>
+      <span class="brand-by">by KEDRE TECH</span>
+    </a>
+    <nav class="nav" aria-label="Main">
+      <a href="/" data-nav="home" data-i18n="nav_home">Home</a>
+      <a href="/market" data-nav="market" data-i18n="nav_market">Marketplace</a>
+      <a href="/sell" data-nav="sell" data-i18n="nav_sell">Sell</a>
+      <a href="/orders" data-nav="orders" class="active" data-i18n="nav_orders">Orders</a>
+      <a href="/help" data-nav="help" data-i18n="nav_help">Help</a>
+    </nav>
+    <a class="btn btn-accent btn-sm sell-cta" href="/sell"><span data-i18n="sell_btn">+ Sell</span><span class="sell-long" data-i18n="sell_your_code"> your code</span></a>
+    <div class="auth-area" id="authArea">
+      <div id="googleBtn" class="google-btn"></div>
+      <span class="auth-soon hidden" id="authSoon">Sign-in opens soon</span>
+      <button class="bell hidden" id="bellBtn" type="button" aria-label="Notifications">
+        🔔<span class="bell-badge hidden" id="bellBadge">0</span>
+      </button>
+      <div class="user-chip hidden" id="userChip">
+        <img id="userAvatar" alt="" referrerpolicy="no-referrer">
+        <span id="userName"></span>
+        <button class="btn btn-ghost btn-sm" id="signOutBtn" type="button" data-i18n="sign_out">Sign out</button>
+      </div>
+    </div>
+    <button class="hamburger" id="hamburgerBtn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="drawer">
+      <span></span><span></span><span></span>
+    </button>
+  </div>
+</header>
+
+<!-- MOBILE DRAWER MENU -->
+<div class="drawer-backdrop hidden" id="drawerBackdrop"></div>
+<aside class="drawer" id="drawer" aria-label="Menu" aria-hidden="true">
+  <div class="drawer-head">
+    <span class="brand-name">Code<em>Men</em></span>
+    <button class="drawer-x" id="drawerClose" type="button" aria-label="Close menu">✕</button>
+  </div>
+  <div class="drawer-user hidden" id="drawerUser">
+    <img id="drawerAvatar" alt="" referrerpolicy="no-referrer">
+    <div><b id="drawerName"></b><p class="hint" id="drawerEmail"></p></div>
+  </div>
+  <nav class="drawer-nav" aria-label="Menu">
+      <a class="drawer-link" href="/" data-nav="home"><span class="drawer-ico">🏠</span><span data-i18n="nav_home">Home</span></a>
+      <a class="drawer-link" href="/market" data-nav="market"><span class="drawer-ico">🛒</span><span data-i18n="nav_market">Marketplace</span></a>
+      <a class="drawer-link" href="/sell" data-nav="sell"><span class="drawer-ico">💰</span><span data-i18n="nav_sell">Sell</span></a>
+      <a class="drawer-link active" href="/orders" data-nav="orders"><span class="drawer-ico">📦</span><span data-i18n="nav_orders">Orders</span></a>
+      <a class="drawer-link" href="/help" data-nav="help"><span class="drawer-ico">❓</span><span data-i18n="nav_help">Help</span></a>
+      <a class="drawer-link" href="/profile" data-nav="profile"><span class="drawer-ico">👤</span><span data-i18n="nav_profile">Profile</span></a>
+      <a class="drawer-link" href="/profile#settings"><span class="drawer-ico">⚙️</span><span data-i18n="nav_settings">Settings</span></a>
+      <a class="drawer-link hidden" id="drawerAdmin" href="/admin"><span class="drawer-ico">👑</span><span data-i18n="nav_admin">Admin dashboard</span></a>
+  </nav>
+  <div class="drawer-toggles">
+    <label class="drawer-toggle"><span data-i18n="set_lang">🌐 Language / ቋንቋ</span>
+      <select id="drawerLang" aria-label="Language">
+        <option value="en">English</option>
+        <option value="am">አማርኛ</option>
+      </select>
+    </label>
+    <label class="drawer-toggle"><span data-i18n="set_theme">🌓 Theme</span>
+      <select id="drawerTheme" aria-label="Theme">
+        <option value="dark" data-i18n="theme_dark">🌙 Dark</option>
+        <option value="light" data-i18n="theme_light">☀️ Light</option>
+      </select>
+    </label>
+  </div>
+  <button class="btn btn-danger btn-block hidden" id="drawerSignOut" type="button" data-i18n="logout_btn">Log out</button>
+  <p class="drawer-foot">CodeMen by KEDRE TECH<br><span lang="am">ኮድዎ። ዋጋዎ። ገበያዎ።</span></p>
+</aside>
+
+<!-- NOTIFICATIONS PANEL -->
+<div class="notif-panel hidden" id="notifPanel" role="dialog" aria-label="Notifications">
+  <div class="notif-head">
+    <b>🔔 Notifications</b>
+    <button class="btn btn-ghost btn-sm" id="notifReadAll" type="button">Mark all read</button>
+  </div>
+  <div class="notif-push" id="notifPush">
+    <p id="notifPushHint">📱 Enable phone notifications — order &amp; approval alerts pop up with sound, even when CodeMen is closed.</p>
+    <button class="btn btn-accent btn-sm" id="pushEnableBtn" type="button">🔔 Enable phone notifications</button>
+  </div>
+  <div class="notif-list" id="notifList"></div>
+  <p class="empty hidden" id="notifEmpty">No notifications yet — orders and approvals will appear here.</p>
+</div>
+
+<!-- PHONE NOTIFICATIONS BANNER (signed in, permission not yet granted) -->
+<div class="push-banner hidden" id="pushBanner" role="region" aria-label="Enable phone notifications">
+  <span>🔔 <b>Phone notifications</b> — get order &amp; approval alerts with sound, even when CodeMen is closed.</span>
+  <span class="push-banner-actions">
+    <button class="btn btn-accent btn-sm" id="pushBannerEnable" type="button">Enable</button>
+    <button class="btn btn-ghost btn-sm" id="pushBannerDismiss" type="button" aria-label="Dismiss">✕</button>
+  </span>
+</div>
+
+<main id="top">
+  <section class="wrap section hidden" id="ordersGate">
+    <p class="eyebrow" data-i18n="nav_orders">Orders</p>
+    <h2 data-i18n="orders_gate_h2">Your orders &amp; downloads</h2>
+    <div class="sell-gate">
+      <p class="gate-title">Continue with Google to see your orders</p>
+      <p class="muted">Your purchases, downloads and orders to approve are tied to your Google account.</p>
+      <div id="googleBtnOrders" class="google-btn"></div>
+      <p class="auth-soon hidden" id="authSoonOrders">Sign-in opens soon — check back shortly.</p>
+    </div>
+  </section>
+  <!-- MY PURCHASES (signed-in buyers) -->
+  <section class="wrap section hidden" id="myPurchases">
+    <p class="eyebrow" data-i18n="downloads_eyebrow">Your downloads</p>
+    <h2 data-i18n="my_purchases_h2">My purchases</h2>
+    <p class="sec-sub">Your ZIP unlocks here after the seller approves your payment.</p>
+    <div class="my-grid" id="purchaseGrid"></div>
+    <p class="empty hidden" id="purchaseEmpty">No purchases yet — <a href="/market">browse the marketplace</a>.</p>
+  </section>
+
+  <!-- ORDERS TO APPROVE (signed-in sellers) -->
+  <section class="wrap section hidden" id="sellerOrders">
+    <p class="eyebrow" data-i18n="seller_dash_eyebrow">Seller dashboard</p>
+    <h2 data-i18n="orders_h2">Orders to approve</h2>
+    <p class="sec-sub">Buyers who ordered your code or software. Check the payment screenshot they sent you, then approve to unlock their ZIP download.</p>
+    <div class="my-grid" id="orderGrid"></div>
+    <p class="empty hidden" id="orderEmpty">No orders yet. When someone buys your code, it appears here for approval.</p>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <div class="foot-brand">
+      <span class="brand-name">Code<em>Men</em></span>
+      <p>Buy &amp; sell code &amp; software — websites, mobile apps, plugins &amp; tools, delivered as ZIP.</p>
+      <p class="am" lang="am">የኮድ እና ሶፍትዌር ገበያ — ከመግዛትዎ በፊት screenshots ይመልከቱ</p>
+    </div>
+    <div>
+      <b>Marketplace</b>
+      <a href="/market">Browse code</a>
+      <a href="/sell">Sell your code</a>
+      <a href="/help">How it works</a>
+      <a href="/profile" id="profileLink" data-i18n="profile_link">👤 Profile</a>
+      <a href="#" id="installAppLink">📱 Install app</a>
+    </div>
+    <div>
+      <b>KEDRE TECH</b>
+      <a href="https://kedre.tech" target="_blank" rel="noopener">kedre.tech</a>
+      <a href="https://t.me/kedres" target="_blank" rel="noopener">Telegram @kedres</a>
+      <a href="mailto:kedretech@gmail.com">kedretech@gmail.com</a>
+      <span>📞 0982923434</span>
+    </div>
+  </div>
+  <p class="copy">© 2026 CodeMen • by KEDRE TECH — Turning Ideas Into Digital Solutions</p>
+</footer>
+
+<!-- CODE MODAL (approved purchases only) -->
+<div class="modal hidden" id="codeModal" role="dialog" aria-modal="true" aria-labelledby="codeTitle">
+  <div class="modal-card">
+    <button class="modal-x" id="codeClose" type="button" aria-label="Close">✕</button>
+    <h3 id="codeTitle">Your code</h3>
+    <p class="muted">✅ Seller approved — the full source is yours.</p>
+    <div class="code-file-box hidden" id="codeFileBox">
+      <p class="code-file-big">📦 <b id="codeFileTitle"></b></p>
+      <p class="muted" id="codeFileMeta"></p>
+      <button class="btn btn-accent btn-lg" id="dlCodeFile" type="button">⬇ Download ZIP</button>
+    </div>
+    <div id="codeLegacyBox">
+      <div class="tabs">
+        <button class="tab active" data-ctab="html" type="button">HTML</button>
+        <button class="tab" data-ctab="css" type="button">CSS</button>
+        <button class="tab" data-ctab="js" type="button">JavaScript</button>
+        <button class="btn btn-ghost btn-sm tab-copy" id="copyCodeTab" type="button">Copy code</button>
+      </div>
+      <pre class="codeview"><code id="codeView"></code></pre>
+      <div class="code-actions">
+        <button class="btn btn-accent" id="dlCombined" type="button">⬇ Download .html (all-in-one)</button>
+        <button class="btn btn-ghost" id="dlHtml" type="button">index.html</button>
+        <button class="btn btn-ghost" id="dlCss" type="button">styles.css</button>
+        <button class="btn btn-ghost" id="dlJs" type="button">script.js</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast hidden" id="toast" role="status"></div>
+<div class="toast-top hidden" id="toastTop" role="alert"></div>
+
+<!-- INSTALL APP BANNER (PWA — bottom sheet on phone) -->
+<div class="install-banner hidden" id="installBanner" role="dialog" aria-label="Install CodeMen app">
+  <img class="install-icon" src="/api/icon?s=192" alt="" width="54" height="54">
+  <div class="install-copy">
+    <b>Install CodeMen app</b>
+    <span id="installText">Faster, notifications with sound, works offline.</span>
+  </div>
+  <span class="install-actions">
+    <button class="btn btn-accent btn-sm" id="installBtn" type="button">Install</button>
+    <button class="btn btn-ghost btn-sm" id="installLater" type="button">Later</button>
+  </span>
+</div>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="app.js"></script>
+</body>
+</html>
