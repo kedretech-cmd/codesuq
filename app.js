@@ -275,9 +275,15 @@
      account) count as verified KEDRE TECH listings. */
   const sellerVerified = (l) => l.seller_verified != null
     ? !!l.seller_verified : l.user_id == null;
-  const verifiedBadge = (l) => sellerVerified(l)
-    ? ' <span class="verified-badge" title="Verified Seller — ID checked by admin">✓ Verified</span>'
+  /* Small green ✓ beside a verified seller's name (owner request):
+     reusable inline badge, name itself stays escaped by callers. */
+  const verifiedCheck = (verified) => verified
+    ? ' <span class="verified-check" role="img" aria-label="Verified Seller" title="Verified Seller">✓</span>'
     : "";
+  const verifiedBadge = (l) => verifiedCheck(sellerVerified(l));
+  const currentUserVerified = () => signedIn() &&
+    (isAdminUser() || verifyState.is_verified_seller ||
+     !!(currentUser && currentUser.is_verified_seller));
 
   const esc = (s) => String(s == null ? "" : s)
     .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -406,6 +412,15 @@
     }, 150);
   }
 
+  /* Header chip + drawer user-card name, with green ✓ when verified. */
+  function renderUserNames() {
+    if (!signedIn()) return;
+    const html = esc(currentUser.name || currentUser.email || "") +
+      verifiedCheck(currentUserVerified());
+    const un = $("#userName"); if (un) un.innerHTML = html;
+    const dn = $("#drawerName"); if (dn) dn.innerHTML = html;
+  }
+
   function renderAuth() {
     const inNow = signedIn();
     tog("#googleBtn", inNow || !GOOGLE_CLIENT_ID);
@@ -413,8 +428,7 @@
     if (inNow) {
       ["#authSoon", "#authSoonSell", "#authSoonBuy", "#authSoonOrders", "#authSoonProfile"]
         .forEach((sel) => tog(sel, true));
-      const un = $("#userName");
-      if (un) un.textContent = currentUser.name || currentUser.email || "";
+      renderUserNames();
       const av = $("#userAvatar");
       if (av) {
         if (currentUser.picture) { av.src = currentUser.picture; av.classList.remove("hidden"); }
@@ -434,8 +448,8 @@
     tog("#drawerSignOut", !inNow);
     tog("#drawerAdmin", !isAdminUser());
     if (inNow) {
-      const dn = $("#drawerName"), de = $("#drawerEmail"), da = $("#drawerAvatar");
-      if (dn) dn.textContent = currentUser.name || currentUser.email || "";
+      const de = $("#drawerEmail"), da = $("#drawerAvatar");
+      renderUserNames();
       if (de) de.textContent = currentUser.email || "";
       if (da) {
         if (currentUser.picture) { da.src = currentUser.picture; da.classList.remove("hidden"); }
@@ -925,7 +939,7 @@
     $("#purchaseGrid").innerHTML = myPurchases.map((o) =>
       '<div class="my-card"><div><h3>' + esc(o.listing_title || "Listing") + "</h3>" +
       '<p class="muted">' + esc(orderAmount(o)) +
-      (o.seller_name ? " · seller " + esc(o.seller_name) : "") +
+      (o.seller_name ? " · seller " + esc(o.seller_name) + verifiedCheck(o.seller_verified) : "") +
       (orderMethod(o) ? " · " + esc(orderMethod(o)) : "") + "</p>" +
       (STATUS_CHIP[o.status] || esc(o.status)) + "</div>" +
       (o.status === "approved"
@@ -944,7 +958,7 @@
     $("#orderEmpty").classList.toggle("hidden", sellerOrders.length > 0);
     $("#orderGrid").innerHTML = sellerOrders.map((o) =>
       '<div class="my-card"><div><h3>' + esc(o.listing_title || "Listing") + "</h3>" +
-      '<p class="muted">Buyer: <b>' + esc(o.buyer_name || "") + "</b> · " + esc(o.buyer_phone || "") +
+      '<p class="muted">Buyer: <b>' + esc(o.buyer_name || "") + "</b>" + verifiedCheck(o.buyer_verified) + " · " + esc(o.buyer_phone || "") +
       (orderMethod(o) ? " · pays " + esc(orderMethod(o)) : "") +
       " · " + esc(orderAmount(o)) + "</p>" +
       (STATUS_CHIP[o.status] || esc(o.status)) + "</div>" +
@@ -1485,6 +1499,7 @@
       }
     } catch (e) { /* keep last known state */ }
     renderSellState();
+    renderUserNames();
     if (typeof renderProfile === "function") renderProfile();
     if (isAdminUser()) loadVerifyQueue();
   }
@@ -2202,7 +2217,9 @@
     const av = $("#profileAvatar");
     if (u.picture) { av.src = u.picture; av.classList.remove("hidden"); }
     else av.classList.add("hidden");
-    $("#profileName").textContent = u.name || u.email || "";
+    const v = profileVerification();
+    $("#profileName").innerHTML = esc(u.name || u.email || "") +
+      verifiedCheck(v.is_verified_seller || v.status === "approved" || isAdminUser());
     $("#profileEmail").textContent = u.email || "";
     $("#profileSince").textContent = u.created_at
       ? t("member_since") + " " + new Date(u.created_at).toLocaleDateString(
@@ -2210,8 +2227,7 @@
           { day: "numeric", month: "short", year: "numeric" })
       : "";
 
-    /* Verification status badge (+ admin crown) */
-    const v = profileVerification();
+    /* Verification status badge (+ admin crown) — pill kept below name */
     const badges = [];
     if (isAdminUser()) badges.push('<span class="profile-badge admin">' + t("badge_admin") + "</span>");
     if (v.is_verified_seller || v.status === "approved")
@@ -2349,7 +2365,7 @@
         $("#profileForm").dataset.filledFor = ""; /* refill from saved values */
         currentUser = Object.assign({}, currentUser, data.user);
         try { localStorage.setItem("codemen_user", JSON.stringify(currentUser)); } catch (err) {}
-        if ($("#userName")) $("#userName").textContent = currentUser.name || currentUser.email || "";
+        renderUserNames();
         applyProfileToSellForm(true);
         renderProfile();
         setMsg("#profileMsg", t("profile_saved"), "ok");
