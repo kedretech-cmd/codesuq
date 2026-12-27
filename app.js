@@ -207,7 +207,7 @@
     .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   const price = (l) => "$" + (Number.isInteger(Number(l.price_usd)) ? Number(l.price_usd) : Number(l.price_usd).toFixed(2));
   const usd = (l) => Number.isInteger(Number(l.price_usd)) ? Number(l.price_usd) : Number(l.price_usd).toFixed(2);
-  const ETB_RATE = 100; /* $1 = 100 ብር, same as Applywork */
+  const ETB_RATE = 160; /* $1 = 160 ብር (owner 2026-12-27) */
   const birr = (l) => Math.round(Number(l.price_usd) * ETB_RATE).toLocaleString("en-US") + " ብር";
   const isMine = (l) => String(l.id).startsWith("local-") ||
     (signedIn() && l.user_id != null && Number(l.user_id) === Number(currentUser.id));
