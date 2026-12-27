@@ -102,6 +102,30 @@
      access goes through on()/tog() or an existence check. */
   const on = (sel, ev, fn) => { const el = $(sel); if (el) el.addEventListener(ev, fn); };
   const tog = (sel, hideIt) => { const el = $(sel); if (el) el.classList.toggle("hidden", !!hideIt); };
+
+  /* Deep links from the profile stat cards (/sell#my-listings,
+     /orders#purchases, /orders#to-approve): scroll to the section
+     once its async data has rendered — scrolling on first paint
+     lands wrong because listings/orders loading above the target
+     pushes it down. Retried after load()/loadOrders() render;
+     the done flag keeps it to a single scroll per hash. */
+  let listingsLoaded = false, ordersLoaded = false; // async data ready (deep-link scroll)
+  let hashScrollDone = false;
+  function scrollToHashSection() {
+    if (hashScrollDone) return;
+    const id = (window.location.hash || "").slice(1);
+    if (id !== "my-listings" && id !== "purchases" && id !== "to-approve") return;
+    if (id === "my-listings" ? !listingsLoaded : !ordersLoaded) return;
+    const el = document.getElementById(id);
+    if (!el || el.classList.contains("hidden")) return; /* signed out: gate shows instead */
+    hashScrollDone = true;
+    requestAnimationFrame(() =>
+      el.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }
+  window.addEventListener("hashchange", () => {
+    hashScrollDone = false;
+    scrollToHashSection();
+  });
   const PAGE = (document.body && document.body.dataset.page) || "home";
   const grid = $("#grid"); /* home (latest 6) + market only */
 
@@ -357,9 +381,9 @@
        ID verification panel; verified/admin (or no-DB fallback) -> form. */
     renderSellState();
     tog("#profile", !inNow);
-    tog("#myListings", !inNow);
-    tog("#myPurchases", !inNow);
-    tog("#sellerOrders", !inNow);
+    tog("#my-listings", !inNow);
+    tog("#purchases", !inNow);
+    tog("#to-approve", !inNow);
     tog("#adminVerify", !isAdminUser());
     tog("#bellBtn", !inNow);
     if (!inNow) {
@@ -374,6 +398,7 @@
     }
     if (inNow) { restoreVerifyImages(); renderMyListings(); renderOrders(); renderProfile(); loadProfile(); startNotifPolling(); maybeSyncPush(); }
     else { myPurchases = []; sellerOrders = []; notifState.pushSyncUserId = null; updatePushUI(); }
+    scrollToHashSection(); /* late sign-in: section just became visible */
   }
 
   function renderSellState() {
@@ -510,6 +535,8 @@
     if (heroListing) setDemoFrame($("#heroFrame"), heroListing);
     render();
     renderMyListings();
+    listingsLoaded = true;
+    scrollToHashSection();
     if (signedIn()) { loadOrders(); loadNotifications(); loadVerify(); }
   }
 
@@ -690,7 +717,7 @@
   on("#cancelEditBtn", "click", () => {
     resetSellForm();
     setMsg("#sellMsg", "", "");
-    const mine = $("#myListings");
+    const mine = $("#my-listings");
     if (mine) mine.scrollIntoView({ behavior: "smooth", block: "start" });
   });
 
@@ -1100,6 +1127,8 @@
       if (rb.status === 401 || rs.status === 401) { saveSession(null, null); render(); }
     } catch (e) { /* keep last known lists */ }
     renderOrders();
+    ordersLoaded = true;
+    scrollToHashSection();
     if (typeof renderProfile === "function") renderProfile();
   }
 
@@ -1566,7 +1595,7 @@
       setMsg("#sellMsg", t("listing_saved"), "ok");
       toast(t("listing_saved"));
       render(); renderMyListings();
-      const mine = $("#myListings");
+      const mine = $("#my-listings");
       if (mine) mine.scrollIntoView({ behavior: "smooth", block: "start" });
       return;
     }
@@ -2303,6 +2332,7 @@
   applyLang();
   applyTheme(theme, false); /* sync meta + select with head-script choice */
   renderAuth();
+  scrollToHashSection();
   initGoogle();
   /* Web Push: register the service worker early so the enable
      banner/subscribe flow is instant; a push arriving while the
