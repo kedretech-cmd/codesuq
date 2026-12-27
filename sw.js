@@ -11,7 +11,7 @@
    Served with Cache-Control: no-cache (vercel.json) so updates to
    this file land immediately. Bump CACHE_VERSION on shell changes. */
 
-const CACHE_VERSION = "codemen-v3";
+const CACHE_VERSION = "codemen-v4";
 const SHELL_CACHE = CACHE_VERSION + "-shell";
 const RUNTIME_CACHE = CACHE_VERSION + "-runtime";
 const APP_SHELL = ["/", "/index.html", "/market.html", "/sell.html",
