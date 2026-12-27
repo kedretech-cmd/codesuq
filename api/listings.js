@@ -256,7 +256,7 @@ module.exports = async (req, res) => {
           SELECT l.id, l.user_id, l.title, l.category, l.price_usd, l.seller_name,
             l.seller_contact, l.description, l.stripe_link, l.payment_method,
             l.payment_account, l.payment_name, l.images, l.cover_thumb,
-            l.zip_name, l.zip_size, l.rating, l.sales, l.created_at,
+            l.zip_name, l.zip_size, l.pinned, l.rating, l.sales, l.created_at,
             (l.user_id IS NULL OR COALESCE(u.is_verified_seller, false)) AS seller_verified
           FROM listings l
           LEFT JOIN users u ON u.id = l.user_id
@@ -275,7 +275,7 @@ module.exports = async (req, res) => {
         SELECT l.id, l.user_id, l.title, l.category, l.price_usd, l.seller_name,
           l.seller_contact, l.description, l.stripe_link, l.payment_method,
           l.payment_account, l.payment_name, l.zip_name, l.zip_size,
-          l.rating, l.sales, l.created_at,
+          l.pinned, l.rating, l.sales, l.created_at,
           COALESCE(l.cover_thumb, l.images->>0) AS cover_image,
           jsonb_array_length(l.images) AS image_count,
           (l.user_id IS NULL OR COALESCE(u.is_verified_seller, false)) AS seller_verified
@@ -284,8 +284,8 @@ module.exports = async (req, res) => {
         WHERE (${category} = '' OR ${category} = 'all' OR l.category = ${category})
           AND (${q} = '' OR l.title ILIKE ${like} OR l.description ILIKE ${like}
                OR l.category ILIKE ${like} OR l.seller_name ILIKE ${like})
-        ORDER BY l.created_at DESC, l.id DESC
-        LIMIT 100`; /* newest 100 — grid stays fast as the marketplace grows;
+        ORDER BY l.pinned DESC, l.created_at DESC, l.id DESC
+        LIMIT 100`; /* pinned (paid) first, then newest 100 — grid stays fast as the marketplace grows;
                        search/category filters narrow within the database */
       cachePublicGet(req, res);
       return res.status(200).json({ listings: rows.map(publicListing), source: "database" });

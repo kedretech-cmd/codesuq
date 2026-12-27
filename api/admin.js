@@ -16,6 +16,10 @@
                              admin override on ANY order (sales +1
                              on pending -> approved, buyer notified)
    POST { action:"delete_listing", listing_id }
+   POST { action:"pin"|"unpin", id }
+                             paid promotion: pinned listings always
+                             sort above everything, even new ones;
+                             seller notified when pinned
    POST { action:"set_verified", user_id, verified }
                              flip users.is_verified_seller (+ the
                              verification row status if one exists),
@@ -185,11 +189,11 @@ async function viewOrders(sql, res) {
 async function viewListings(sql, res) {
   const rows = await sql`/*admin:listings*/
     SELECT l.id, l.title, l.category, l.price_usd, l.seller_name,
-           l.sales, l.zip_name, l.zip_size, l.created_at, l.user_id,
+           l.pinned, l.sales, l.zip_name, l.zip_size, l.created_at, l.user_id,
            u.email AS seller_email, u.is_verified_seller AS seller_verified
     FROM listings l
     LEFT JOIN users u ON u.id = l.user_id
-    ORDER BY l.created_at DESC, l.id DESC LIMIT 100`;
+    ORDER BY l.pinned DESC, l.created_at DESC, l.id DESC LIMIT 100`;
   return res.status(200).json({
     listings: rows.map((r) => ({
       id: Number(r.id),
@@ -199,6 +203,7 @@ async function viewListings(sql, res) {
       seller_name: r.seller_name || null,
       seller_email: r.seller_email || null,
       seller_verified: r.user_id == null ? true : !!r.seller_verified,
+      pinned: !!r.pinned,
       sales: Number(r.sales || 0),
       zip_name: r.zip_name || null,
       zip_size: r.zip_size == null ? null : Number(r.zip_size),
@@ -280,6 +285,28 @@ async function deleteListing(sql, res, body) {
   return res.status(200).json({ ok: true, listing_id: listingId });
 }
 
+/* Paid pin: admin pins a listing after the seller pays for promotion.
+   Pinned listings always appear above everything else in the
+   marketplace and on the home page, even newer products. */
+async function setPinned(sql, res, body) {
+  const listingId = intId(body.id != null ? body.id : body.listing_id);
+  if (!listingId) return fail(res, 400, "A valid listing id is required.");
+  const pinned = body.action === "pin";
+  const updated = await sql`/*admin:set_pinned*/
+    UPDATE listings SET pinned = ${pinned}
+    WHERE id = ${listingId}
+    RETURNING id, title, user_id, pinned`;
+  if (!updated.length) return fail(res, 404, "That listing no longer exists.");
+  const row = updated[0];
+  if (pinned && row.user_id != null) {
+    await db.notify(sql, Number(row.user_id), "listing_pinned",
+      "📌 Your listing is pinned on top",
+      "\"" + row.title + "\" is now pinned above all other listings on CodeMen. Thank you!",
+      listingId, null);
+  }
+  return res.status(200).json({ ok: true, id: listingId, pinned: !!row.pinned });
+}
+
 async function setVerified(sql, res, body) {
   const userId = intId(body.user_id);
   if (!userId) return fail(res, 400, "A valid user_id is required.");
@@ -343,6 +370,8 @@ module.exports = async (req, res) => {
       return await decideOrder(sql, res, body);
     if (body.action === "delete_listing")
       return await deleteListing(sql, res, body);
+    if (body.action === "pin" || body.action === "unpin")
+      return await setPinned(sql, res, body);
     if (body.action === "set_verified")
       return await setVerified(sql, res, body);
     return fail(res, 400, "Unknown action.");

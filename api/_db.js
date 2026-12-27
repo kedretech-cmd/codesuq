@@ -123,6 +123,10 @@ function ensureSchema(sql) {
            signed download URL in GET /api/code after approval.
            Never exposed publicly, same as zip_url. */
         sql`ALTER TABLE listings ADD COLUMN IF NOT EXISTS zip_pathname TEXT`,
+        /* Pinned listings (paid promotion): admin pins a listing after
+           payment; pinned listings always sort above everything else,
+           even newer products (owner direction 2026-12-27). */
+        sql`ALTER TABLE listings ADD COLUMN IF NOT EXISTS pinned BOOLEAN NOT NULL DEFAULT false`,
         /* Category expansion (HTML/CSS/JS-only -> any code/software):
            remap pre-expansion rows onto the new category set.
            Idempotent — after the first run no old names remain. */
@@ -181,6 +185,7 @@ function ensureSchema(sql) {
            notifications bell, admin verification queue). */
         sql`CREATE INDEX IF NOT EXISTS listings_category_created_idx ON listings (category, created_at DESC)`,
         sql`CREATE INDEX IF NOT EXISTS listings_created_idx ON listings (created_at DESC)`,
+        sql`CREATE INDEX IF NOT EXISTS listings_pinned_created_idx ON listings (pinned DESC, created_at DESC)`,
         sql`CREATE INDEX IF NOT EXISTS listings_user_idx ON listings (user_id)`,
         sql`CREATE INDEX IF NOT EXISTS orders_listing_idx ON orders (listing_id)`,
         sql`CREATE INDEX IF NOT EXISTS orders_buyer_idx ON orders (buyer_user_id)`,
@@ -270,6 +275,8 @@ function publicListing(r) {
     seller_verified: r.seller_verified == null
       ? r.user_id == null
       : !!r.seller_verified,
+    /* Paid pin: admin-pinned listings stay on top of the marketplace. */
+    pinned: !!r.pinned,
     rating: r.rating == null ? null : Number(r.rating),
     sales: r.sales == null ? 0 : Number(r.sales),
     tags: r.tags || [],
