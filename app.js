@@ -275,10 +275,21 @@
      account) count as verified KEDRE TECH listings. */
   const sellerVerified = (l) => l.seller_verified != null
     ? !!l.seller_verified : l.user_id == null;
-  /* Small green ✓ beside a verified seller's name (owner request):
-     reusable inline badge, name itself stays escaped by callers. */
+  /* Twitter/X-style blue verified seal beside a verified seller's name
+     (owner request): scalloped SVG badge, white check, straight-aligned
+     center with the name text. Name stays escaped by callers. */
+  const VERIFIED_SEAL_SVG =
+    '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
+    '<path fill="#1d9bf0" d="M9.49 2.63 Q12.00 0.60 14.48 2.73 Q17.70 2.13 18.79 5.21 ' +
+    'Q21.87 6.30 21.27 9.52 Q23.40 12.00 21.27 14.48 Q21.87 17.70 18.79 18.79 ' +
+    'Q17.70 21.87 14.48 21.27 Q12.00 23.40 9.52 21.27 Q6.30 21.87 5.21 18.79 ' +
+    'Q2.13 17.70 2.73 14.48 Q0.60 12.00 2.73 9.52 Q2.13 6.30 5.21 5.21 ' +
+    'Q6.30 2.13 9.52 2.73 Z"/>' +
+    '<path fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" ' +
+    'stroke-linejoin="round" d="M8.3 12.4 L11.1 15.2 L15.9 9.2"/></svg>';
   const verifiedCheck = (verified) => verified
-    ? ' <span class="verified-check" role="img" aria-label="Verified Seller" title="Verified Seller">✓</span>'
+    ? ' <span class="verified-check" role="img" aria-label="Verified Seller" title="Verified Seller">' +
+      VERIFIED_SEAL_SVG + "</span>"
     : "";
   const verifiedBadge = (l) => verifiedCheck(sellerVerified(l));
   const currentUserVerified = () => signedIn() &&
