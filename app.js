@@ -382,13 +382,21 @@
           auto_select: false
         });
         const opts = { theme: "filled_black", text: "continue_with", shape: "pill", size: "large" };
-        /* phone header: icon-only Google button so the topbar stays one clean row */
-        const headerOpts = window.innerWidth <= 640
-          ? { theme: "filled_black", type: "icon", shape: "circle", size: "large" }
+        /* header: icon-only Google button whenever the hamburger shows
+           (<=820px) so the topbar stays one clean row on every page */
+        const headerOpts = window.innerWidth <= 820
+          ? { theme: "filled_black", type: "icon", shape: "circle", size: "large", width: 40 }
           : opts;
         googleBtns.forEach((sel) => {
           const el = $(sel);
-          if (el) google.accounts.id.renderButton(el, sel === "#googleBtn" ? headerOpts : opts);
+          if (!el) return;
+          if (sel === "#googleBtn") {
+            google.accounts.id.renderButton(el, headerOpts);
+          } else {
+            /* gate buttons: never wider than their card (360px phones) */
+            const w = Math.min(320, el.clientWidth || 320);
+            google.accounts.id.renderButton(el, Object.assign({}, opts, { width: w }));
+          }
         });
         renderAuth();
       } else if (tries > 60) {
