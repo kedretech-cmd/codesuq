@@ -11,10 +11,12 @@
    Served with Cache-Control: no-cache (vercel.json) so updates to
    this file land immediately. Bump CACHE_VERSION on shell changes. */
 
-const CACHE_VERSION = "codemen-v2";
+const CACHE_VERSION = "codemen-v3";
 const SHELL_CACHE = CACHE_VERSION + "-shell";
 const RUNTIME_CACHE = CACHE_VERSION + "-runtime";
-const APP_SHELL = ["/", "/index.html", "/styles.css", "/app.js", "/manifest.json", "/icon.svg"];
+const APP_SHELL = ["/", "/index.html", "/market.html", "/sell.html",
+  "/orders.html", "/profile.html", "/help.html",
+  "/styles.css", "/app.js", "/manifest.json", "/icon.svg"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -49,10 +51,13 @@ self.addEventListener("fetch", (event) => {
       fetch(req)
         .then((res) => {
           const copy = res.clone();
-          caches.open(SHELL_CACHE).then((c) => c.put("/index.html", copy)).catch(() => {});
+          caches.open(SHELL_CACHE).then((c) => c.put(url.pathname, copy)).catch(() => {});
           return res;
         })
-        .catch(() => caches.match("/index.html").then((hit) => hit || caches.match("/")))
+        .catch(() => caches.match(url.pathname)
+          .then((hit) => hit || caches.match(url.pathname + ".html"))
+          .then((hit) => hit || caches.match("/index.html"))
+          .then((hit) => hit || caches.match("/")))
     );
     return;
   }
