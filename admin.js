@@ -24,6 +24,7 @@
     view: "overview",
     stats: null, verifications: null, orders: null,
     listings: null, users: null,
+    reports: null, boosts: null,
     filters: {
       verifications: { q: "", f: "pending" },
       orders: { q: "", f: "all" },
@@ -42,7 +43,7 @@
     if (usd == null) return "—";
     var n = Number(usd);
     return "$" + n.toLocaleString("en-US", { maximumFractionDigits: 2 }) +
-      " · " + Math.round(n * 100).toLocaleString("en-US") + " ብር";
+      " · " + Math.round(n * 160).toLocaleString("en-US") + " ብር";
   }
   function fmtSize(bytes) {
     if (bytes == null) return "—";
@@ -256,7 +257,9 @@
   /* ---------- navigation ---------- */
   var TITLES = {
     overview: "Overview", verifications: "Seller verifications",
-    orders: "Orders", listings: "Listings", users: "Users"
+    orders: "Orders", listings: "Listings", users: "Users",
+    reports: "🚩 Reports",
+    boosts: "🚀 Boost requests"
   };
   $$("#sideNav .nav-item").forEach(function (btn) {
     btn.addEventListener("click", function () { switchView(btn.dataset.view); });
@@ -275,7 +278,8 @@
   }
   $("#refreshBtn").addEventListener("click", function () {
     state.stats = state.verifications = state.orders =
-      state.listings = state.users = null;
+      state.listings = state.users = state.reports =
+      state.boosts = null;
     loadView(state.view, true);
     toast("Refreshing…");
   });
@@ -317,6 +321,20 @@
         state.users = data.users || [];
         renderUsers();
       }).catch(function (e) { handleApiError(e, "Could not load users"); });
+    } else if (view === "reports") {
+      if (state.reports && !force) return renderReports();
+      $("#reportsWrap").innerHTML = skeletons();
+      api("/api/admin?view=reports").then(function (data) {
+        state.reports = data.reports || [];
+        renderReports();
+      }).catch(function (e) { handleApiError(e, "Could not load reports"); });
+    } else if (view === "boosts") {
+      if (state.boosts && !force) return renderBoosts();
+      $("#boostsWrap").innerHTML = skeletons();
+      api("/api/admin?view=boosts").then(function (data) {
+        state.boosts = data.boost_requests || [];
+        renderBoosts();
+      }).catch(function (e) { handleApiError(e, "Could not load boost requests"); });
     }
   }
   function updateBadges() {
@@ -326,6 +344,15 @@
     var vb = $("#verifyBadge"), ob = $("#ordersBadge");
     vb.textContent = v; vb.classList.toggle("hidden", !v);
     ob.textContent = o; ob.classList.toggle("hidden", !o);
+    [["#reportsBadge", state.stats.stats.reports],
+     ["#boostsBadge", state.stats.stats.boosts_pending]
+    ].forEach(function (cfg) {
+      var el = $(cfg[0]);
+      if (el) {
+        el.textContent = cfg[1] || 0;
+        el.classList.toggle("hidden", !cfg[1]);
+      }
+    });
   }
   function refreshStatsQuiet() {
     api("/api/admin?view=stats").then(function (data) {
@@ -348,7 +375,7 @@
       statCard("💰", "$" + Number(s.revenue_usd).toLocaleString("en-US",
         { maximumFractionDigits: 2 }),
         "Approved revenue",
-        Math.round(s.revenue_usd * 100).toLocaleString("en-US") + " ብር · " +
+        Math.round(s.revenue_usd * 160).toLocaleString("en-US") + " ብር · " +
           s.orders_approved + " approved orders") +
       statCard("🛒", s.orders_total, "Orders",
         s.orders_pending + " pending · " + s.orders_rejected + " rejected",
@@ -736,6 +763,123 @@
               state.users = null; state.verifications = null;
               loadView("users", true); refreshStatsQuiet();
             }).catch(function (e) { btn.disabled = false; handleApiError(e, "Update failed"); });
+          });
+        });
+      });
+    });
+  }
+
+
+  /* ---------- reports / boosts (phase 3 stage B) ---------- */
+  function renderReports() {
+    var rows = state.reports || [];
+    if (!rows.length) {
+      $("#reportsWrap").innerHTML = emptyState("🚩", "No listing reports — all clean ✓");
+      return;
+    }
+    $("#reportsWrap").innerHTML =
+      '<div class="table-wrap"><table><thead><tr>' +
+      "<th>Listing</th><th>Reporter</th><th>Reason</th><th>When</th><th>Actions</th>" +
+      "</tr></thead><tbody>" +
+      rows.map(function (r) {
+        return "<tr>" +
+          '<td data-label="Listing"><div class="cell-main"><b>' +
+            esc(r.listing_title || ("Listing #" + r.listing_id)) + "</b><small>" +
+            esc(r.seller_name || "KEDRE TECH") +
+            (r.seller_username ? " · @" + esc(r.seller_username) : "") +
+            (r.listing_status ? " · " + esc(r.listing_status) : "") +
+            "</small></div></td>" +
+          '<td data-label="Reporter"><div class="cell-main"><b>' +
+            esc(r.reporter_name || "—") + "</b><small>" +
+            (r.reporter_username ? "@" + esc(r.reporter_username) + " · " : "") +
+            esc(r.reporter_email || "") + "</small></div></td>" +
+          '<td data-label="Reason">' + esc(r.reason || "—") + "</td>" +
+          '<td data-label="When">' + when(r.created_at) + "</td>" +
+          '<td data-label="Actions"><div class="row-actions">' +
+            '<a class="act" href="/market?listing=' + r.listing_id +
+              '" target="_blank" rel="noopener">👁 View</a>' +
+            '<button class="act no" data-report-delete="' + r.listing_id +
+              '">🗑 Delete listing</button>' +
+          "</div></td></tr>";
+      }).join("") +
+      "</tbody></table></div>";
+    $$("[data-report-delete]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var id = Number(btn.dataset.reportDelete);
+        confirmDialog({
+          title: "Delete this reported listing?",
+          body: "The listing will be removed from the marketplace. Orders keep their history.",
+          okLabel: "🗑 Delete listing", danger: true
+        }).then(function (r) {
+          if (!r) return;
+          btn.disabled = true;
+          api("/api/admin", { method: "POST",
+              body: { action: "delete_listing", listing_id: id } })
+            .then(function () {
+              toast("Listing deleted.", "ok");
+              state.reports = null; state.listings = null;
+              loadView("reports", true); refreshStatsQuiet();
+            })
+            .catch(function (e) { btn.disabled = false; handleApiError(e, "Delete failed"); });
+        });
+      });
+    });
+  }
+
+  function renderBoosts() {
+    var rows = state.boosts || [];
+    if (!rows.length) {
+      $("#boostsWrap").innerHTML = emptyState("🚀", "No boost requests yet.");
+      return;
+    }
+    $("#boostsWrap").innerHTML =
+      '<div class="table-wrap"><table><thead><tr>' +
+      "<th>Listing</th><th>Seller</th><th>Price</th><th>Status</th><th>When</th><th>Actions</th>" +
+      "</tr></thead><tbody>" +
+      rows.map(function (b) {
+        var actions = b.status === "pending"
+          ? '<div class="row-actions">' +
+            '<button class="act ok" data-boost-approve="' + b.id + '">🚀 Approve = pin</button>' +
+            '<button class="act no" data-boost-reject="' + b.id + '">Reject</button></div>'
+          : '<span style="color:var(--faint)">—</span>';
+        return "<tr>" +
+          '<td data-label="Listing"><div class="cell-main"><b>' +
+            esc(b.listing_title || ("Listing #" + b.listing_id)) + "</b>" +
+            (b.pinned ? ' <span class="pill pinned">📌 Pinned</span>' : "") +
+            "<small>" + esc(b.listing_status || "") + "</small></div></td>" +
+          '<td data-label="Seller"><div class="cell-main"><b>' +
+            esc(b.user_name || "—") + "</b><small>" +
+            (b.username ? "@" + esc(b.username) + " · " : "") +
+            esc(b.user_email || "") + "</small></div></td>" +
+          '<td data-label="Price"><b>' + money(b.price_usd) + "</b></td>" +
+          '<td data-label="Status">' + pill(b.status) + "</td>" +
+          '<td data-label="When">' + when(b.created_at) + "</td>" +
+          '<td data-label="Actions">' + actions + "</td></tr>";
+      }).join("") +
+      "</tbody></table></div>";
+    [["data-boost-approve", "boost_approve", "Approve this boost?",
+      "Confirm the boost price was paid first. Approving pins the listing on top and notifies the seller.",
+      "🚀 Approve = pin", false, "Boost approved — listing pinned 📌"],
+     ["data-boost-reject", "boost_reject", "Reject this boost request?",
+      "The seller will be notified. They can message you to arrange a boost.",
+      "Reject boost", true, "Boost request rejected."]
+    ].forEach(function (cfg) {
+      $$("[" + cfg[0] + "]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var id = Number(btn.getAttribute(cfg[0]));
+          confirmDialog({
+            title: cfg[2], body: cfg[3], okLabel: cfg[4], danger: cfg[5]
+          }).then(function (r) {
+            if (!r) return;
+            btn.disabled = true;
+            api("/api/admin", { method: "POST",
+                body: { action: cfg[1], boost_id: id } })
+              .then(function () {
+                toast(cfg[6], "ok");
+                state.boosts = null; state.listings = null;
+                loadView("boosts", true); refreshStatsQuiet();
+              })
+              .catch(function (e) { btn.disabled = false; handleApiError(e, "Boost update failed"); });
           });
         });
       });

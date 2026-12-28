@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://accounts.google.com">
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Noto+Serif+Ethiopic:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/admin.css?v=18">
+<link rel="stylesheet" href="/admin.css?v=20">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
@@ -79,6 +79,14 @@
       </button>
       <button type="button" data-view="users" class="nav-item">
         <span class="nav-ico">👥</span><span class="nav-label">Users</span>
+      </button>
+      <button type="button" data-view="reports" class="nav-item">
+        <span class="nav-ico">🚩</span><span class="nav-label">Reports</span>
+        <span class="nav-badge hidden" id="reportsBadge">0</span>
+      </button>
+      <button type="button" data-view="boosts" class="nav-item">
+        <span class="nav-ico">🚀</span><span class="nav-label">Boost requests</span>
+        <span class="nav-badge hidden" id="boostsBadge">0</span>
       </button>
     </nav>
     <div class="side-foot">
@@ -178,6 +186,15 @@
         </div>
         <div id="usersWrap"></div>
       </section>
+      <!-- Reports (phase 3 stage B) -->
+      <section class="view hidden" id="view-reports">
+        <div id="reportsWrap"></div>
+      </section>
+
+      <!-- Boost requests (phase 3 stage B) -->
+      <section class="view hidden" id="view-boosts">
+        <div id="boostsWrap"></div>
+      </section>
     </main>
   </div>
 </div>
@@ -209,6 +226,6 @@
 
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
-<script src="/admin.js?v=18"></script>
+<script src="/admin.js?v=20"></script>
 </body>
 </html>
