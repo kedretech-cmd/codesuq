@@ -200,6 +200,7 @@ input:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:tran
   white-space:nowrap;
 }
 .pill.pending{color:var(--amber);border-color:rgba(255,194,74,.45);background:rgba(255,194,74,.08)}
+.pill.paid{color:var(--accent);border-color:rgba(182,243,74,.45);background:rgba(182,243,74,.08)}
 .pill.approved{color:var(--accent);border-color:rgba(182,243,74,.45);background:rgba(182,243,74,.08)}
 .pill.rejected{color:var(--red);border-color:rgba(255,107,94,.45);background:rgba(255,107,94,.08)}
 .pill.verified{color:var(--accent);border-color:rgba(182,243,74,.45);background:rgba(182,243,74,.08)}

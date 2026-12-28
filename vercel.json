@@ -65,6 +65,15 @@
           "value": "public, max-age=300, stale-while-revalidate=86400"
         }
       ],
+      "source": "/phase3.js"
+    },
+    {
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=300, stale-while-revalidate=86400"
+        }
+      ],
       "source": "/styles.css"
     },
     {
@@ -170,6 +179,42 @@
     {
       "source": "/messages",
       "destination": "/messages.html"
+    },
+    {
+      "source": "/api/people",
+      "destination": "/api/listings?people=1"
+    },
+    {
+      "source": "/api/report",
+      "destination": "/api/listings?report=1"
+    },
+    {
+      "source": "/api/listing-status",
+      "destination": "/api/listings?status=1"
+    },
+    {
+      "source": "/explore",
+      "destination": "/explore.html"
+    },
+    {
+      "source": "/api/boost",
+      "destination": "/api/listings?boost=1"
+    },
+    {
+      "source": "/api/activity",
+      "destination": "/api/listings?activity=1"
+    },
+    {
+      "source": "/notifications",
+      "destination": "/notifications.html"
+    },
+    {
+      "source": "/api/groups",
+      "destination": "/api/listings?groups=1"
+    },
+    {
+      "source": "/api/stories",
+      "destination": "/api/listings?stories=1"
     }
   ]
 }
