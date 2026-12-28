@@ -29,7 +29,7 @@ document.querySelector('meta[name="theme-color"]').content="#f6f7f4";}}catch(e){
 <link rel="preconnect" href="https://accounts.google.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Noto+Serif+Ethiopic:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=18">
+<link rel="stylesheet" href="styles.css?v=20">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -59,12 +59,19 @@ document.querySelector('meta[name="theme-color"]').content="#f6f7f4";}}catch(e){
     <nav class="nav" aria-label="Main">
       <a href="/" data-nav="home" data-i18n="nav_home">Home</a>
       <a href="/market" data-nav="market" data-i18n="nav_market">Marketplace</a>
+      <a href="/explore" data-nav="explore" data-i18n="nav_explore">Explore</a>
       <a href="/community" data-nav="community" data-i18n="nav_community">Community</a>
       <a href="/sell" data-nav="sell" class="active" data-i18n="nav_sell">Sell</a>
       <a href="/orders" data-nav="orders" data-i18n="nav_orders">Orders</a>
       <a href="/messages" data-nav="messages" data-i18n="nav_messages">Messages</a>
+      <a href="/notifications" data-nav="notifications" data-i18n="nav_notifications">Notifications</a>
       <a href="/help" data-nav="help" data-i18n="nav_help">Help</a>
     </nav>
+    <form class="global-search" id="globalSearchForm" role="search">
+      <span aria-hidden="true">⌕</span>
+      <input id="globalSearchInput" type="search" data-i18n-ph="search_ph" placeholder="Search code, people, @username…" aria-label="Search CodeMen">
+    </form>
+    <a class="global-search-icon" href="/market?focus=1" aria-label="Search CodeMen">⌕</a>
     <a class="btn btn-accent btn-sm sell-cta" href="/sell"><span data-i18n="sell_btn">+ Sell</span><span class="sell-long" data-i18n="sell_your_code"> your code</span></a>
     <div class="auth-area" id="authArea">
       <div id="googleBtn" class="google-btn"></div>
@@ -98,10 +105,12 @@ document.querySelector('meta[name="theme-color"]').content="#f6f7f4";}}catch(e){
   <nav class="drawer-nav" aria-label="Menu">
       <a class="drawer-link" href="/" data-nav="home"><span class="drawer-ico">🏠</span><span data-i18n="nav_home">Home</span></a>
       <a class="drawer-link" href="/market" data-nav="market"><span class="drawer-ico">🛒</span><span data-i18n="nav_market">Marketplace</span></a>
+      <a class="drawer-link" href="/explore" data-nav="explore"><span class="drawer-ico">🔭</span><span data-i18n="nav_explore">Explore</span></a>
       <a class="drawer-link" href="/community" data-nav="community"><span class="drawer-ico">🌍</span><span data-i18n="nav_community">Community</span></a>
       <a class="drawer-link active" href="/sell" data-nav="sell"><span class="drawer-ico">💰</span><span data-i18n="nav_sell">Sell</span></a>
       <a class="drawer-link" href="/orders" data-nav="orders"><span class="drawer-ico">📦</span><span data-i18n="nav_orders">Orders</span></a>
       <a class="drawer-link" href="/messages" data-nav="messages"><span class="drawer-ico">💬</span><span data-i18n="nav_messages">Messages</span><span class="drawer-badge hidden" id="drawerMsgBadge">0</span></a>
+      <a class="drawer-link" href="/notifications" data-nav="notifications"><span class="drawer-ico">🔔</span><span data-i18n="nav_notifications">Notifications</span><span class="drawer-badge hidden" id="drawerNotifBadge">0</span></a>
       <a class="drawer-link" href="/help" data-nav="help"><span class="drawer-ico">❓</span><span data-i18n="nav_help">Help</span></a>
       <a class="drawer-link" href="/profile" data-nav="profile"><span class="drawer-ico">👤</span><span data-i18n="nav_profile">Profile</span></a>
       <a class="drawer-link" href="/profile#settings"><span class="drawer-ico">⚙️</span><span data-i18n="nav_settings">Settings</span></a>
@@ -137,6 +146,7 @@ document.querySelector('meta[name="theme-color"]').content="#f6f7f4";}}catch(e){
   </div>
   <div class="notif-list" id="notifList"></div>
   <p class="empty hidden" id="notifEmpty">No notifications yet — orders and approvals will appear here.</p>
+  <a class="notif-view-all" href="/notifications" data-i18n="notif_view_all">View all →</a>
 </div>
 
 <!-- PHONE NOTIFICATIONS BANNER (signed in, permission not yet granted) -->
@@ -228,6 +238,12 @@ document.querySelector('meta[name="theme-color"]').content="#f6f7f4";}}catch(e){
           <label><span data-i18n="s_contact">Contact *</span><input id="sContact" required maxlength="80" placeholder="@telegram or phone"></label>
         </div>
         <label><span data-i18n="s_desc">Short description</span><textarea id="sDesc" maxlength="500" rows="3" placeholder="What is it — website, mobile app, plugin, software? What's inside the ZIP?"></textarea></label>
+        <div class="two">
+          <label><span data-i18n="s_tags">Tags (comma separated, max 8)</span><input id="sTags" maxlength="260" data-i18n-ph="s_tags_ph" placeholder="e.g. telegram bot, python, automation"></label>
+          <label><span data-i18n="s_compare">Compare-at price USD (optional, higher than price)</span><input id="sCompare" type="number" min="1" max="99999" step="1" data-i18n-ph="s_compare_ph" placeholder="e.g. 39 — shows strikethrough + % off"></label>
+        </div>
+        <label><span data-i18n="s_commission">Affiliate commission % (0–50, optional)</span><input id="sCommission" type="number" min="0" max="50" step="1" data-i18n-ph="s_commission_ph" placeholder="e.g. 10 — promoters earn 10% per sale"></label>
+        <p class="hint" data-i18n="s_commission_hint">Anyone signed in can share their affiliate link and earn this % of each sale. You pay the promoter directly.</p>
         <div class="pay-fields">
           <p class="pay-fields-title" data-i18n="pay_title">💳 How buyers pay you *</p>
           <div class="two">
@@ -248,6 +264,7 @@ document.querySelector('meta[name="theme-color"]').content="#f6f7f4";}}catch(e){
           <p class="hint">Buyers pay this account directly, then send you the screenshot. CodeMen never touches your money.</p>
         </div>
         <button class="btn btn-accent btn-lg btn-block" id="publishBtn" type="submit" data-i18n="publish_btn">Publish my listing →</button>
+        <button class="btn btn-ghost btn-lg btn-block" id="draftBtn" type="button" data-i18n="draft_btn">📝 Save as draft</button>
         <button class="btn btn-ghost btn-lg btn-block hidden" id="cancelEditBtn" type="button" data-i18n="cancel_edit">Cancel edit</button>
         <p class="form-msg" id="sellMsg" role="status"></p>
       </div>
@@ -285,6 +302,7 @@ document.querySelector('meta[name="theme-color"]').content="#f6f7f4";}}catch(e){
     <p class="eyebrow" data-i18n="shop_eyebrow">Your shop</p>
     <h2 data-i18n="my_listings_h2">My listings</h2>
     <p class="sec-sub">Listings you published. Buyers pay your account directly.</p>
+    <p class="hint" data-i18n="boost_note">Admin will confirm price in chat — pinned to top when paid.</p>
     <div class="my-grid" id="myGrid"></div>
     <p class="empty hidden" id="myEmpty">You have not published anything yet — <a href="/sell">sell your first code</a>.</p>
   </section>
@@ -363,8 +381,9 @@ document.querySelector('meta[name="theme-color"]').content="#f6f7f4";}}catch(e){
   </span>
 </div>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<script src="/lang.js?v=18"></script>
-<script src="app.js?v=18"></script>
+<script src="/lang.js?v=20"></script>
+<script src="/phase3.js?v=20"></script>
+<script src="app.js?v=20"></script>
 <!-- MOBILE BOTTOM TAB NAV (phase 2) -->
 <nav class="bottom-nav" aria-label="Main">
   <a class="bottom-link" href="/" data-nav="home"><span class="bottom-ico">🏠</span><span data-i18n="nav_home">Home</span></a>
