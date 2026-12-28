@@ -14,6 +14,8 @@
    GET  ?view=users          all users + activity counts (limit 100)
    GET  ?view=reports        listing reports, newest first (limit 100)
    GET  ?view=boosts         boost (paid pin) requests
+   GET  ?view=community      recent posts + comments + active stories
+                             + groups for moderation
    POST { action:"approve_order"|"reject_order", order_id }
                              admin override on ANY order (sales +1
                              on pending -> approved, buyer notified)
@@ -28,6 +30,12 @@
                              flip users.is_verified_seller (+ the
                              verification row status if one exists),
                              user notified
+   POST { action:"delete_post", post_id }
+   POST { action:"delete_comment", comment_id }
+   POST { action:"delete_story", story_id }
+   POST { action:"delete_group", group_id }
+                             community moderation (hard delete;
+                             likes/comments/votes/members cascade)
 
    All SQL parameterized. Without DATABASE_URL every route 503s. */
 const db = require("./_db");
@@ -62,6 +70,11 @@ function adminOrder(r) {
     buyer_account_name: r.buyer_account_name || null,
     seller_name: r.seller_name || null,
     seller_email: r.seller_email || null,
+    ref_user_id: r.ref_user_id == null ? null : Number(r.ref_user_id),
+    ref_name: r.ref_name || null,
+    ref_username: r.ref_username || null,
+    ref_email: r.ref_email || null,
+    commission_usd: r.commission_usd == null ? null : Number(r.commission_usd),
     payment_method: orderPaymentMethod(r),
     message: String(r.message || "").replace(/^\[[^\]]+\]\s*/, ""),
     status: r.status,
@@ -79,25 +92,46 @@ function adminUser(r) {
     username: r.username || null,
     listings_count: r.listings_count == null ? null : Number(r.listings_count),
     orders_count: r.orders_count == null ? null : Number(r.orders_count),
+    followers_count: r.followers_count == null ? null : Number(r.followers_count),
+    following_count: r.following_count == null ? null : Number(r.following_count),
+    posts_count: r.posts_count == null ? null : Number(r.posts_count),
+    sales_count: r.sales_count == null ? null : Number(r.sales_count),
     created_at: r.created_at || null
   };
 }
 
 async function viewStats(sql, res) {
-  const [counts, revenue, days, categories, recentOrders, recentUsers] =
+  const [counts, revenue, days, categories, recentOrders, recentUsers, growth] =
     await Promise.all([
       sql`/*admin:counts*/
         SELECT
           (SELECT COUNT(*)::int FROM users) AS users,
           (SELECT COUNT(*)::int FROM users WHERE is_verified_seller) AS verified_sellers,
           (SELECT COUNT(*)::int FROM listings WHERE deleted_at IS NULL) AS listings,
+          (SELECT COUNT(*)::int FROM listings WHERE deleted_at IS NULL AND status = 'live') AS listings_live,
+          (SELECT COUNT(*)::int FROM listings WHERE deleted_at IS NULL AND status = 'draft') AS listings_draft,
+          (SELECT COUNT(*)::int FROM listings WHERE deleted_at IS NULL AND status = 'archived') AS listings_archived,
+          (SELECT COUNT(*)::int FROM listings WHERE deleted_at IS NULL AND pinned) AS listings_pinned,
+          (SELECT COALESCE(SUM(views), 0)::int FROM listings WHERE deleted_at IS NULL) AS listing_views,
           (SELECT COUNT(*)::int FROM orders) AS orders_total,
           (SELECT COUNT(*)::int FROM orders WHERE status = 'pending') AS orders_pending,
           (SELECT COUNT(*)::int FROM orders WHERE status = 'approved') AS orders_approved,
           (SELECT COUNT(*)::int FROM orders WHERE status = 'rejected') AS orders_rejected,
           (SELECT COUNT(*)::int FROM seller_verifications WHERE status = 'pending') AS verifications_pending,
           (SELECT COUNT(*)::int FROM reports) AS reports,
-          (SELECT COUNT(*)::int FROM boost_requests WHERE status = 'pending') AS boosts_pending`,
+          (SELECT COUNT(*)::int FROM boost_requests WHERE status = 'pending') AS boosts_pending,
+          (SELECT COUNT(*)::int FROM posts) AS posts,
+          (SELECT COUNT(*)::int FROM post_comments) AS post_comments,
+          (SELECT COUNT(*)::int FROM post_likes) AS post_likes,
+          (SELECT COALESCE(SUM(views), 0)::int FROM posts) AS post_views,
+          (SELECT COUNT(*)::int FROM messages) AS messages,
+          (SELECT COUNT(*)::int FROM stories WHERE expires_at > now()) AS stories_active,
+          (SELECT COUNT(*)::int FROM groups) AS groups,
+          (SELECT COUNT(*)::int FROM group_members) AS group_members,
+          (SELECT COUNT(*)::int FROM follows) AS follows,
+          (SELECT COUNT(*)::int FROM favorites) AS favorites,
+          (SELECT COUNT(*)::int FROM reviews) AS reviews,
+          (SELECT AVG(rating) FROM reviews) AS reviews_avg`,
       sql`/*admin:revenue*/
         SELECT COALESCE(SUM(l.price_usd), 0) AS revenue_usd
         FROM orders o JOIN listings l ON l.id = o.listing_id
@@ -116,19 +150,38 @@ async function viewStats(sql, res) {
         FROM listings WHERE deleted_at IS NULL GROUP BY category ORDER BY n DESC, category`,
       sql`/*admin:recent_orders*/
         SELECT o.id, o.listing_id, o.buyer_name, o.buyer_phone, o.message,
-               o.status, o.created_at,
+               o.status, o.created_at, o.ref_user_id, o.commission_usd,
                l.title AS listing_title, l.price_usd, l.seller_name,
                l.payment_method AS listing_payment_method,
                bu.email AS buyer_email, bu.name AS buyer_account_name,
-               su.email AS seller_email
+               su.email AS seller_email,
+               ru.name AS ref_name, ru.username AS ref_username,
+               ru.email AS ref_email
         FROM orders o
         LEFT JOIN listings l ON l.id = o.listing_id
         LEFT JOIN users bu ON bu.id = o.buyer_user_id
         LEFT JOIN users su ON su.id = o.seller_user_id
+        LEFT JOIN users ru ON ru.id = o.ref_user_id
         ORDER BY o.created_at DESC, o.id DESC LIMIT 10`,
       sql`/*admin:recent_users*/
-        SELECT id, name, email, picture, is_verified_seller, created_at
-        FROM users ORDER BY created_at DESC, id DESC LIMIT 10`
+        SELECT u.id, u.name, u.username, u.email, u.picture,
+               u.is_verified_seller, u.created_at,
+               (SELECT COUNT(*)::int FROM follows f WHERE f.seller_id = u.id) AS followers_count,
+               (SELECT COUNT(*)::int FROM listings l WHERE l.user_id = u.id AND l.deleted_at IS NULL) AS listings_count
+        FROM users u ORDER BY u.created_at DESC, u.id DESC LIMIT 10`,
+      sql`/*admin:growth_7_days*/
+        SELECT to_char(d.day, 'YYYY-MM-DD') AS day,
+               (SELECT COUNT(*)::int FROM users u
+                 WHERE date_trunc('day', u.created_at) = d.day) AS users,
+               (SELECT COUNT(*)::int FROM listings l
+                 WHERE date_trunc('day', l.created_at) = d.day
+                   AND l.deleted_at IS NULL) AS listings,
+               (SELECT COUNT(*)::int FROM posts p
+                 WHERE date_trunc('day', p.created_at) = d.day) AS posts
+        FROM generate_series(
+               date_trunc('day', now()) - interval '6 days',
+               date_trunc('day', now()), interval '1 day') AS d(day)
+        ORDER BY d.day`
     ]);
 
   const c = counts[0] || {};
@@ -137,6 +190,11 @@ async function viewStats(sql, res) {
       users: Number(c.users || 0),
       verified_sellers: Number(c.verified_sellers || 0),
       listings: Number(c.listings || 0),
+      listings_live: Number(c.listings_live || 0),
+      listings_draft: Number(c.listings_draft || 0),
+      listings_archived: Number(c.listings_archived || 0),
+      listings_pinned: Number(c.listings_pinned || 0),
+      listing_views: Number(c.listing_views || 0),
       orders_total: Number(c.orders_total || 0),
       orders_pending: Number(c.orders_pending || 0),
       orders_approved: Number(c.orders_approved || 0),
@@ -144,9 +202,28 @@ async function viewStats(sql, res) {
       verifications_pending: Number(c.verifications_pending || 0),
       reports: Number(c.reports || 0),
       boosts_pending: Number(c.boosts_pending || 0),
+      posts: Number(c.posts || 0),
+      post_comments: Number(c.post_comments || 0),
+      post_likes: Number(c.post_likes || 0),
+      post_views: Number(c.post_views || 0),
+      messages: Number(c.messages || 0),
+      stories_active: Number(c.stories_active || 0),
+      groups: Number(c.groups || 0),
+      group_members: Number(c.group_members || 0),
+      follows: Number(c.follows || 0),
+      favorites: Number(c.favorites || 0),
+      reviews: Number(c.reviews || 0),
+      reviews_avg: c.reviews_avg == null ? null
+        : Math.round(Number(c.reviews_avg) * 10) / 10,
       revenue_usd: Number((revenue[0] || {}).revenue_usd || 0)
     },
     orders_7_days: days.map((r) => ({ day: r.day, orders: Number(r.orders || 0) })),
+    growth_7_days: growth.map((r) => ({
+      day: r.day,
+      users: Number(r.users || 0),
+      listings: Number(r.listings || 0),
+      posts: Number(r.posts || 0)
+    })),
     listings_by_category: categories.map((r) => ({
       category: r.category, count: Number(r.n || 0)
     })),
@@ -182,15 +259,18 @@ async function viewVerifications(sql, res) {
 async function viewOrders(sql, res) {
   const rows = await sql`/*admin:orders*/
     SELECT o.id, o.listing_id, o.buyer_name, o.buyer_phone, o.message,
-           o.status, o.created_at,
+           o.status, o.created_at, o.ref_user_id, o.commission_usd,
            l.title AS listing_title, l.price_usd, l.seller_name,
            l.payment_method AS listing_payment_method,
            bu.email AS buyer_email, bu.name AS buyer_account_name,
-           su.email AS seller_email
+           su.email AS seller_email,
+           ru.name AS ref_name, ru.username AS ref_username,
+           ru.email AS ref_email
     FROM orders o
     LEFT JOIN listings l ON l.id = o.listing_id
     LEFT JOIN users bu ON bu.id = o.buyer_user_id
     LEFT JOIN users su ON su.id = o.seller_user_id
+    LEFT JOIN users ru ON ru.id = o.ref_user_id
     ORDER BY o.created_at DESC, o.id DESC LIMIT 100`;
   return res.status(200).json({ orders: rows.map(adminOrder) });
 }
@@ -198,12 +278,18 @@ async function viewOrders(sql, res) {
 async function viewListings(sql, res) {
   const rows = await sql`/*admin:listings*/
     SELECT l.id, l.title, l.category, l.price_usd, l.seller_name,
-           l.pinned, l.sales, l.zip_name, l.zip_size, l.created_at, l.user_id,
+           l.pinned, l.sales, l.views, l.zip_name, l.zip_size, l.created_at, l.user_id,
            l.tags, l.compare_at_usd, l.commission_pct, l.status,
            u.email AS seller_email, u.username AS seller_username,
-           u.is_verified_seller AS seller_verified
+           u.is_verified_seller AS seller_verified,
+           rv.avg_rating, rv.review_count
     FROM listings l
     LEFT JOIN users u ON u.id = l.user_id
+    LEFT JOIN (
+      SELECT listing_id, AVG(rating) AS avg_rating,
+             COUNT(*)::int AS review_count
+      FROM reviews GROUP BY listing_id
+    ) rv ON rv.listing_id = l.id
     WHERE l.deleted_at IS NULL
     ORDER BY l.pinned DESC, l.created_at DESC, l.id DESC LIMIT 100`;
   return res.status(200).json({
@@ -222,6 +308,10 @@ async function viewListings(sql, res) {
       status: r.status || "live",
       pinned: !!r.pinned,
       sales: Number(r.sales || 0),
+      views: Number(r.views || 0),
+      avg_rating: r.avg_rating == null ? null
+        : Math.round(Number(r.avg_rating) * 10) / 10,
+      review_count: Number(r.review_count || 0),
       zip_name: r.zip_name || null,
       zip_size: r.zip_size == null ? null : Number(r.zip_size),
       created_at: r.created_at || null
@@ -234,7 +324,11 @@ async function viewUsers(sql, res) {
     SELECT u.id, u.name, u.username, u.email, u.picture, u.is_verified_seller,
            u.created_at,
            (SELECT COUNT(*)::int FROM listings l WHERE l.user_id = u.id AND l.deleted_at IS NULL) AS listings_count,
-           (SELECT COUNT(*)::int FROM orders o WHERE o.buyer_user_id = u.id) AS orders_count
+           (SELECT COUNT(*)::int FROM orders o WHERE o.buyer_user_id = u.id) AS orders_count,
+           (SELECT COUNT(*)::int FROM follows f WHERE f.seller_id = u.id) AS followers_count,
+           (SELECT COUNT(*)::int FROM follows f WHERE f.follower_id = u.id) AS following_count,
+           (SELECT COUNT(*)::int FROM posts p WHERE p.user_id = u.id) AS posts_count,
+           (SELECT COUNT(*)::int FROM orders o WHERE o.seller_user_id = u.id AND o.status = 'approved') AS sales_count
     FROM users u
     ORDER BY u.created_at DESC, u.id DESC LIMIT 100`;
   return res.status(200).json({ users: rows.map(adminUser) });
@@ -269,6 +363,133 @@ async function viewReports(sql, res) {
       created_at: r.created_at || null
     }))
   });
+}
+
+/* Community moderation: recent posts/comments, active stories and
+   groups. Locked post bodies are shown to admin in full here (admin
+   must be able to moderate them); this payload is admin-only. */
+async function viewCommunity(sql, res) {
+  const [posts, comments, stories, groups] = await Promise.all([
+    sql`/*admin:community_posts*/
+      SELECT p.id, p.user_id, p.body, p.image, p.poll_options, p.locked,
+             p.price_usd, p.views, p.created_at, p.listing_id, p.group_id,
+             u.name AS author_name, u.username AS author_username,
+             u.picture AS author_picture,
+             u.is_verified_seller AS author_verified,
+             l.title AS listing_title, g.name AS group_name,
+             (SELECT COUNT(*)::int FROM post_likes pl WHERE pl.post_id = p.id) AS likes_count,
+             (SELECT COUNT(*)::int FROM post_comments pc WHERE pc.post_id = p.id) AS comments_count
+      FROM posts p
+      JOIN users u ON u.id = p.user_id
+      LEFT JOIN listings l ON l.id = p.listing_id
+      LEFT JOIN groups g ON g.id = p.group_id
+      ORDER BY p.created_at DESC, p.id DESC LIMIT 100`,
+    sql`/*admin:community_comments*/
+      SELECT pc.id, pc.post_id, pc.user_id, pc.body, pc.created_at,
+             u.name AS author_name, u.username AS author_username,
+             u.picture AS author_picture
+      FROM post_comments pc
+      JOIN users u ON u.id = pc.user_id
+      ORDER BY pc.created_at DESC, pc.id DESC LIMIT 100`,
+    sql`/*admin:community_stories*/
+      SELECT s.id, s.user_id, s.text, s.image, s.created_at, s.expires_at,
+             u.name AS author_name, u.username AS author_username,
+             u.picture AS author_picture,
+             (SELECT COUNT(*)::int FROM story_views sv WHERE sv.story_id = s.id) AS views_count
+      FROM stories s
+      JOIN users u ON u.id = s.user_id
+      WHERE s.expires_at > now()
+      ORDER BY s.created_at DESC, s.id DESC LIMIT 100`,
+    sql`/*admin:community_groups*/
+      SELECT g.id, g.name, g.description, g.emoji, g.color,
+             g.creator_id, g.created_at,
+             u.name AS creator_name, u.username AS creator_username,
+             (SELECT COUNT(*)::int FROM group_members gm WHERE gm.group_id = g.id) AS members_count,
+             (SELECT COUNT(*)::int FROM posts p WHERE p.group_id = g.id) AS posts_count
+      FROM groups g
+      JOIN users u ON u.id = g.creator_id
+      ORDER BY members_count DESC, g.created_at DESC, g.id DESC LIMIT 100`
+  ]);
+  return res.status(200).json({
+    posts: posts.map((r) => ({
+      id: Number(r.id), user_id: Number(r.user_id),
+      body: r.body || "", has_image: !!r.image,
+      has_poll: !!r.poll_options, locked: !!r.locked,
+      price_usd: r.price_usd == null ? null : Number(r.price_usd),
+      views: Number(r.views || 0),
+      likes_count: Number(r.likes_count || 0),
+      comments_count: Number(r.comments_count || 0),
+      listing_id: r.listing_id == null ? null : Number(r.listing_id),
+      listing_title: r.listing_title || null,
+      group_id: r.group_id == null ? null : Number(r.group_id),
+      group_name: r.group_name || null,
+      author_name: r.author_name || null,
+      author_username: r.author_username || null,
+      author_picture: r.author_picture || null,
+      author_verified: !!r.author_verified,
+      created_at: r.created_at || null
+    })),
+    comments: comments.map((r) => ({
+      id: Number(r.id), post_id: Number(r.post_id),
+      user_id: Number(r.user_id), body: r.body || "",
+      author_name: r.author_name || null,
+      author_username: r.author_username || null,
+      author_picture: r.author_picture || null,
+      created_at: r.created_at || null
+    })),
+    stories: stories.map((r) => ({
+      id: Number(r.id), user_id: Number(r.user_id),
+      text: r.text || "", has_image: !!r.image,
+      views_count: Number(r.views_count || 0),
+      author_name: r.author_name || null,
+      author_username: r.author_username || null,
+      author_picture: r.author_picture || null,
+      created_at: r.created_at || null,
+      expires_at: r.expires_at || null
+    })),
+    groups: groups.map((r) => ({
+      id: Number(r.id), name: r.name,
+      description: r.description || "",
+      emoji: r.emoji || "🌍", color: r.color || null,
+      creator_id: Number(r.creator_id),
+      creator_name: r.creator_name || null,
+      creator_username: r.creator_username || null,
+      members_count: Number(r.members_count || 0),
+      posts_count: Number(r.posts_count || 0),
+      created_at: r.created_at || null
+    }))
+  });
+}
+
+/* Community moderation deletes. Hard delete is correct here: FK
+   cascades remove likes/comments/votes/story views/members, and
+   group posts survive with group_id set NULL (schema ON DELETE). */
+const MODERATION_DELETES = {
+  delete_post: { key: "post_id", label: "post" },
+  delete_comment: { key: "comment_id", label: "comment" },
+  delete_story: { key: "story_id", label: "story" },
+  delete_group: { key: "group_id", label: "group" }
+};
+async function deleteCommunityItem(sql, res, body) {
+  const cfg = MODERATION_DELETES[body.action];
+  const id = intId(body[cfg.key] != null ? body[cfg.key] : body.id);
+  if (!id) return fail(res, 400, "A valid " + cfg.key + " is required.");
+  let deleted;
+  if (body.action === "delete_post")
+    deleted = await sql`/*admin:delete_post*/
+      DELETE FROM posts WHERE id = ${id} RETURNING id`;
+  else if (body.action === "delete_comment")
+    deleted = await sql`/*admin:delete_comment*/
+      DELETE FROM post_comments WHERE id = ${id} RETURNING id`;
+  else if (body.action === "delete_story")
+    deleted = await sql`/*admin:delete_story*/
+      DELETE FROM stories WHERE id = ${id} RETURNING id`;
+  else
+    deleted = await sql`/*admin:delete_group*/
+      DELETE FROM groups WHERE id = ${id} RETURNING id`;
+  if (!deleted.length)
+    return fail(res, 404, "That " + cfg.label + " no longer exists.");
+  return res.status(200).json({ ok: true, id, deleted: cfg.label });
 }
 
 /* Admin override: decide ANY order, whoever the seller is. Only a
@@ -511,7 +732,8 @@ module.exports = async (req, res) => {
       if (view === "users") return await viewUsers(sql, res);
       if (view === "reports") return await viewReports(sql, res);
       if (view === "boosts") return await viewBoosts(sql, res);
-      return fail(res, 400, "Unknown view. Use stats, verifications, orders, listings, users, reports or boosts.");
+      if (view === "community") return await viewCommunity(sql, res);
+      return fail(res, 400, "Unknown view. Use stats, verifications, orders, listings, users, reports, boosts or community.");
     }
 
     const body = req.body || {};
@@ -525,6 +747,8 @@ module.exports = async (req, res) => {
       return await decideBoost(sql, res, body);
     if (body.action === "set_verified")
       return await setVerified(sql, res, body);
+    if (MODERATION_DELETES[body.action])
+      return await deleteCommunityItem(sql, res, body);
     return fail(res, 400, "Unknown action.");
   } catch (err) {
     console.error("/api/admin failed:", err && err.message);
