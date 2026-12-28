@@ -1442,16 +1442,19 @@ window.CODEMEN_PHASE3C = function (deps) {
       '<span class="story-seg"><i class="' +
       (i < pos ? "done" : i === pos ? "run" : "") + '"></i></span>').join("");
     $("#storyViewerHead").innerHTML =
-      ava(s.author_name, s.author_picture, "post-ava") +
-      "<div><b>" + esc(s.author_name) + "</b>" + verifiedCheck(s.author_verified) +
-      '<p class="hint">' + ago(s.created_at) +
+      '<div class="story-head-row">' +
+      ava(s.author_name, s.author_picture, "story-head-ava") +
+      '<div class="story-head-who"><span class="story-head-name"><b>' +
+      esc(s.author_name) + "</b>" + verifiedCheck(s.author_verified) + "</span>" +
+      '<span class="story-head-meta">' + ago(s.created_at) +
       (mine ? " · 👁 " + esc(s.views) + " " + esc(t("story_views")) : "") +
-      "</p></div>" +
+      "</span></div></div>" +
+      '<div class="story-head-actions">' +
       ((mine || isAdminUser()
-        ? '<button type="button" class="btn btn-ghost btn-sm" id="storyDeleteBtn">' +
+        ? '<button type="button" class="story-pill" id="storyDeleteBtn">🗑 ' +
           esc(t("story_delete")) + "</button>" : "") +
-        '<button type="button" class="btn btn-ghost btn-sm" id="storyAddMoreBtn">+ ' +
-          esc(t("stories_add")) + "</button>");
+        '<button type="button" class="story-pill" id="storyAddMoreBtn">+ ' +
+          esc(t("stories_add")) + "</button>") + "</div>";
     $("#storyViewerBody").innerHTML =
       (s.image ? '<img class="story-img" src="' + esc(s.image) + '" alt="">' : "") +
       (s.text ? '<p class="story-text' + (s.image ? " on-photo" : "") + '">' +
