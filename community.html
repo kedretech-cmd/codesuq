@@ -29,7 +29,7 @@ document.querySelector('meta[name="theme-color"]').content="#f6f7f4";}}catch(e){
 <link rel="preconnect" href="https://accounts.google.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Noto+Serif+Ethiopic:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=18">
+<link rel="stylesheet" href="styles.css?v=20">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -59,12 +59,19 @@ document.querySelector('meta[name="theme-color"]').content="#f6f7f4";}}catch(e){
     <nav class="nav" aria-label="Main">
       <a href="/" data-nav="home" data-i18n="nav_home">Home</a>
       <a href="/market" data-nav="market" data-i18n="nav_market">Marketplace</a>
+      <a href="/explore" data-nav="explore" data-i18n="nav_explore">Explore</a>
       <a href="/community" data-nav="community" class="active" data-i18n="nav_community">Community</a>
       <a href="/sell" data-nav="sell" data-i18n="nav_sell">Sell</a>
       <a href="/orders" data-nav="orders" data-i18n="nav_orders">Orders</a>
       <a href="/messages" data-nav="messages" data-i18n="nav_messages">Messages</a>
+      <a href="/notifications" data-nav="notifications" data-i18n="nav_notifications">Notifications</a>
       <a href="/help" data-nav="help" data-i18n="nav_help">Help</a>
     </nav>
+    <form class="global-search" id="globalSearchForm" role="search">
+      <span aria-hidden="true">⌕</span>
+      <input id="globalSearchInput" type="search" data-i18n-ph="search_ph" placeholder="Search code, people, @username…" aria-label="Search CodeMen">
+    </form>
+    <a class="global-search-icon" href="/market?focus=1" aria-label="Search CodeMen">⌕</a>
     <a class="btn btn-accent btn-sm sell-cta" href="/sell"><span data-i18n="sell_btn">+ Sell</span><span class="sell-long" data-i18n="sell_your_code"> your code</span></a>
     <div class="auth-area" id="authArea">
       <div id="googleBtn" class="google-btn"></div>
@@ -98,10 +105,12 @@ document.querySelector('meta[name="theme-color"]').content="#f6f7f4";}}catch(e){
   <nav class="drawer-nav" aria-label="Menu">
       <a class="drawer-link" href="/" data-nav="home"><span class="drawer-ico">🏠</span><span data-i18n="nav_home">Home</span></a>
       <a class="drawer-link" href="/market" data-nav="market"><span class="drawer-ico">🛒</span><span data-i18n="nav_market">Marketplace</span></a>
+      <a class="drawer-link" href="/explore" data-nav="explore"><span class="drawer-ico">🔭</span><span data-i18n="nav_explore">Explore</span></a>
       <a class="drawer-link active" href="/community" data-nav="community"><span class="drawer-ico">🌍</span><span data-i18n="nav_community">Community</span></a>
       <a class="drawer-link" href="/sell" data-nav="sell"><span class="drawer-ico">💰</span><span data-i18n="nav_sell">Sell</span></a>
       <a class="drawer-link" href="/orders" data-nav="orders"><span class="drawer-ico">📦</span><span data-i18n="nav_orders">Orders</span></a>
       <a class="drawer-link" href="/messages" data-nav="messages"><span class="drawer-ico">💬</span><span data-i18n="nav_messages">Messages</span><span class="drawer-badge hidden" id="drawerMsgBadge">0</span></a>
+      <a class="drawer-link" href="/notifications" data-nav="notifications"><span class="drawer-ico">🔔</span><span data-i18n="nav_notifications">Notifications</span><span class="drawer-badge hidden" id="drawerNotifBadge">0</span></a>
       <a class="drawer-link" href="/help" data-nav="help"><span class="drawer-ico">❓</span><span data-i18n="nav_help">Help</span></a>
       <a class="drawer-link" href="/profile" data-nav="profile"><span class="drawer-ico">👤</span><span data-i18n="nav_profile">Profile</span></a>
       <a class="drawer-link" href="/profile#settings"><span class="drawer-ico">⚙️</span><span data-i18n="nav_settings">Settings</span></a>
@@ -137,6 +146,7 @@ document.querySelector('meta[name="theme-color"]').content="#f6f7f4";}}catch(e){
   </div>
   <div class="notif-list" id="notifList"></div>
   <p class="empty hidden" id="notifEmpty">No notifications yet — orders and approvals will appear here.</p>
+  <a class="notif-view-all" href="/notifications" data-i18n="notif_view_all">View all →</a>
 </div>
 
 <!-- PHONE NOTIFICATIONS BANNER (signed in, permission not yet granted) -->
@@ -155,9 +165,14 @@ document.querySelector('meta[name="theme-color"]').content="#f6f7f4";}}catch(e){
     <h2 data-i18n="community_h2">Builders talking shop</h2>
     <p class="sec-sub" data-i18n="community_sub">Share what you shipped, ask questions, show your product.</p>
 
+    <!-- STORIES (phase 3C): ring row, filled by CODEMEN_PHASE3C -->
+    <div class="stories-row" id="storiesRow" aria-label="Stories"></div>
+
     <div class="composer hidden" id="composer">
       <form id="composerForm">
         <textarea id="composerBody" maxlength="1000" rows="3" data-i18n-ph="composer_ph" placeholder="Share an update, a tip, a launch… (max 1000 characters)"></textarea>
+        <!-- photo / poll / locked / group tools (phase 3C factory) -->
+        <div id="composerExtras"></div>
         <label class="composer-attach"><span data-i18n="composer_attach">Attach my product (optional)</span>
           <select id="composerListing"><option value="" data-i18n="composer_none">— No product —</option></select>
         </label>
@@ -169,7 +184,10 @@ document.querySelector('meta[name="theme-color"]').content="#f6f7f4";}}catch(e){
     <div class="cats feed-tabs" role="tablist">
       <button class="cat active" type="button" data-feed-tab="all" data-i18n="tab_all">All</button>
       <button class="cat" type="button" data-feed-tab="following" data-i18n="tab_following">Following</button>
+      <button class="cat" type="button" data-feed-tab="groups" data-i18n="tab_groups">👥 Groups</button>
     </div>
+    <div class="group-header hidden" id="groupHeader"></div>
+    <div class="groups-panel hidden" id="groupsPanel"></div>
     <div class="feed" id="feed" aria-live="polite">
       <p class="empty" data-i18n="feed_loading">Loading community…</p>
     </div>
@@ -307,8 +325,9 @@ document.querySelector('meta[name="theme-color"]').content="#f6f7f4";}}catch(e){
   </span>
 </div>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<script src="/lang.js?v=18"></script>
-<script src="app.js?v=18"></script>
+<script src="/lang.js?v=20"></script>
+<script src="/phase3.js?v=20"></script>
+<script src="app.js?v=20"></script>
 <!-- MOBILE BOTTOM TAB NAV (phase 2) -->
 <nav class="bottom-nav" aria-label="Main">
   <a class="bottom-link" href="/" data-nav="home"><span class="bottom-ico">🏠</span><span data-i18n="nav_home">Home</span></a>
