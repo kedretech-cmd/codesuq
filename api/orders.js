@@ -186,7 +186,7 @@ async function decideOrder(sql, req, res, user) {
     await notify(sql, Number(order.ref_user_id), "affiliate_commission",
       "💸 Affiliate commission earned",
       "Your referral bought " + title + " — you earned " + amt +
-        ". The seller pays you directly — see Affiliate earnings in your profile.",
+        ". The seller pays you directly.",
       order.listing_id, orderId);
     if (order.seller_user_id != null)
       await notify(sql, Number(order.seller_user_id), "affiliate_due",
