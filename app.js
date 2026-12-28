@@ -67,12 +67,18 @@
     document.querySelectorAll("[data-i18n-html]").forEach((el) => {
       el.innerHTML = t(el.dataset.i18nHtml);
     });
+    document.querySelectorAll("[data-i18n-ph]").forEach((el) => {
+      el.placeholder = t(el.dataset.i18nPh);
+    });
     const sel = document.querySelector("#langSelect");
     if (sel) sel.value = lang;
     const dsel = document.querySelector("#drawerLang");
     if (dsel) dsel.value = lang;
     if (typeof renderProfile === "function") renderProfile();
     if (typeof renderMyListings === "function") renderMyListings();
+    if (typeof render === "function") render();
+    if (typeof renderSeller === "function") renderSeller();
+    if (typeof renderFavorites === "function") renderFavorites();
   }
   /* Theme: head inline script already applied stored/OS choice
      before paint; here we sync the Settings select + theme-color. */
@@ -148,6 +154,9 @@
   let editingListing = null;  // its current data (existing ZIP/images)
   let sellImagesDirty = false; // screenshots changed during this edit
   let pendingDeleteId = null; // listing awaiting delete confirmation
+  /* Fulbek-style phase 1 state, shared with lang.js CODEMEN_SOCIAL. */
+  const socialState = { favoriteIds: new Set(), favoriteListings: [],
+    favoritesLoadedFor: null, sellerData: null, deepLinkDone: false };
   /* Shared with lang.js notifications factory (window.CODEMEN_NOTIFICATIONS). */
   const notifState = { notifications: [], unreadCount: 0, lastNotifId: null,
     notifTimer: null, swRegistration: null, pushSyncUserId: null, audioCtx: null };
@@ -189,6 +198,21 @@
       VERIFIED_SEAL_SVG + "</span>"
     : "";
   const verifiedBadge = (l) => verifiedCheck(sellerVerified(l));
+  /* Seller shop link: seed/KEDRE TECH listings (no user) -> id=0 shop. */
+  const sellerHref = (l) => "/seller?id=" + (l.user_id == null ? 0 : Number(l.user_id));
+  const sellerNameHTML = (l) =>
+    '<a class="seller-link" href="' + sellerHref(l) + '">' +
+    esc(l.seller_name) + "</a>" + verifiedBadge(l);
+  const isFavorite = (l) => socialState.favoriteIds.has(Number(l.id));
+  const favBtnHTML = (l) => Number.isInteger(Number(l.id))
+    ? '<button class="fav-btn' + (isFavorite(l) ? " on" : "") +
+      '" type="button" data-fav="' + esc(l.id) + '" aria-label="' +
+      esc(t("fav_filter")) + '" aria-pressed="' + (isFavorite(l) ? "true" : "false") +
+      '">' + (isFavorite(l) ? "♥" : "♡") + "</button>"
+    : "";
+  const viewsHTML = (l) => Number(l.views) > 0
+    ? '<span class="views">👁 ' + esc(Number(l.views).toLocaleString("en-US")) + "</span>"
+    : "";
   /* Review stars: filled ★ for whole part of avg, ☆ for the rest. */
   const starsHTML = (avg) => {
     const full = Math.max(0, Math.min(5, Math.round(Number(avg) || 0)));
@@ -394,9 +418,15 @@
       verifyImages = { id: null, idBack: null, selfie: null };
       adminQueue = [];
       profileData = null; profileLoadedFor = null;
+      socialState.favoriteIds = new Set(); socialState.favoriteListings = [];
+      socialState.favoritesLoadedFor = null;
+      if (socialState.sellerData) {
+        socialState.sellerData.is_following = false;
+        socialState.sellerData.is_self = false;
+      }
       renderBell();
     }
-    if (inNow) { restoreVerifyImages(); renderMyListings(); renderOrders(); renderProfile(); loadProfile(); startNotifPolling(); maybeSyncPush(); }
+    if (inNow) { restoreVerifyImages(); renderMyListings(); renderOrders(); renderProfile(); loadProfile(); loadFavorites(); if (socialState.sellerData) loadSeller(); startNotifPolling(); maybeSyncPush(); }
     else { myPurchases = []; sellerOrders = []; notifState.pushSyncUserId = null; updatePushUI(); }
     scrollToHashSection(); /* late sign-in: section just became visible */
   }
@@ -435,7 +465,7 @@
        valid token) so a shared phone never alerts the wrong account. */
     removePushOnSignOut(token);
     saveSession(null, null);
-    render(); renderMyListings();
+    render(); renderMyListings(); renderFavorites(); renderSeller();
     toast(t("logged_out"));
     if (window.google && google.accounts && google.accounts.id) {
       try { google.accounts.id.disableAutoSelect(); } catch (e) {}
@@ -537,6 +567,9 @@
     renderMyListings();
     listingsLoaded = true;
     scrollToHashSection();
+    loadSeller();
+    loadFavorites();
+    openDeepLink();
     if (signedIn()) { loadOrders(); loadNotifications(); loadVerify(); }
   }
 
@@ -557,24 +590,51 @@
       : '<iframe title="Live preview of ' + esc(l.title) + '" sandbox="allow-scripts" loading="lazy"></iframe>' +
         '<span class="demo-tag">▶ live demo</span>';
     return '<article class="card" data-id="' + esc(l.id) + '" tabindex="0" role="button" aria-label="Open ' + esc(l.title) + '">' +
-      '<div class="thumb">' + thumb +
+      '<div class="thumb">' + thumb + favBtnHTML(l) +
       (l.pinned ? '<span class="badge pinned-badge">' + t("pinned_badge") + "</span>" : "") +
       '<span class="badge' + (mine ? " new" : "") + (l.pinned ? " below-pin" : "") + '">' +
         (mine ? "✨ YOURS" : esc(l.category)) + "</span>" +
       "</div>" +
       '<div class="card-body"><h3>' + esc(l.title) + "</h3><p>" + esc(l.description) + "</p>" +
       (tags ? '<div class="tags">' + tags + "</div>" : "") +
-      '<div class="card-meta">' + rating + sales + "<span>by <b>" + esc(l.seller_name) + "</b>" + verifiedBadge(l) + "</span></div>" +
+      '<div class="card-meta">' + rating + sales + viewsHTML(l) +
+      "<span>by " + sellerNameHTML(l) + "</span></div>" +
       '<div class="card-foot"><span class="price">' + price(l) + " <small>· " + birr(l) + "</small></span>" +
       '<button class="btn btn-ghost btn-sm" data-act="demo" type="button">' + (cover ? "🖼 View" : "▶ Demo") + "</button>" +
       '<button class="btn btn-accent btn-sm" data-act="buy" type="button">Buy →</button></div>' +
       "</div></article>";
   }
 
+  /* Wire card clicks in any grid (market/home, seller shop, favorites):
+     ♥ toggles favorite, seller name navigates to the shop, Buy opens
+     checkout, anywhere else opens the detail modal. */
+  function bindCards(container, list) {
+    if (!container) return;
+    container.querySelectorAll(".card").forEach((card) => {
+      const l = (list || all()).find((x) => String(x.id) === card.dataset.id) ||
+        all().find((x) => String(x.id) === card.dataset.id);
+      if (!l) return;
+      const f = card.querySelector("iframe");
+      if (f) setDemoFrame(f, l);
+      card.addEventListener("click", (e) => {
+        if (e.target.closest(".seller-link")) return; /* shop navigation */
+        const fav = e.target.closest("[data-fav]");
+        if (fav) { e.stopPropagation(); toggleFavorite(l); return; }
+        const act = e.target.closest("[data-act]");
+        if (act && act.dataset.act === "buy") { e.stopPropagation(); openBuy(l); }
+        else openDetail(l);
+      });
+      card.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.target.closest("a,button")) openDetail(l);
+      });
+    });
+  }
+
   function render() {
     if (!grid) return; /* home + market only */
     let list = all().filter((l) =>
-      (activeCat === "all" || l.category === activeCat) &&
+      (activeCat === "all" || l.category === activeCat ||
+       (activeCat === "favorites" && isFavorite(l))) &&
       (!query || (l.title + " " + l.description + " " + l.category + " " + l.seller_name)
         .toLowerCase().includes(query)));
     /* Paid pins stay above EVERYTHING — even newer products and in
@@ -595,19 +655,7 @@
     grid.innerHTML = list.map(cardHTML).join("");
     tog("#emptyMsg", list.length > 0);
     if ($("#statListings")) $("#statListings").textContent = all().length;
-
-    grid.querySelectorAll(".card").forEach((card) => {
-      const l = all().find((x) => String(x.id) === card.dataset.id);
-      const f = card.querySelector("iframe");
-      if (l && f) setDemoFrame(f, l);
-      const open = (e) => {
-        const act = e.target.closest("[data-act]");
-        if (act && act.dataset.act === "buy") { e.stopPropagation(); openBuy(l); }
-        else openDetail(l);
-      };
-      card.addEventListener("click", open);
-      card.addEventListener("keydown", (e) => { if (e.key === "Enter") openDetail(l); });
-    });
+    bindCards(grid, list);
   }
 
   on("#searchInput", "input", (e) => { query = e.target.value.trim().toLowerCase(); render(); });
@@ -616,6 +664,9 @@
     c.classList.toggle("active", c.dataset.cat === activeCat));
   on("#catRow", "click", (e) => {
     const b = e.target.closest(".cat"); if (!b) return;
+    if (b.dataset.cat === "favorites" && !signedIn()) {
+      toast(t("fav_signin")); return;
+    }
     document.querySelectorAll(".cat").forEach((c) => c.classList.remove("active"));
     b.classList.add("active"); activeCat = b.dataset.cat; render();
   });
@@ -631,6 +682,8 @@
       '<div class="my-card">' +
       "<div><h3>" + esc(l.title) + "</h3>" +
       '<p class="muted">' + esc(l.category) + " · " + price(l) + " · " + birr(l) +
+      " · 👁 " + esc(Number(l.views || 0).toLocaleString("en-US")) +
+      " " + t("views_word") +
       (l.zip_size ? " · 📦 " + fmtSize(Number(l.zip_size)) : "") +
       (l.payment_method ? " · paid via " + esc(l.payment_method) : "") +
       (l.pinned ? " · " + t("pinned_badge") : "") +
@@ -777,6 +830,23 @@
       toast("Could not delete — check your connection.");
     }
   }
+
+  /* Favorites/seller-shop factory lives in lang.js (push size). */
+  const social = window.CODEMEN_SOCIAL({
+    $: $, tog: tog, t: t, esc: esc, cardHTML: cardHTML,
+    bindCards: bindCards, render: render, signedIn: signedIn,
+    authHeaders: authHeaders, saveSession: saveSession, toast: toast,
+    verifiedCheck: verifiedCheck, starsHTML: starsHTML,
+    reviewDate: reviewDate, paintDetailFav: paintDetailFav,
+    openDetail: openDetail, all: all, isFavorite: isFavorite,
+    getDbMode: () => dbMode, getCurrentUser: () => currentUser,
+    getCurrent: () => current, getListings: () => listings,
+    pushListing: (l) => listings.push(l),
+    getActiveCat: () => activeCat, getLang: () => lang,
+    PAGE: PAGE, state: socialState
+  });
+  const { loadFavorites, toggleFavorite, renderFavorites,
+    loadSeller, renderSeller, toggleFollow, openDeepLink } = social;
 
   /* ---------- detail modal (screenshots, or seed live demo) ---------- */
   function showGallery(images) {
@@ -950,8 +1020,48 @@
     }
   }
 
+  /* Product view counter: once per listing per browser session
+     (sessionStorage throttle), optimistic +1, server reconciles. */
+  function trackView(l) {
+    if (!dbMode || !Number.isInteger(Number(l.id))) return;
+    let seen = [];
+    try { seen = JSON.parse(sessionStorage.getItem("codemen_viewed") || "[]"); } catch (e) {}
+    if (seen.includes(Number(l.id))) return;
+    seen.push(Number(l.id));
+    try { sessionStorage.setItem("codemen_viewed", JSON.stringify(seen.slice(-200))); } catch (e) {}
+    l.views = Number(l.views || 0) + 1;
+    fetch("/api/view", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ listing_id: Number(l.id) })
+    }).then((r) => r.json().catch(() => ({}))).then((d) => {
+      if (d && d.views != null) l.views = Number(d.views);
+    }).catch(() => {});
+  }
+
+  function paintDetailFav(l) {
+    const btn = $("#dFav");
+    if (!btn) return;
+    const onFav = isFavorite(l);
+    btn.textContent = onFav ? "♥" : "♡";
+    btn.classList.toggle("on", onFav);
+    btn.setAttribute("aria-pressed", onFav ? "true" : "false");
+  }
+
+  /* Share: native share sheet where available, else copy the
+     deep link (codemen.cv/market?listing=<id> opens this product). */
+  async function shareListing(l) {
+    const url = window.location.origin + "/market?listing=" + encodeURIComponent(l.id);
+    const text = l.title + " — " + price(l) + " · " + birr(l) + " on CodeMen";
+    if (navigator.share) {
+      try { await navigator.share({ title: l.title, text, url }); return; }
+      catch (e) { if (e && e.name === "AbortError") return; }
+    }
+    copyText(url, t("link_copied"));
+  }
+
   async function openDetail(l) {
     current = l;
+    trackView(l);
     $("#dCat").textContent = l.category;
     $("#dTitle").textContent = l.title;
     $("#dDesc").textContent = l.description || "";
@@ -960,8 +1070,11 @@
         ? "★ " + esc(Number(l.avg_rating).toFixed(1)) + " (" + esc(l.review_count) + ")  •  "
         : l.rating != null ? "★ " + esc(l.rating) + "  •  " : "") +
       (l.sales ? esc(l.sales) + " sales  •  " : "") +
-      "Seller: <b>" + esc(l.seller_name) + "</b>" + verifiedBadge(l) +
+      "👁 " + esc(Number(l.views || 0).toLocaleString("en-US")) +
+      " " + t("views_word") + "  •  " +
+      "Seller: " + sellerNameHTML(l) +
       (l.seller_contact ? "  •  " + esc(l.seller_contact) : "");
+    paintDetailFav(l);
     $("#dVerified").classList.toggle("hidden", !sellerVerified(l));
     const zipLine = $("#dZip");
     if (l.zip_size) {
@@ -996,6 +1109,8 @@
   }
   on("#detailClose", "click", () => hide("#detailModal", "#detailFrame"));
   on("#dBuy", "click", () => { if (current) { hide("#detailModal", "#detailFrame"); openBuy(current); } });
+  on("#dFav", "click", () => { if (current) toggleFavorite(current); });
+  on("#dShare", "click", () => { if (current) shareListing(current); });
 
   /* ---------- buy / order ---------- */
   function payRowHTML(p) {
@@ -1010,7 +1125,7 @@
   function openBuy(l) {
     buyListing = l;
     $("#buySummary").innerHTML = "<b>" + esc(l.title) + "</b> — <b>" + price(l) + " · " + birr(l) + "</b> one-time" +
-      '<br><span class="sub">Seller: ' + esc(l.seller_name) + verifiedBadge(l) +
+      '<br><span class="sub">Seller: ' + sellerNameHTML(l) +
       " • 🔒 ZIP unlocks after seller approval</span>";
     $("#buyVerified").classList.toggle("hidden", !sellerVerified(l));
     $("#buySeller").textContent = l.seller_contact ? "Seller contact: " + l.seller_contact : "";
@@ -2141,6 +2256,14 @@
           lang === "am" ? "am-ET" : "en-GB",
           { day: "numeric", month: "short", year: "numeric" })
       : "";
+    const bioEl = $("#profileBio");
+    if (bioEl) {
+      bioEl.textContent = u.bio || "";
+      bioEl.classList.toggle("hidden", !u.bio);
+    }
+    const sellerLink = $("#mySellerLink");
+    if (sellerLink && u.id != null)
+      sellerLink.href = "/seller?id=" + (isAdminUser() ? 0 : Number(u.id));
 
     /* Verification status badge (+ admin crown) — pill kept below name */
     const badges = [];
@@ -2183,6 +2306,7 @@
       $("#profileForm").dataset.filledFor = String(u.id);
       $("#pName").value = u.name || "";
       $("#pContact").value = u.contact || "";
+      if ($("#pBio")) $("#pBio").value = u.bio || "";
       $("#pPayMethod").value = u.payment_method || "";
       $("#pPayAccount").value = u.payment_account || "";
       $("#pPayName").value = u.payment_name || "";
@@ -2268,6 +2392,7 @@
         body: JSON.stringify({
           name: $("#pName").value.trim(),
           contact: $("#pContact").value.trim(),
+          bio: $("#pBio") ? $("#pBio").value.trim() : "",
           payment_method: $("#pPayMethod").value,
           payment_account: $("#pPayAccount").value.trim(),
           payment_name: $("#pPayName").value.trim()
