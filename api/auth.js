@@ -16,13 +16,15 @@
    12-function limit) and rewritten here by vercel.json as
    /api/auth?profile=1 — public URL unchanged.
    GET (Bearer) -> { user, verification, counts } (never ID images)
-   PUT (Bearer) { name, contact, payment_method, payment_account,
-                  payment_name } -> profile payload; sell form
+   PUT (Bearer) { name, username, cover, contact, payment_method,
+                  payment_account, payment_name } -> profile payload;
+                  sell form
                   prefills from these defaults. */
 const {
   getSql, ensureSchema, hashToken, bearerToken, getSessionUser,
   verifyGoogleCredential, upsertGoogleUser, createSession,
-  publicUser, isAdmin, PAYMENT_METHODS
+  publicUser, isAdmin, affiliateSummary, PAYMENT_METHODS,
+  USERNAME_RE, RESERVED_USERNAMES, ensureUsername
 } = require("./_db");
 
 function fail(res, status, message) {
@@ -77,7 +79,7 @@ const clean = (v, max) => String(v == null ? "" : v).trim().slice(0, max);
 
 async function profilePayload(sql, user) {
   const rows = await sql`
-    SELECT id, email, name, picture, is_verified_seller, bio,
+    SELECT id, email, name, username, picture, cover, is_verified_seller, bio,
            contact, payment_method, payment_account, payment_name, created_at
     FROM users WHERE id = ${user.id} LIMIT 1`;
   const me = publicUser(rows[0] || user);
@@ -143,7 +145,15 @@ async function profilePayload(sql, user) {
     unread_messages: Number(c.unread_messages || 0)
   };
 
-  return { user: me, verification, counts };
+  /* Affiliate earnings (phase 3 stage B): display only — sellers
+     pay promoters directly, CodeMen holds no balance. */
+  const affiliate = await affiliateSummary(sql, user.id);
+  counts.affiliate_approved_usd = affiliate.affiliate_usd;
+  counts.affiliate_pending_usd = affiliate.affiliate_pending_usd;
+
+  return { user: me, verification, counts,
+    affiliate: { approved_usd: affiliate.affiliate_usd,
+      pending_usd: affiliate.affiliate_pending_usd } };
 }
 
 async function handleProfile(req, res) {
@@ -190,12 +200,51 @@ async function handleProfile(req, res) {
     if (method && (!account || !payName))
       return fail(res, 400, "Add the account / wallet address and holder name for " + method + ".");
 
-    await sql`
-      UPDATE users
-      SET name = ${name}, contact = ${contact}, bio = ${bio},
-          payment_method = ${method}, payment_account = ${account},
-          payment_name = ${payName}
-      WHERE id = ${user.id}`;
+    /* @username (phase 3): absent = keep current (auto-assign if the
+       account somehow has none); present = validate + unique. */
+    let username = user.username || null;
+    if (b.username !== undefined && b.username !== null &&
+        String(b.username).trim() !== "") {
+      username = String(b.username).trim().replace(/^@/, "").toLowerCase();
+      if (!USERNAME_RE.test(username))
+        return fail(res, 400, "Username must be 3-20 characters: lowercase letters, numbers or _ only.");
+      if (RESERVED_USERNAMES.has(username))
+        return fail(res, 409, "That username is taken — try another one.");
+      const taken = await sql`
+        SELECT id FROM users
+        WHERE username = ${username} AND id <> ${user.id} LIMIT 1`;
+      if (taken.length)
+        return fail(res, 409, "That username is taken — try another one.");
+    } else if (!username) {
+      username = await ensureUsername(sql, user);
+    }
+
+    /* Cover photo (phase 3): absent = keep, ""/null = remove, else a
+       compressed data URL (browser sends <=1200px JPEG). */
+    let cover = user.cover || null;
+    if (b.cover !== undefined) {
+      if (b.cover === null || String(b.cover).trim() === "") cover = null;
+      else if (typeof b.cover !== "string" ||
+          !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(b.cover))
+        return fail(res, 400, "Cover must be a JPEG, PNG or WebP image.");
+      else if (b.cover.length > 900 * 1024)
+        return fail(res, 400, "Cover image is too large — try a smaller photo.");
+      else cover = b.cover;
+    }
+
+    try {
+      await sql`
+        UPDATE users
+        SET name = ${name}, username = ${username}, cover = ${cover},
+            contact = ${contact}, bio = ${bio},
+            payment_method = ${method}, payment_account = ${account},
+            payment_name = ${payName}
+        WHERE id = ${user.id}`;
+    } catch (err) {
+      if (/unique|duplicate/i.test(String(err && err.message)))
+        return fail(res, 409, "That username is taken — try another one.");
+      throw err;
+    }
 
     return res.status(200).json(await profilePayload(sql, user));
   } catch (err) {

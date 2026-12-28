@@ -301,7 +301,105 @@ function ensureSchema(sql) {
           CHECK (sender_id <> receiver_id)
         )`,
         sql`CREATE INDEX IF NOT EXISTS messages_receiver_idx ON messages (receiver_id, read_at, created_at DESC)`,
-        sql`CREATE INDEX IF NOT EXISTS messages_pair_idx ON messages (sender_id, receiver_id, created_at)`
+        sql`CREATE INDEX IF NOT EXISTS messages_pair_idx ON messages (sender_id, receiver_id, created_at)`,
+        /* Phase 3 stage A: @username handles + cover photo, listing
+           tags / compare-at price / draft-live-archived status, and
+           listing reports (admin list only this stage). */
+        sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS username TEXT`,
+        sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS cover TEXT`,
+        sql`CREATE UNIQUE INDEX IF NOT EXISTS users_username_unique_idx ON users (username) WHERE username IS NOT NULL`,
+        sql`ALTER TABLE listings ADD COLUMN IF NOT EXISTS tags TEXT NOT NULL DEFAULT ''`,
+        sql`ALTER TABLE listings ADD COLUMN IF NOT EXISTS compare_at_usd NUMERIC(10,2)`,
+        sql`ALTER TABLE listings ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'live'`,
+        sql`CREATE INDEX IF NOT EXISTS listings_status_created_idx ON listings (status, created_at DESC)`,
+        sql`
+        CREATE TABLE IF NOT EXISTS reports (
+          id          SERIAL PRIMARY KEY,
+          listing_id  INTEGER NOT NULL REFERENCES listings(id) ON DELETE CASCADE,
+          reporter_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          reason      TEXT NOT NULL DEFAULT '',
+          created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+        )`,
+        sql`CREATE INDEX IF NOT EXISTS reports_created_idx ON reports (created_at DESC, id DESC)`,
+        sql`CREATE INDEX IF NOT EXISTS reports_listing_idx ON reports (listing_id)`,
+        /* Phase 3 stage B: affiliate commission on listings, referral
+           snapshot on orders, boost requests. All served from
+           existing functions (listings/orders/auth/admin) — no new
+           serverless files. Money goes directly to sellers and
+           promoters; CodeMen holds no balance. */
+        sql`ALTER TABLE listings ADD COLUMN IF NOT EXISTS commission_pct INTEGER NOT NULL DEFAULT 0`,
+        sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS ref_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL`,
+        sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS commission_usd NUMERIC(10,2)`,
+        sql`CREATE INDEX IF NOT EXISTS orders_ref_status_idx ON orders (ref_user_id, status)`,
+        sql`
+        CREATE TABLE IF NOT EXISTS boost_requests (
+          id         SERIAL PRIMARY KEY,
+          listing_id INTEGER NOT NULL REFERENCES listings(id) ON DELETE CASCADE,
+          user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          status     TEXT NOT NULL DEFAULT 'pending',
+          created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+          reviewed_at TIMESTAMPTZ
+        )`,
+        sql`CREATE INDEX IF NOT EXISTS boost_requests_status_idx ON boost_requests (status, created_at DESC)`,
+        sql`CREATE UNIQUE INDEX IF NOT EXISTS boost_requests_one_pending_idx ON boost_requests (listing_id) WHERE status = 'pending'`,
+        /* Phase 3 stage C (final): community extras — photo / poll /
+           locked teaser posts, groups, 24h stories. Served via
+           /api/posts + /api/groups + /api/stories, all rewritten
+           into api/listings.js — no new serverless functions.
+           Locked post body stays in posts.body; the API only ever
+           sends a teaser to non-author non-admin viewers. */
+        sql`
+        CREATE TABLE IF NOT EXISTS groups (
+          id          SERIAL PRIMARY KEY,
+          name        TEXT NOT NULL,
+          description TEXT NOT NULL DEFAULT '',
+          emoji       TEXT NOT NULL DEFAULT '🌍',
+          color       TEXT NOT NULL DEFAULT '#b6f34a',
+          creator_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+        )`,
+        sql`CREATE UNIQUE INDEX IF NOT EXISTS groups_name_lower_idx ON groups (lower(name))`,
+        sql`
+        CREATE TABLE IF NOT EXISTS group_members (
+          group_id   INTEGER NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+          user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+          PRIMARY KEY (group_id, user_id)
+        )`,
+        sql`CREATE INDEX IF NOT EXISTS group_members_user_idx ON group_members (user_id, created_at DESC)`,
+        sql`ALTER TABLE posts ADD COLUMN IF NOT EXISTS image TEXT`,
+        sql`ALTER TABLE posts ADD COLUMN IF NOT EXISTS poll_options JSONB`,
+        sql`ALTER TABLE posts ADD COLUMN IF NOT EXISTS locked BOOLEAN NOT NULL DEFAULT false`,
+        sql`ALTER TABLE posts ADD COLUMN IF NOT EXISTS price_usd NUMERIC(10,2)`,
+        sql`ALTER TABLE posts ADD COLUMN IF NOT EXISTS group_id INTEGER REFERENCES groups(id) ON DELETE SET NULL`,
+        sql`CREATE INDEX IF NOT EXISTS posts_group_idx ON posts (group_id, created_at DESC, id DESC)`,
+        sql`
+        CREATE TABLE IF NOT EXISTS post_votes (
+          post_id    INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+          user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          option_idx INTEGER NOT NULL CHECK (option_idx >= 0 AND option_idx < 4),
+          created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+          PRIMARY KEY (post_id, user_id)
+        )`,
+        sql`CREATE INDEX IF NOT EXISTS post_votes_post_idx ON post_votes (post_id, option_idx)`,
+        sql`
+        CREATE TABLE IF NOT EXISTS stories (
+          id         SERIAL PRIMARY KEY,
+          user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          text       TEXT NOT NULL DEFAULT '',
+          image      TEXT,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+          expires_at TIMESTAMPTZ NOT NULL DEFAULT (now() + interval '24 hours')
+        )`,
+        sql`CREATE INDEX IF NOT EXISTS stories_active_idx ON stories (expires_at DESC, created_at DESC)`,
+        sql`CREATE INDEX IF NOT EXISTS stories_user_idx ON stories (user_id, created_at DESC)`,
+        sql`
+        CREATE TABLE IF NOT EXISTS story_views (
+          story_id   INTEGER NOT NULL REFERENCES stories(id) ON DELETE CASCADE,
+          user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+          PRIMARY KEY (story_id, user_id)
+        )`
       ];
       if (typeof sql.transaction === "function") {
         await sql.transaction(ddl);
@@ -309,6 +407,7 @@ function ensureSchema(sql) {
         for (const q of ddl) await q;
       }
 
+      await backfillUsernames(sql);
       const rows = await sql`SELECT COUNT(*)::int AS n FROM listings`;
       if (rows[0].n === 0) {
         const inserts = SEED.map((l) => sql`
@@ -379,7 +478,14 @@ function publicListing(r) {
     /* Product page views (detail-open counter, session-throttled
        client-side; POST /api/view increments). */
     views: r.views == null ? 0 : Number(r.views),
-    tags: r.tags || [],
+    /* Tags stored as comma text; seed rows carry an array. */
+    tags: Array.isArray(r.tags) ? r.tags
+      : String(r.tags || "").split(",").map((x) => x.trim()).filter(Boolean),
+    compare_at_usd: r.compare_at_usd == null ? null : Number(r.compare_at_usd),
+    /* Affiliate commission % (0-50) a promoter earns on a sale. */
+    commission_pct: r.commission_pct == null ? 0 : Number(r.commission_pct),
+    status: r.status || "live",
+    seller_username: r.seller_username || null,
     created_at: r.created_at || null
   };
 }
@@ -404,7 +510,9 @@ function buildDemoDoc(l) {
 function publicUser(r) {
   return {
     id: Number(r.id), name: r.name || "", email: r.email,
+    username: r.username || null,
     picture: r.picture || null,
+    cover: r.cover || null,
     is_verified_seller: !!r.is_verified_seller,
     /* Public seller-page bio (null until the user writes one). */
     bio: r.bio || null,
@@ -433,7 +541,7 @@ async function getSessionUser(sql, req) {
   const token = bearerToken(req);
   if (!token) return null;
   const rows = await sql`
-    SELECT u.id, u.email, u.name, u.picture, u.is_verified_seller, u.bio,
+    SELECT u.id, u.email, u.name, u.username, u.picture, u.cover, u.is_verified_seller, u.bio,
            u.contact, u.payment_method, u.payment_account, u.payment_name,
            u.created_at
     FROM sessions s JOIN users u ON u.id = s.user_id
@@ -476,6 +584,56 @@ async function verifyGoogleCredential(credential) {
   return info;
 }
 
+/* ---------- @username handles (phase 3 stage A) ----------
+   Auto-generated from display name, else email local part:
+   lowercase slug, [a-z0-9_], 3-20 chars, numeric suffix when taken.
+   Editable later via PUT /api/profile (same validation). */
+const USERNAME_RE = /^[a-z0-9_]{3,20}$/;
+const RESERVED_USERNAMES = new Set(["admin", "codemen", "kedretech",
+  "kedre", "support", "help", "market", "sell", "explore", "community",
+  "messages", "profile", "orders", "seller", "api"]);
+function slugifyUsername(name, email) {
+  const slug = (v) => String(v || "").normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "").toLowerCase()
+    .replace(/[^a-z0-9_]+/g, "_").replace(/_+/g, "_")
+    .replace(/^_+|_+$/g, "").slice(0, 20).replace(/_+$/g, "");
+  let base = slug(name);
+  if (base.length < 3) base = slug(String(email || "").split("@")[0]);
+  if (base.length < 3) base = (base + "user").slice(0, 20);
+  if (RESERVED_USERNAMES.has(base)) base = (base + "_shop").slice(0, 20);
+  return base;
+}
+/* Assign a unique username to a user who has none yet. The UPDATE is
+   guarded by username IS NULL; a unique-index clash retries with the
+   next numeric suffix. Returns the username (existing or new). */
+async function ensureUsername(sql, user) {
+  if (!user || user.username) return user ? user.username : null;
+  const base = slugifyUsername(user.name, user.email);
+  for (let n = 1; n <= 999; n++) {
+    const suffix = n === 1 ? "" : String(n);
+    const candidate = base.slice(0, 20 - suffix.length) + suffix;
+    try {
+      const rows = await sql`
+        UPDATE users SET username = ${candidate}
+        WHERE id = ${user.id} AND username IS NULL
+        RETURNING username`;
+      if (rows.length) return rows[0].username;
+      const cur = await sql`
+        SELECT username FROM users WHERE id = ${user.id} LIMIT 1`;
+      if (cur.length && cur[0].username) return cur[0].username;
+    } catch (err) {
+      if (!/unique|duplicate/i.test(String(err && err.message))) throw err;
+    }
+  }
+  return null;
+}
+async function backfillUsernames(sql) {
+  const rows = await sql`
+    SELECT id, name, email, username FROM users
+    WHERE username IS NULL ORDER BY id ASC LIMIT 500`;
+  for (const r of rows) await ensureUsername(sql, r);
+}
+
 /* Upsert the user row from a verified Google token payload.
    Returns the public user shape. Caller runs ensureSchema first. */
 async function upsertGoogleUser(sql, info) {
@@ -487,9 +645,11 @@ async function upsertGoogleUser(sql, info) {
           /* Keep a display name the user edited in their profile —
              Google sign-in must not overwrite it on every login. */
           name = CASE WHEN users.name = '' THEN EXCLUDED.name ELSE users.name END
-    RETURNING id, email, name, picture, is_verified_seller, bio,
+    RETURNING id, email, name, username, picture, cover, is_verified_seller, bio,
               contact, payment_method, payment_account, payment_name, created_at`;
-  return publicUser(users[0]);
+  const row = users[0];
+  if (!row.username) row.username = await ensureUsername(sql, row);
+  return publicUser(row);
 }
 
 /* Create a 30-day session for a user; returns the raw bearer token
@@ -585,9 +745,29 @@ async function notifyAdmin(sql, type, title, body, listingId, orderId) {
   }
 }
 
+/* Affiliate commission totals (phase 3 stage B), shown on the
+   profile: approved = owed/paid by sellers directly to the
+   promoter; pending = from orders not yet approved. CodeMen
+   holds no balance — sellers pay promoters directly. */
+const round2 = (v) => Math.round(Number(v || 0) * 100) / 100;
+async function affiliateSummary(sql, userId) {
+  const rows = await sql`
+    SELECT
+      (SELECT COALESCE(SUM(commission_usd), 0)::float FROM orders
+        WHERE ref_user_id = ${userId} AND status = 'approved') AS affiliate_usd,
+      (SELECT COALESCE(SUM(commission_usd), 0)::float FROM orders
+        WHERE ref_user_id = ${userId} AND status = 'pending') AS affiliate_pending_usd`;
+  const r = rows[0] || {};
+  return {
+    affiliate_usd: round2(r.affiliate_usd),
+    affiliate_pending_usd: round2(r.affiliate_pending_usd)
+  };
+}
+
 module.exports = {
   getSql, ensureSchema, publicListing, publicUser, buildDemoDoc,
   hashToken, bearerToken, getSessionUser, notify, notifyAdmin, sendPush,
   verifyGoogleCredential, upsertGoogleUser, createSession,
-  CATEGORIES, PAYMENT_METHODS, SEED, ADMIN_EMAIL, isAdmin
+  slugifyUsername, ensureUsername, USERNAME_RE, RESERVED_USERNAMES,
+  CATEGORIES, PAYMENT_METHODS, SEED, ADMIN_EMAIL, isAdmin, affiliateSummary
 };
