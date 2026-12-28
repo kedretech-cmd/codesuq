@@ -3,20 +3,22 @@
      orders, approvals and verification decisions, even when
      codemen.cv is closed.
    - Offline: app shell precached; navigations network-first with
-     cache fallback; static assets stale-while-revalidate so a
-     deploy is never stuck on a stale app.js (new copy lands in the
-     background, next load is fresh; skipWaiting + clients.claim +
-     the page's controllerchange reload guard finish the update).
+     cache fallback; JS/CSS network-first (cache fallback offline)
+     so code updates — e.g. price-rate changes in app.js — apply
+     on the very next load, never one load late; other static
+     assets stale-while-revalidate. Asset tags carry ?v=16
+     cache-bust queries. skipWaiting + clients.claim + the page's
+     controllerchange reload guard finish the update.
    - NEVER cached: /api/* (except /api/icon), auth, non-GET.
    Served with Cache-Control: no-cache (vercel.json) so updates to
    this file land immediately. Bump CACHE_VERSION on shell changes. */
 
-const CACHE_VERSION = "codemen-v15";
+const CACHE_VERSION = "codemen-v16";
 const SHELL_CACHE = CACHE_VERSION + "-shell";
 const RUNTIME_CACHE = CACHE_VERSION + "-runtime";
 const APP_SHELL = ["/", "/index.html", "/market.html", "/sell.html",
   "/orders.html", "/profile.html", "/help.html",
-  "/styles.css", "/lang.js", "/app.js", "/manifest.json", "/icon.svg"];
+  "/styles.css?v=16", "/lang.js?v=16", "/app.js?v=16", "/manifest.json", "/icon.svg"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -62,7 +64,24 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  /* Static assets + icons: stale-while-revalidate. */
+  /* JS/CSS: network-first so deploys apply immediately; cached
+     copy (query-insensitive, so ?v= bumps still hit) only offline. */
+  if (/\.(?:js|css)$/.test(url.pathname)) {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(RUNTIME_CACHE).then((c) => c.put(req, copy)).catch(() => {});
+          }
+          return res;
+        })
+        .catch(() => caches.match(req, { ignoreSearch: true }))
+    );
+    return;
+  }
+
+  /* Other static assets + icons: stale-while-revalidate. */
   event.respondWith(
     caches.match(req).then((hit) => {
       const network = fetch(req)
