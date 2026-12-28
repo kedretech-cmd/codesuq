@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://accounts.google.com">
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Noto+Serif+Ethiopic:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/admin.css?v=23">
+<link rel="stylesheet" href="/admin.css?v=24">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
@@ -80,6 +80,9 @@
       <button type="button" data-view="users" class="nav-item">
         <span class="nav-ico">👥</span><span class="nav-label">Users</span>
       </button>
+      <button type="button" data-view="community" class="nav-item">
+        <span class="nav-ico">💬</span><span class="nav-label">Community</span>
+      </button>
       <button type="button" data-view="reports" class="nav-item">
         <span class="nav-ico">🚩</span><span class="nav-label">Reports</span>
         <span class="nav-badge hidden" id="reportsBadge">0</span>
@@ -128,6 +131,21 @@
         </div>
         <div class="panel-grid">
           <div class="panel">
+            <h3>Growth — last 7 days</h3>
+            <div class="growth-legend">
+              <span><i class="dot dot-users"></i>New users</span>
+              <span><i class="dot dot-listings"></i>New listings</span>
+              <span><i class="dot dot-posts"></i>New posts</span>
+            </div>
+            <div class="chart growth-chart" id="growthChart"></div>
+          </div>
+          <div class="panel">
+            <h3>Platform snapshot</h3>
+            <div class="snapshot-grid" id="platformSnapshot"></div>
+          </div>
+        </div>
+        <div class="panel-grid">
+          <div class="panel">
             <h3>Recent orders</h3>
             <div id="recentOrders"></div>
           </div>
@@ -169,7 +187,14 @@
       <!-- Listings -->
       <section class="view hidden" id="view-listings">
         <div class="toolbar">
-          <input type="search" id="listingsSearch" placeholder="Search title, category, seller…" aria-label="Search listings">
+          <input type="search" id="listingsSearch" placeholder="Search title, category, seller, @username, tag…" aria-label="Search listings">
+          <div class="chip-row" id="listingsChips">
+            <button type="button" class="chip active" data-filter="all">All</button>
+            <button type="button" class="chip" data-filter="live">🟢 Live</button>
+            <button type="button" class="chip" data-filter="draft">📝 Draft</button>
+            <button type="button" class="chip" data-filter="archived">🗄 Archived</button>
+            <button type="button" class="chip" data-filter="pinned">📌 Pinned</button>
+          </div>
         </div>
         <div id="listingsWrap"></div>
       </section>
@@ -177,7 +202,7 @@
       <!-- Users -->
       <section class="view hidden" id="view-users">
         <div class="toolbar">
-          <input type="search" id="usersSearch" placeholder="Search name or email…" aria-label="Search users">
+          <input type="search" id="usersSearch" placeholder="Search name, @username or email…" aria-label="Search users">
           <div class="chip-row" id="usersChips">
             <button type="button" class="chip active" data-filter="all">All</button>
             <button type="button" class="chip" data-filter="verified">✓ Verified sellers</button>
@@ -186,6 +211,20 @@
         </div>
         <div id="usersWrap"></div>
       </section>
+      <!-- Community moderation -->
+      <section class="view hidden" id="view-community">
+        <div class="toolbar">
+          <input type="search" id="communitySearch" placeholder="Search posts, comments, stories, groups, @username…" aria-label="Search community">
+          <div class="chip-row" id="communityChips">
+            <button type="button" class="chip active" data-filter="posts">💬 Posts</button>
+            <button type="button" class="chip" data-filter="comments">🗨 Comments</button>
+            <button type="button" class="chip" data-filter="stories">⭕ Stories</button>
+            <button type="button" class="chip" data-filter="groups">👥 Groups</button>
+          </div>
+        </div>
+        <div id="communityWrap"></div>
+      </section>
+
       <!-- Reports (phase 3 stage B) -->
       <section class="view hidden" id="view-reports">
         <div id="reportsWrap"></div>
@@ -226,6 +265,6 @@
 
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
-<script src="/admin.js?v=23"></script>
+<script src="/admin.js?v=24"></script>
 </body>
 </html>

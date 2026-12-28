@@ -24,12 +24,13 @@
     view: "overview",
     stats: null, verifications: null, orders: null,
     listings: null, users: null,
-    reports: null, boosts: null,
+    reports: null, boosts: null, community: null,
     filters: {
       verifications: { q: "", f: "pending" },
       orders: { q: "", f: "all" },
-      listings: { q: "" },
-      users: { q: "", f: "all" }
+      listings: { q: "", f: "all" },
+      users: { q: "", f: "all" },
+      community: { q: "", f: "posts" }
     }
   };
 
@@ -64,7 +65,10 @@
     return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
   }
   function pill(status) {
-    var icon = status === "approved" ? "✓ " : status === "pending" ? "⏳ " : "✕ ";
+    var icon = status === "approved" || status === "live" ? "✓ "
+      : status === "pending" ? "⏳ "
+      : status === "draft" ? "📝 "
+      : status === "archived" ? "🗄 " : "✕ ";
     return '<span class="pill ' + esc(status) + '">' + icon + esc(status) + "</span>";
   }
   function avatar(user, cls) {
@@ -258,6 +262,7 @@
   var TITLES = {
     overview: "Overview", verifications: "Seller verifications",
     orders: "Orders", listings: "Listings", users: "Users",
+    community: "💬 Community moderation",
     reports: "🚩 Reports",
     boosts: "🚀 Boost requests"
   };
@@ -279,7 +284,7 @@
   $("#refreshBtn").addEventListener("click", function () {
     state.stats = state.verifications = state.orders =
       state.listings = state.users = state.reports =
-      state.boosts = null;
+      state.boosts = state.community = null;
     loadView(state.view, true);
     toast("Refreshing…");
   });
@@ -328,6 +333,13 @@
         state.reports = data.reports || [];
         renderReports();
       }).catch(function (e) { handleApiError(e, "Could not load reports"); });
+    } else if (view === "community") {
+      if (state.community && !force) return renderCommunity();
+      $("#communityWrap").innerHTML = skeletons();
+      api("/api/admin?view=community").then(function (data) {
+        state.community = data;
+        renderCommunity();
+      }).catch(function (e) { handleApiError(e, "Could not load community"); });
     } else if (view === "boosts") {
       if (state.boosts && !force) return renderBoosts();
       $("#boostsWrap").innerHTML = skeletons();
@@ -380,8 +392,18 @@
       statCard("🛒", s.orders_total, "Orders",
         s.orders_pending + " pending · " + s.orders_rejected + " rejected",
         s.orders_pending > 0) +
-      statCard("📦", s.listings, "Listings", "live on the marketplace") +
-      statCard("👥", s.users, "Users", s.verified_sellers + " verified sellers") +
+      statCard("📦", s.listings, "Listings",
+        (s.listings_live || 0) + " live · " + (s.listings_draft || 0) +
+          " draft · " + (s.listings_archived || 0) + " archived") +
+      statCard("👥", s.users, "Users",
+        s.verified_sellers + " verified sellers · " + (s.follows || 0) + " follows") +
+      statCard("💬", s.posts || 0, "Community posts",
+        (s.post_comments || 0) + " comments · " + (s.post_likes || 0) + " likes") +
+      statCard("📩", s.messages || 0, "Messages", "buyer ↔ seller chats") +
+      statCard("👁", (s.listing_views || 0).toLocaleString("en-US"),
+        "Product views", (s.favorites || 0) + " favorites saved") +
+      statCard("⭐", s.reviews_avg == null ? "—" : s.reviews_avg,
+        "Average rating", (s.reviews || 0) + " product reviews") +
       statCard("🪪", s.verifications_pending, "Pending verifications",
         s.verifications_pending ? "sellers waiting for review" : "all caught up ✓",
         s.verifications_pending > 0) +
@@ -408,6 +430,43 @@
         '<span class="cat-n">' + x.count + "</span></div>";
     }).join("") : emptyState("📦", "No listings yet.");
 
+    var growth = d.growth_7_days || [];
+    var gmax = Math.max.apply(null, growth.map(function (x) {
+      return Math.max(x.users, x.listings, x.posts);
+    }).concat([1]));
+    $("#growthChart").innerHTML = growth.map(function (x) {
+      var dt = new Date(x.day + "T00:00:00");
+      var label = dt.toLocaleDateString("en-GB", { weekday: "short" });
+      function bar(cls, n, what) {
+        return '<div class="growth-bar ' + cls + '" title="' + esc(x.day) +
+          ": " + n + " " + what + '" style="height:' +
+          Math.max(3, Math.round((n / gmax) * 118)) + 'px"></div>';
+      }
+      return '<div class="chart-col"><span class="chart-val">' +
+        (x.users + x.listings + x.posts) + "</span>" +
+        '<div class="growth-bars">' + bar("bar-users", x.users, "new users") +
+        bar("bar-listings", x.listings, "new listings") +
+        bar("bar-posts", x.posts, "new posts") + "</div>" +
+        '<span class="chart-day">' + esc(label) + "</span></div>";
+    }).join("") || emptyState("📈", "No growth data yet.");
+
+    function snap(icon, num, label) {
+      return '<div class="snapshot-item"><span class="snapshot-ico">' + icon +
+        '</span><div><b>' + num + "</b><small>" + esc(label) +
+        "</small></div></div>";
+    }
+    $("#platformSnapshot").innerHTML =
+      snap("🟢", s.listings_live || 0, "Live listings") +
+      snap("📝", s.listings_draft || 0, "Drafts") +
+      snap("🗄", s.listings_archived || 0, "Archived") +
+      snap("📌", s.listings_pinned || 0, "Pinned / boosted") +
+      snap("⭕", s.stories_active || 0, "Active stories") +
+      snap("👥", s.groups || 0, "Groups · " + (s.group_members || 0) + " members") +
+      snap("👁", (s.post_views || 0).toLocaleString("en-US"), "Post views") +
+      snap("♥", s.favorites || 0, "Favorites") +
+      snap("🚩", s.reports || 0, "Listing reports") +
+      snap("🚀", s.boosts_pending || 0, "Pending boosts");
+
     $("#recentOrders").innerHTML = (d.recent_orders || []).length
       ? d.recent_orders.map(function (o) {
           return '<div class="mini-row"><div class="mini-main"><b>' +
@@ -423,7 +482,10 @@
           return '<div class="mini-row">' + avatar(u) +
             '<div class="mini-main"><b>' + esc(u.name || "Unnamed") +
             (u.is_verified_seller ? ' <span class="pill verified">✓ Verified</span>' : "") +
-            "</b><small>" + esc(u.email) + '</small></div>' +
+            "</b><small>" + (u.username ? "@" + esc(u.username) + " · " : "") +
+            esc(u.email) +
+            (u.followers_count != null ? " · " + u.followers_count + " followers" : "") +
+            '</small></div>' +
             '<div class="mini-side"><small style="color:var(--faint)">' +
             when(u.created_at) + "</small></div></div>";
         }).join("")
@@ -549,7 +611,8 @@
       var q = f.q.toLowerCase();
       if (!q) return true;
       return [o.listing_title, o.buyer_name, o.buyer_email, o.buyer_phone,
-        o.seller_name, o.seller_email, o.payment_method]
+        o.seller_name, o.seller_email, o.payment_method,
+        o.ref_name, o.ref_username, o.ref_email]
         .join(" ").toLowerCase().indexOf(q) !== -1;
     });
     if (!rows.length) {
@@ -559,7 +622,7 @@
     $("#ordersWrap").innerHTML =
       '<div class="table-wrap"><table><thead><tr>' +
       "<th>Listing</th><th>Buyer</th><th>Seller</th><th>Payment</th>" +
-      "<th>Price</th><th>Status</th><th>When</th><th>Actions</th>" +
+      "<th>Affiliate</th><th>Price</th><th>Status</th><th>When</th><th>Actions</th>" +
       "</tr></thead><tbody>" +
       rows.map(function (o) {
         var actions = o.status === "pending"
@@ -581,6 +644,15 @@
             "</div></td>" +
           '<td data-label="Payment">' + (o.payment_method
             ? '<span class="pill">' + esc(o.payment_method) + "</span>" : "—") + "</td>" +
+          '<td data-label="Affiliate">' + (o.ref_user_id
+            ? '<div class="cell-main"><b>💸 ' +
+              esc(o.ref_name || o.ref_email || ("User #" + o.ref_user_id)) +
+              "</b><small>" +
+              (o.ref_username ? "@" + esc(o.ref_username) + " · " : "") +
+              (o.commission_usd != null
+                ? money(o.commission_usd) + " commission" : "") +
+              "</small></div>"
+            : '<span style="color:var(--faint)">—</span>') + "</td>" +
           '<td data-label="Price"><b>' + money(o.price_usd) + "</b></td>" +
           '<td data-label="Status">' + pill(o.status) + "</td>" +
           '<td data-label="When">' + when(o.created_at) + "</td>" +
@@ -619,9 +691,14 @@
 
   /* ---------- listings ---------- */
   function renderListings() {
-    var q = state.filters.listings.q.toLowerCase();
+    var f = state.filters.listings;
+    var q = f.q.toLowerCase();
     var rows = (state.listings || []).filter(function (l) {
-      return !q || [l.title, l.category, l.seller_name, l.seller_email]
+      if (f.f === "pinned" && !l.pinned) return false;
+      if (f.f !== "all" && f.f !== "pinned" &&
+          (l.status || "live") !== f.f) return false;
+      return !q || [l.title, l.category, l.seller_name, l.seller_email,
+        l.seller_username, l.status, (l.tags || []).join(" ")]
         .join(" ").toLowerCase().indexOf(q) !== -1;
     });
     if (!rows.length) {
@@ -630,20 +707,35 @@
     }
     $("#listingsWrap").innerHTML =
       '<div class="table-wrap"><table><thead><tr>' +
-      "<th>Listing</th><th>Seller</th><th>Price</th><th>Sales</th>" +
+      "<th>Listing</th><th>Seller</th><th>Status</th><th>Price</th>" +
+      "<th>Views</th><th>Rating</th><th>Sales</th>" +
       "<th>ZIP</th><th>Published</th><th>Actions</th>" +
       "</tr></thead><tbody>" +
       rows.map(function (l) {
         return "<tr>" +
           '<td data-label="Listing"><div class="cell-main"><b>' + esc(l.title) +
             (l.pinned ? ' <span class="pill pinned">📌 Pinned</span>' : "") +
-            "</b><small>" + esc(l.category) + "</small></div></td>" +
+            "</b><small>" + esc(l.category) +
+            ((l.tags || []).length
+              ? " · " + l.tags.map(function (t) { return "#" + esc(t); }).join(" ")
+              : "") +
+            (l.commission_pct ? " · 💸 " + l.commission_pct + "% affiliate" : "") +
+            "</small></div></td>" +
           '<td data-label="Seller"><div class="cell-main"><b>' +
             esc(l.seller_name || "KEDRE TECH") +
             (l.seller_verified ? ' <span class="pill verified">✓ Verified</span>' : "") +
-            "</b>" + (l.seller_email ? "<small>" + esc(l.seller_email) + "</small>" : "") +
-            "</div></td>" +
-          '<td data-label="Price"><b>' + money(l.price_usd) + "</b></td>" +
+            "</b><small>" +
+            (l.seller_username ? "@" + esc(l.seller_username) + " · " : "") +
+            esc(l.seller_email || "") + "</small></div></td>" +
+          '<td data-label="Status">' + pill(l.status || "live") + "</td>" +
+          '<td data-label="Price"><b>' + money(l.price_usd) + "</b>" +
+            (l.compare_at_usd && l.compare_at_usd > l.price_usd
+              ? '<br><small style="color:var(--faint)"><s>' +
+                money(l.compare_at_usd) + "</s></small>" : "") + "</td>" +
+          '<td data-label="Views">👁 ' + (l.views || 0) + "</td>" +
+          '<td data-label="Rating">' + (l.review_count
+            ? "⭐ " + l.avg_rating + " (" + l.review_count + ")"
+            : '<span style="color:var(--faint)">—</span>') + "</td>" +
           '<td data-label="Sales">' + l.sales + "</td>" +
           '<td data-label="ZIP">' + (l.zip_name
             ? '<span class="mono">' + esc(l.zip_name) + "</span><br>" +
@@ -705,7 +797,8 @@
       if (f.f === "verified" && !u.is_verified_seller) return false;
       if (f.f === "unverified" && u.is_verified_seller) return false;
       var q = f.q.toLowerCase();
-      return !q || (u.name + " " + u.email).toLowerCase().indexOf(q) !== -1;
+      return !q || [u.name, u.username, u.email].join(" ")
+        .toLowerCase().indexOf(q) !== -1;
     });
     if (!rows.length) {
       $("#usersWrap").innerHTML = emptyState("👥", "No users match.");
@@ -713,24 +806,40 @@
     }
     $("#usersWrap").innerHTML =
       '<div class="table-wrap"><table><thead><tr>' +
-      "<th>User</th><th>Seller status</th><th>Listings</th><th>Orders</th>" +
+      "<th>User</th><th>Seller status</th><th>Followers</th><th>Listings</th>" +
+      "<th>Posts</th><th>Sales</th><th>Orders</th>" +
       "<th>Joined</th><th>Actions</th>" +
       "</tr></thead><tbody>" +
       rows.map(function (u) {
         var isMe = String(u.email || "").toLowerCase() === ADMIN_EMAIL;
-        var action = isMe
-          ? '<span class="pill verified">ADMIN</span>'
-          : u.is_verified_seller
-            ? '<button class="act no" data-user-unverify="' + u.id + '">Remove verified</button>'
-            : '<button class="act ok" data-user-verify="' + u.id + '">✓ Make verified</button>';
+        var sellerHref = isMe ? "/seller?id=0"
+          : u.username ? "/seller?u=" + encodeURIComponent(u.username)
+          : "/seller?id=" + u.id;
+        var action = '<div class="row-actions">' +
+          '<a class="act" href="' + sellerHref +
+            '" target="_blank" rel="noopener">🏪 Seller page</a>' +
+          (isMe
+            ? '<span class="pill verified">ADMIN</span>'
+            : u.is_verified_seller
+              ? '<button class="act no" data-user-unverify="' + u.id + '">Remove verified</button>'
+              : '<button class="act ok" data-user-verify="' + u.id + '">✓ Make verified</button>') +
+          "</div>";
         return "<tr>" +
           '<td data-label="User"><div style="display:flex;gap:11px;align-items:center;justify-content:flex-end">' +
             avatar(u) + '<div class="cell-main"><b>' + esc(u.name || "Unnamed") +
-            "</b><small>" + esc(u.email) + "</small></div></div></td>" +
+            "</b><small>" + (u.username ? "@" + esc(u.username) + " · " : "") +
+            esc(u.email) + "</small></div></div></td>" +
           '<td data-label="Seller status">' + (u.is_verified_seller
             ? '<span class="pill verified">✓ Verified Seller</span>'
             : '<span class="pill">Not verified</span>') + "</td>" +
+          '<td data-label="Followers">' +
+            (u.followers_count == null ? "—" : u.followers_count) +
+            (u.following_count != null
+              ? '<br><small style="color:var(--faint)">following ' +
+                u.following_count + "</small>" : "") + "</td>" +
           '<td data-label="Listings">' + (u.listings_count == null ? "—" : u.listings_count) + "</td>" +
+          '<td data-label="Posts">' + (u.posts_count == null ? "—" : u.posts_count) + "</td>" +
+          '<td data-label="Sales">' + (u.sales_count == null ? "—" : u.sales_count) + "</td>" +
           '<td data-label="Orders">' + (u.orders_count == null ? "—" : u.orders_count) + "</td>" +
           '<td data-label="Joined">' + when(u.created_at) + "</td>" +
           '<td data-label="Actions">' + action + "</td></tr>";
@@ -769,6 +878,165 @@
     });
   }
 
+
+
+  /* ---------- community moderation ---------- */
+  function excerpt(text, n) {
+    var t = String(text || "").replace(/\s+/g, " ").trim();
+    return t.length > n ? t.slice(0, n - 1) + "…" : t;
+  }
+  function authorCell(name, username, picture, verified) {
+    return '<div style="display:flex;gap:11px;align-items:center;justify-content:flex-end">' +
+      avatar({ picture: picture }) +
+      '<div class="cell-main"><b>' + esc(name || "Unnamed") +
+      (verified ? ' <span class="pill verified">✓ Verified</span>' : "") +
+      "</b><small>" + (username ? "@" + esc(username) : "") +
+      "</small></div></div>";
+  }
+  function renderCommunity() {
+    var d = state.community || {};
+    var f = state.filters.community;
+    var q = f.q.toLowerCase();
+    function match(parts) {
+      return !q || parts.join(" ").toLowerCase().indexOf(q) !== -1;
+    }
+    var html = "";
+    if (f.f === "posts") {
+      var posts = (d.posts || []).filter(function (x) {
+        return match([x.body, x.author_name, x.author_username,
+          x.listing_title, x.group_name]);
+      });
+      html = posts.length
+        ? '<div class="table-wrap"><table><thead><tr>' +
+          "<th>Post</th><th>Author</th><th>Engagement</th><th>When</th><th>Actions</th>" +
+          "</tr></thead><tbody>" + posts.map(function (x) {
+            var tags = (x.has_image ? ' <span class="pill">🖼 Photo</span>' : "") +
+              (x.has_poll ? ' <span class="pill">📊 Poll</span>' : "") +
+              (x.locked ? ' <span class="pill pending">🔒 Locked' +
+                (x.price_usd != null ? " " + money(x.price_usd) : "") + "</span>" : "") +
+              (x.group_name ? ' <span class="pill">👥 ' + esc(x.group_name) + "</span>" : "");
+            return "<tr>" +
+              '<td data-label="Post"><div class="cell-main"><b>' +
+                esc(excerpt(x.body, 140) || "(no text)") + "</b><small>" +
+                (x.listing_title ? "📦 " + esc(x.listing_title) + " · " : "") +
+                tags + "</small></div></td>" +
+              '<td data-label="Author">' +
+                authorCell(x.author_name, x.author_username, x.author_picture, x.author_verified) + "</td>" +
+              '<td data-label="Engagement">♥ ' + x.likes_count +
+                " · 💬 " + x.comments_count + " · 👁 " + x.views + "</td>" +
+              '<td data-label="When">' + when(x.created_at) + "</td>" +
+              '<td data-label="Actions"><div class="row-actions">' +
+                '<a class="act" href="/community?post=' + x.id +
+                  '" target="_blank" rel="noopener">👁 View</a>' +
+                '<button class="act no" data-community-delete="delete_post" data-id="' +
+                  x.id + '">🗑 Delete</button></div></td></tr>';
+          }).join("") + "</tbody></table></div>"
+        : emptyState("💬", "No community posts match.");
+    } else if (f.f === "comments") {
+      var comments = (d.comments || []).filter(function (x) {
+        return match([x.body, x.author_name, x.author_username]);
+      });
+      html = comments.length
+        ? '<div class="table-wrap"><table><thead><tr>' +
+          "<th>Comment</th><th>Author</th><th>When</th><th>Actions</th>" +
+          "</tr></thead><tbody>" + comments.map(function (x) {
+            return "<tr>" +
+              '<td data-label="Comment"><div class="cell-main"><b>' +
+                esc(excerpt(x.body, 160)) + "</b><small>on post #" +
+                x.post_id + "</small></div></td>" +
+              '<td data-label="Author">' +
+                authorCell(x.author_name, x.author_username, x.author_picture, false) + "</td>" +
+              '<td data-label="When">' + when(x.created_at) + "</td>" +
+              '<td data-label="Actions"><div class="row-actions">' +
+                '<a class="act" href="/community?post=' + x.post_id +
+                  '" target="_blank" rel="noopener">👁 View post</a>' +
+                '<button class="act no" data-community-delete="delete_comment" data-id="' +
+                  x.id + '">🗑 Delete</button></div></td></tr>';
+          }).join("") + "</tbody></table></div>"
+        : emptyState("🗨", "No comments match.");
+    } else if (f.f === "stories") {
+      var stories = (d.stories || []).filter(function (x) {
+        return match([x.text, x.author_name, x.author_username]);
+      });
+      html = stories.length
+        ? '<div class="table-wrap"><table><thead><tr>' +
+          "<th>Story</th><th>Author</th><th>Views</th><th>Expires</th><th>Actions</th>" +
+          "</tr></thead><tbody>" + stories.map(function (x) {
+            return "<tr>" +
+              '<td data-label="Story"><div class="cell-main"><b>' +
+                esc(excerpt(x.text, 120) || "(photo story)") + "</b>" +
+                (x.has_image ? "<small>🖼 Photo</small>" : "") + "</div></td>" +
+              '<td data-label="Author">' +
+                authorCell(x.author_name, x.author_username, x.author_picture, false) + "</td>" +
+              '<td data-label="Views">👁 ' + x.views_count + "</td>" +
+              '<td data-label="Expires">' + when(x.expires_at) + "</td>" +
+              '<td data-label="Actions">' +
+                '<button class="act no" data-community-delete="delete_story" data-id="' +
+                  x.id + '">🗑 Delete</button></td></tr>';
+          }).join("") + "</tbody></table></div>"
+        : emptyState("⭕", "No active stories.");
+    } else {
+      var groups = (d.groups || []).filter(function (x) {
+        return match([x.name, x.description, x.creator_name, x.creator_username]);
+      });
+      html = groups.length
+        ? '<div class="table-wrap"><table><thead><tr>' +
+          "<th>Group</th><th>Creator</th><th>Members</th><th>Posts</th><th>Actions</th>" +
+          "</tr></thead><tbody>" + groups.map(function (x) {
+            return "<tr>" +
+              '<td data-label="Group"><div class="cell-main"><b>' +
+                esc(x.emoji || "🌍") + " " + esc(x.name) + "</b><small>" +
+                esc(excerpt(x.description, 120)) + "</small></div></td>" +
+              '<td data-label="Creator"><div class="cell-main"><b>' +
+                esc(x.creator_name || "—") + "</b><small>" +
+                (x.creator_username ? "@" + esc(x.creator_username) : "") +
+                "</small></div></td>" +
+              '<td data-label="Members">' + x.members_count + "</td>" +
+              '<td data-label="Posts">' + x.posts_count + "</td>" +
+              '<td data-label="Actions">' +
+                '<button class="act no" data-community-delete="delete_group" data-id="' +
+                  x.id + '">🗑 Delete group</button></td></tr>';
+          }).join("") + "</tbody></table></div>"
+        : emptyState("👥", "No groups match.");
+    }
+    $("#communityWrap").innerHTML = html;
+    bindCommunityActions();
+  }
+  function bindCommunityActions() {
+    var labels = {
+      delete_post: ["Delete this post?",
+        "The post, its likes and comments will be removed permanently.", "post"],
+      delete_comment: ["Delete this comment?",
+        "The comment will be removed permanently.", "comment"],
+      delete_story: ["Delete this story?",
+        "The story will be removed right away.", "story"],
+      delete_group: ["Delete this group?",
+        "The group and its members list will be removed. Posts stay in the community feed.", "group"]
+    };
+    $$("[data-community-delete]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var action = btn.dataset.communityDelete;
+        var id = Number(btn.dataset.id);
+        var cfg = labels[action];
+        var body = { action: action };
+        body[action.replace("delete_", "") + "_id"] = id;
+        confirmDialog({
+          title: cfg[0], body: cfg[1],
+          okLabel: "🗑 Delete " + cfg[2], danger: true
+        }).then(function (r) {
+          if (!r) return;
+          btn.disabled = true;
+          api("/api/admin", { method: "POST", body: body })
+            .then(function () {
+              toast(cfg[2].charAt(0).toUpperCase() + cfg[2].slice(1) + " deleted.", "ok");
+              state.community = null;
+              loadView("community", true); refreshStatsQuiet();
+            })
+            .catch(function (e) { btn.disabled = false; handleApiError(e, "Delete failed"); });
+        });
+      });
+    });
+  }
 
   /* ---------- reports / boosts (phase 3 stage B) ---------- */
   function renderReports() {
@@ -909,6 +1177,9 @@
   wireSearch("#ordersSearch", "orders", renderOrders);
   wireChips("ordersChips", "orders", renderOrders);
   wireSearch("#listingsSearch", "listings", renderListings);
+  wireChips("listingsChips", "listings", renderListings);
+  wireSearch("#communitySearch", "community", renderCommunity);
+  wireChips("communityChips", "community", renderCommunity);
   wireSearch("#usersSearch", "users", renderUsers);
   wireChips("usersChips", "users", renderUsers);
 
