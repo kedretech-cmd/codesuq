@@ -89,7 +89,26 @@ window.CODEMEN_I18N = {
     rate_own: "⭐ This is your listing — buyers' reviews will appear here.",
     rate_signin: "Continue with Google to rate this product ⭐",
     rate_pick: "Tap the stars to rate 1–5",
-    reviews_count: "reviews"
+    reviews_count: "reviews",
+    seller_eyebrow: "Seller shop", seller_listings_h: "Products by this seller",
+    seller_reviews_h: "⭐ Reviews received",
+    seller_no_listings: "No products yet — check back soon.",
+    seller_no_reviews: "No reviews yet.",
+    seller_not_found: "That seller no longer exists.",
+    back_market: "← Back to marketplace",
+    follow_btn: "＋ Follow", following_btn: "✓ Following",
+    follow_signin: "Continue with Google to follow this seller 👥",
+    followers_stat: "Followers", sales_stat: "Sales",
+    listings_stat: "Listings", views_stat: "Views", views_word: "views",
+    share_btn: "↗ Share", link_copied: "🔗 Link copied — share it anywhere",
+    fav_filter: "♥ Favorites", fav_title: "♥ My favorites",
+    fav_none: "No favorites yet — tap ♡ on any product to save it here.",
+    fav_added: "♥ Saved to favorites", fav_removed: "Removed from favorites",
+    fav_signin: "Continue with Google to save favorites ♥",
+    bio_label: "Bio — shown on your seller page",
+    bio_ph: "Tell buyers about yourself and your code… (max 300 characters)",
+    my_seller_page: "🏪 View my seller page →",
+    kedre_bio: "KEDRE TECH starter shop — website code, apps, plugins and tools, with screenshots first and ZIP delivery after approval. ኮድዎ። ዋጋዎ። ገበያዎ።"
   },
   am: {
     nav_home: "መነሻ", nav_market: "ገበያ", nav_sell: "ሽጥ",
@@ -169,7 +188,26 @@ window.CODEMEN_I18N = {
     rate_own: "⭐ ይህ የራስህ product ነው — የገዢዎች አስተያየት እዚህ ይታያል።",
     rate_signin: "ለዚህ product ደረጃ ለመስጠት በGoogle ግባ ⭐",
     rate_pick: "1–5 ደረጃ ለመስጠት ኮከቦቹን ንካ",
-    reviews_count: "አስተያየቶች"
+    reviews_count: "አስተያየቶች",
+    seller_eyebrow: "የሻጭ ሱቅ", seller_listings_h: "የዚህ ሻጭ products",
+    seller_reviews_h: "⭐ የተቀበሉ አስተያየቶች",
+    seller_no_listings: "እስካሁን product የለም — ቶሎ ተመልሰህ እይ።",
+    seller_no_reviews: "እስካሁን አስተያየት የለም።",
+    seller_not_found: "ይህ ሻጭ አሁን የለም።",
+    back_market: "← ወደ ገበያው ተመለስ",
+    follow_btn: "＋ ተከተል", following_btn: "✓ እየተከተልክ ነው",
+    follow_signin: "ይህን ሻጭ ለመከተል በGoogle ግባ 👥",
+    followers_stat: "ተከታዮች", sales_stat: "ሽያጮች",
+    listings_stat: "ዝርዝሮች", views_stat: "ዕይታዎች", views_word: "ዕይታዎች",
+    share_btn: "↗ አጋራ", link_copied: "🔗 Link ተቀድቷል — የፈለግከው ቦታ አጋራ",
+    fav_filter: "♥ ተወዳጆች", fav_title: "♥ የእኔ ተወዳጆች",
+    fav_none: "እስካሁን ተወዳጅ የለም — ለማስቀመጥ በማንኛውም product ላይ ♡ ንካ።",
+    fav_added: "♥ ወደ ተወዳጆች ተቀምጧል", fav_removed: "ከተወዳጆች ተወግዷል",
+    fav_signin: "ተወዳጆችን ለማስቀመጥ በGoogle ግባ ♥",
+    bio_label: "Bio — በሻጭ ገጽህ ላይ ይታያል",
+    bio_ph: "ስለ ራስህ እና ስለ ኮድህ ለገዢዎች ንገራቸው… (እስከ 300 ፊደል)",
+    my_seller_page: "🏪 የሻጭ ገጼን እይ →",
+    kedre_bio: "የKEDRE TECH መነሻ ሱቅ — የዌብሳይት ኮድ፣ አፕ፣ ፕለጊን እና መሣሪያዎች፤ መጀመሪያ screenshots፣ ከጽድቅ በኋላ ZIP ማውረጃ። ኮድዎ። ዋጋዎ። ገበያዎ።"
   }
 };
 
@@ -289,17 +327,18 @@ window.CODEMEN_NOTIFICATIONS = function (deps) {
     $("#notifEmpty").classList.toggle("hidden", state.notifications.length > 0);
     $("#notifList").innerHTML = state.notifications.map((n) =>
       '<button class="notif-item' + (n.is_read ? "" : " unread") + '" data-notif="' + esc(n.id) +
-      '" data-type="' + esc(n.type) + '" type="button">' +
+      '" data-type="' + esc(n.type) + '" data-listing="' +
+      esc(n.listing_id == null ? "" : n.listing_id) + '" type="button">' +
       '<span class="notif-title">' + esc(n.title) +
       '<small>' + esc(timeAgo(n.created_at)) + "</small></span>" +
       '<span class="notif-body">' + esc(n.body) + "</span></button>").join("");
     $("#notifList").querySelectorAll("[data-notif]").forEach((el) =>
-      el.addEventListener("click", () => openNotification(el.dataset.notif, el.dataset.type)));
+      el.addEventListener("click", () => openNotification(el.dataset.notif, el.dataset.type, el.dataset.listing)));
   }
   async function loadNotifications(announce) {
     if (!signedIn()) return;
     try {
-      const r = await fetch("/api/state.notifications", { headers: authHeaders() });
+      const r = await fetch("/api/notifications", { headers: authHeaders() });
       if (!r.ok) return;
       const data = await r.json();
       const list = data.notifications || [];
@@ -327,7 +366,7 @@ window.CODEMEN_NOTIFICATIONS = function (deps) {
   }
   async function markNotifRead(id) {
     try {
-      await fetch("/api/state.notifications", {
+      await fetch("/api/notifications", {
         method: "POST",
         headers: Object.assign({ "content-type": "application/json" }, authHeaders()),
         body: JSON.stringify(id ? { action: "read", id: Number(id) } : { action: "read" })
@@ -335,14 +374,18 @@ window.CODEMEN_NOTIFICATIONS = function (deps) {
     } catch (e) {}
     loadNotifications();
   }
-  function openNotification(id, type) {
+  function openNotification(id, type, listingId) {
     markNotifRead(id);
     $("#notifPanel").classList.add("hidden");
     const target = type === "new_order" ? "/orders"
       : (type === "order_approved" || type === "order_rejected") ? "/orders"
       : type === "verification_request" ? "/sell"
       : (type === "verification_approved" || type === "verification_rejected") ? "/sell"
-      : type === "listing_published" ? "/sell" : "/market";
+      : type === "listing_published" ? "/sell"
+      : type === "new_follower" ? "/profile"
+      : (type === "new_listing" || type === "review") && listingId
+        ? "/market?listing=" + encodeURIComponent(listingId)
+      : "/market";
     loadOrders(); loadVerify();
     if (window.location.pathname !== target) window.location.href = target;
     else window.scrollTo({ top: 0, behavior: "smooth" });
@@ -571,4 +614,240 @@ window.CODEMEN_NOTIFICATIONS = function (deps) {
     chime: chime, pushSupported: pushSupported, timeAgo: timeAgo,
     currentPushSubscription: currentPushSubscription
   };
+};
+
+/* ---------- favorites ♥ + seller shop + follows + share deep link
+   (Fulbek-style phase 1; factory split from app.js for push size,
+   same pattern as CODEMEN_NOTIFICATIONS). app.js passes helpers and
+   the shared state object; listing pool stays owned by app.js. */
+window.CODEMEN_SOCIAL = function (deps) {
+  const { $, tog, t, esc, cardHTML, bindCards, render, signedIn,
+    authHeaders, saveSession, toast, verifiedCheck, starsHTML,
+    reviewDate, paintDetailFav, openDetail, all, isFavorite, getDbMode,
+    getCurrentUser, getCurrent, getListings, pushListing,
+    getActiveCat, getLang, PAGE, state } = deps;
+
+  /* ---------- favorites ♥ ---------- */
+  async function loadFavorites() {
+    if (!signedIn() || !getDbMode()) return;
+    if (state.favoritesLoadedFor === getCurrentUser().id) return;
+    state.favoritesLoadedFor = getCurrentUser().id;
+    try {
+      const r = await fetch("/api/favorites", { headers: authHeaders() });
+      const data = await r.json().catch(() => ({}));
+      if (r.ok && Array.isArray(data.favorites)) {
+        state.favoriteIds = new Set(data.favorites.map(Number));
+        state.favoriteListings = Array.isArray(data.listings) ? data.listings : [];
+        /* Favorites outside the newest-100 still show in ♥ filter. */
+        state.favoriteListings.forEach((fl) => {
+          if (!getListings().some((x) => String(x.id) === String(fl.id)))
+            pushListing(fl);
+        });
+        render(); renderFavorites();
+        if (getCurrent()) paintDetailFav(getCurrent());
+        if (state.sellerData) renderSeller();
+      } else if (r.status === 401) {
+        state.favoritesLoadedFor = null;
+      }
+    } catch (e) { state.favoritesLoadedFor = null; }
+  }
+
+  function paintFavButtons(l) {
+    document.querySelectorAll('[data-fav="' + l.id + '"]').forEach((b) => {
+      const onFav = isFavorite(l);
+      b.textContent = onFav ? "♥" : "♡";
+      b.classList.toggle("on", onFav);
+      b.setAttribute("aria-pressed", onFav ? "true" : "false");
+    });
+    if (getCurrent() && String(getCurrent().id) === String(l.id)) paintDetailFav(l);
+  }
+
+  async function toggleFavorite(l) {
+    if (!signedIn()) { toast(t("fav_signin")); return; }
+    if (!getDbMode() || !Number.isInteger(Number(l.id))) return;
+    const id = Number(l.id);
+    const was = state.favoriteIds.has(id);
+    /* Optimistic flip; server response reconciles, error rolls back. */
+    if (was) state.favoriteIds.delete(id); else state.favoriteIds.add(id);
+    paintFavButtons(l);
+    try {
+      const r = await fetch("/api/favorites", {
+        method: "POST",
+        headers: Object.assign({ "content-type": "application/json" }, authHeaders()),
+        body: JSON.stringify({ listing_id: id })
+      });
+      const data = await r.json().catch(() => ({}));
+      if (r.ok) {
+        if (data.favorite) state.favoriteIds.add(id); else state.favoriteIds.delete(id);
+        state.favoriteListings = state.favoriteListings.filter((x) => Number(x.id) !== id);
+        if (data.favorite) state.favoriteListings.unshift(l);
+        toast(data.favorite ? t("fav_added") : t("fav_removed"));
+      } else {
+        if (was) state.favoriteIds.add(id); else state.favoriteIds.delete(id);
+        if (r.status === 401) { saveSession(null, null); toast(t("fav_signin")); }
+        else toast(data.error || "Could not update favorites.");
+      }
+    } catch (e) {
+      if (was) state.favoriteIds.add(id); else state.favoriteIds.delete(id);
+      toast("Could not update favorites — check your connection.");
+    }
+    paintFavButtons(l);
+    if (getActiveCat() === "favorites") render();
+    renderFavorites();
+  }
+
+  /* Profile ♥ section (profile page only). */
+  function renderFavorites() {
+    const box = $("#favGrid");
+    if (!box) return;
+    const list = state.favoriteListings.filter((l) => isFavorite(l));
+    box.innerHTML = list.map(cardHTML).join("");
+    tog("#favEmpty", list.length > 0);
+    bindCards(box, list);
+  }
+
+  /* ---------- seller public profile (/seller?id=) ---------- */
+  async function loadSeller() {
+    if (PAGE !== "seller" || !$("#sellerHead")) return;
+    const id = new URLSearchParams(window.location.search).get("id") || "0";
+    try {
+      const r = await fetch("/api/seller?id=" + encodeURIComponent(id),
+        { headers: authHeaders() });
+      const data = await r.json().catch(() => ({}));
+      if (r.ok && data.seller) {
+        state.sellerData = data;
+        /* Shop listings join the pool so detail/favorites resolve. */
+        (data.listings || []).forEach((sl) => {
+          if (!getListings().some((x) => String(x.id) === String(sl.id)))
+            pushListing(sl);
+        });
+        renderSeller();
+        openDeepLink();
+        return;
+      }
+      $("#sellerHead").innerHTML = '<p class="empty">' +
+        esc(data.error || t("seller_not_found")) + "</p>";
+      tog("#sellerEmpty", true);
+    } catch (e) {
+      $("#sellerHead").innerHTML = '<p class="empty">' +
+        esc(t("seller_not_found")) + "</p>";
+    }
+  }
+
+  function renderSeller() {
+    const head = $("#sellerHead");
+    if (!head || !state.sellerData) return;
+    const s = state.sellerData.seller, st = state.sellerData.stats || {};
+    const initial = esc(String(s.name || "?").trim().charAt(0).toUpperCase() || "?");
+    const avatar = s.picture
+      ? '<img class="seller-avatar" src="' + esc(s.picture) +
+        '" alt="" referrerpolicy="no-referrer">'
+      : '<span class="seller-avatar seller-initial">' + initial + "</span>";
+    const since = s.created_at
+      ? '<p class="hint">' + t("member_since") + " " +
+        new Date(s.created_at).toLocaleDateString(
+          getLang() === "am" ? "am-ET" : "en-GB",
+          { day: "numeric", month: "short", year: "numeric" }) + "</p>"
+      : "";
+    const bio = s.bio || (s.is_kedre ? t("kedre_bio") : "");
+    const followBtn = state.sellerData.is_self || s.follow_id == null ? ""
+      : '<div class="seller-follow"><button class="btn follow-btn ' +
+        (state.sellerData.is_following ? "following" : "btn-accent") +
+        '" id="followBtn" type="button">' +
+        (state.sellerData.is_following ? t("following_btn") : t("follow_btn")) +
+        "</button></div>";
+    const stat = (val, label) =>
+      '<div class="seller-stat"><b>' + val + "</b><span>" + label + "</span></div>";
+    head.innerHTML =
+      '<div class="seller-card">' + avatar +
+      '<div class="seller-id"><h2>' + esc(s.name) +
+      verifiedCheck(s.is_verified_seller) + "</h2>" + since +
+      (bio ? '<p class="seller-bio">' + esc(bio) + "</p>" : "") +
+      "</div>" + followBtn + "</div>" +
+      '<div class="seller-stats">' +
+      stat(esc(st.listings || 0), t("listings_stat")) +
+      stat(esc(st.sales || 0), t("sales_stat")) +
+      stat(st.avg_rating != null
+        ? "★ " + esc(Number(st.avg_rating).toFixed(1)) +
+          ' <small>(' + esc(st.review_count || 0) + ")</small>"
+        : "—", t("reviews_count")) +
+      stat('<span id="followerCount">' + esc(st.followers || 0) + "</span>",
+        t("followers_stat")) +
+      stat("👁 " + esc(Number(st.views || 0).toLocaleString("en-US")),
+        t("views_stat")) +
+      "</div>";
+    const fb = $("#followBtn");
+    if (fb) fb.addEventListener("click", toggleFollow);
+
+    const list = state.sellerData.listings || [];
+    $("#sellerGrid").innerHTML = list.map(cardHTML).join("");
+    tog("#sellerEmpty", list.length > 0);
+    bindCards($("#sellerGrid"), list);
+
+    const reviews = state.sellerData.reviews || [];
+    $("#sellerReviews").innerHTML =
+      '<h3 class="seller-h">' + t("seller_reviews_h") + "</h3>" +
+      (reviews.length
+        ? '<div class="reviews-list">' + reviews.map((r) =>
+            '<div class="review">' +
+            (r.picture
+              ? '<img class="review-ava" src="' + esc(r.picture) + '" alt="" loading="lazy" decoding="async">'
+              : '<span class="review-ava review-initial">' +
+                esc(String(r.name || "?").trim().charAt(0).toUpperCase() || "?") + "</span>") +
+            '<div class="review-body"><p class="review-head"><b>' + esc(r.name) + "</b>" +
+            verifiedCheck(r.is_verified_seller) +
+            ' <span class="muted">· ' + esc(reviewDate(r.created_at)) +
+            (r.listing_title ? " · " + esc(r.listing_title) : "") + "</span></p>" +
+            '<p class="review-stars">' + starsHTML(r.rating) + "</p>" +
+            (r.comment ? '<p class="review-text">' + esc(r.comment) + "</p>" : "") +
+            "</div></div>").join("") + "</div>"
+        : '<p class="muted">' + t("seller_no_reviews") + "</p>");
+  }
+
+  async function toggleFollow() {
+    if (!state.sellerData) return;
+    if (!signedIn()) { toast(t("follow_signin")); return; }
+    const s = state.sellerData.seller;
+    const btn = $("#followBtn");
+    if (btn) btn.disabled = true;
+    try {
+      const r = state.sellerData.is_following
+        ? await fetch("/api/follow?seller_id=" + encodeURIComponent(s.follow_id),
+            { method: "DELETE", headers: authHeaders() })
+        : await fetch("/api/follow", {
+            method: "POST",
+            headers: Object.assign({ "content-type": "application/json" }, authHeaders()),
+            body: JSON.stringify({ seller_id: s.follow_id })
+          });
+      const data = await r.json().catch(() => ({}));
+      if (r.ok) {
+        state.sellerData.is_following = !!data.following;
+        state.sellerData.stats.followers = data.followers;
+        renderSeller();
+      } else if (r.status === 401) {
+        saveSession(null, null); toast(t("follow_signin"));
+      } else {
+        toast(data.error || "Could not update following.");
+      }
+    } catch (e) {
+      toast("Could not update following — check your connection.");
+    } finally {
+      const b = $("#followBtn");
+      if (b) b.disabled = false;
+    }
+  }
+
+  /* Share deep link: /market?listing=<id> opens that product. */
+  function openDeepLink() {
+    if (state.deepLinkDone || !$("#detailModal")) return;
+    const id = new URLSearchParams(window.location.search).get("listing");
+    if (!id) { state.deepLinkDone = true; return; }
+    const l = all().find((x) => String(x.id) === String(id));
+    if (!l) return; /* seller listings may still be loading */
+    state.deepLinkDone = true;
+    openDetail(l);
+  }
+
+  return { loadFavorites, toggleFavorite, renderFavorites,
+    loadSeller, renderSeller, toggleFollow, openDeepLink };
 };
