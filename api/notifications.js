@@ -29,12 +29,15 @@ async function handleNotifications(req, res) {
     if (!user) return fail(res, 401, "Continue with Google to see notifications.");
 
     if (req.method === "GET") {
+      const rawLimit = Number(req.query && req.query.limit);
+      const limit = Number.isInteger(rawLimit)
+        ? Math.max(1, Math.min(100, rawLimit)) : 30;
       const rows = await sql`
         SELECT id, type, title, body, listing_id, order_id, is_read, created_at
         FROM notifications
         WHERE user_id = ${user.id}
         ORDER BY created_at DESC, id DESC
-        LIMIT 30`;
+        LIMIT ${limit}`;
       const unreadRows = await sql`
         SELECT COUNT(*)::int AS n FROM notifications
         WHERE user_id = ${user.id} AND is_read = false`;

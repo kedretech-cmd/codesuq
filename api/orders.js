@@ -1,7 +1,11 @@
 /* /api/orders — orders with seller approval.
-   POST   { listing_id, buyer_name, buyer_phone, message? }
+   POST   { listing_id, buyer_name, buyer_phone, message?, ref_user_id? }
           Create an order (signed-in buyers only). Status starts
           'pending'; the code stays locked until the seller approves.
+          Affiliate: a valid ref_user_id (not buyer, not seller) on a
+          listing with commission_pct > 0 snapshots commission_usd;
+          approval notifies the referrer + seller (seller pays the
+          referrer directly).
    POST   { action: "approve"|"reject", order_id }
           Seller decision. Only the listing's seller may act — or the
           KEDRE TECH admin for starter listings (seller_user_id NULL).
@@ -28,6 +32,8 @@ function publicOrder(r) {
     seller_verified: r.seller_verified == null ? null : !!r.seller_verified,
     buyer_verified: r.buyer_verified == null ? null : !!r.buyer_verified,
     seller_user_id: r.seller_user_id == null ? null : Number(r.seller_user_id),
+    ref_user_id: r.ref_user_id == null ? null : Number(r.ref_user_id),
+    commission_usd: r.commission_usd == null ? null : Number(r.commission_usd),
     buyer_name: r.buyer_name || null,
     buyer_phone: r.buyer_phone || null,
     message: r.message || "",
@@ -49,19 +55,39 @@ async function createOrder(sql, req, res, user) {
   if (message.length > 500) return fail(res, 400, "Message must be 500 characters or less.");
 
   const found = await sql`
-    SELECT id, user_id, title, price_usd, seller_name FROM listings WHERE id = ${listingId} AND deleted_at IS NULL`;
+    SELECT id, user_id, title, price_usd, seller_name, status, commission_pct FROM listings WHERE id = ${listingId} AND deleted_at IS NULL`;
   if (!found.length) return fail(res, 404, "That listing no longer exists.");
   const listing = found[0];
+  /* Draft/archived listings cannot be ordered (phase 3 stage A). */
+  if ((listing.status || "live") !== "live")
+    return fail(res, 400, "This listing is not available for orders right now.");
   if (listing.user_id != null && Number(listing.user_id) === user.id)
     return fail(res, 400, "This is your own listing — you already have the code.");
 
+  /* Affiliate referral: only when the listing pays a commission and
+     the referrer is a real user who is neither buyer nor seller.
+     Anything else is ignored (never blocks the order). */
+  let refUserId = null, commissionUsd = null;
+  const rawRef = Number(b.ref_user_id != null ? b.ref_user_id : b.ref);
+  const pct = Number(listing.commission_pct || 0);
+  if (pct > 0 && Number.isInteger(rawRef) && rawRef > 0 &&
+      rawRef !== user.id &&
+      (listing.user_id == null || rawRef !== Number(listing.user_id))) {
+    const refRows = await sql`
+      SELECT id FROM users WHERE id = ${rawRef} LIMIT 1`;
+    if (refRows.length) {
+      refUserId = rawRef;
+      commissionUsd = Math.round(Number(listing.price_usd) * pct) / 100;
+    }
+  }
+
   const rows = await sql`
     INSERT INTO orders (listing_id, buyer_user_id, seller_user_id,
-      buyer_name, buyer_phone, message, status)
+      buyer_name, buyer_phone, message, status, ref_user_id, commission_usd)
     VALUES (${listingId}, ${user.id},
       ${listing.user_id == null ? null : Number(listing.user_id)},
-      ${name}, ${phone}, ${message}, 'pending')
-    RETURNING id, listing_id, status, created_at`;
+      ${name}, ${phone}, ${message}, 'pending', ${refUserId}, ${commissionUsd})
+    RETURNING id, listing_id, status, created_at, ref_user_id, commission_usd`;
 
   /* Notify the seller (or admin for starter listings). */
   const methodMatch = /^\[([^\]]+)\]/.exec(message);
@@ -94,7 +120,7 @@ async function decideOrder(sql, req, res, user) {
   const target = action === "approve" ? "approved" : "rejected";
 
   const found = await sql`
-    SELECT id, listing_id, seller_user_id, buyer_user_id, status FROM orders WHERE id = ${orderId}`;
+    SELECT id, listing_id, seller_user_id, buyer_user_id, status, ref_user_id, commission_usd FROM orders WHERE id = ${orderId}`;
   if (!found.length) return fail(res, 404, "That order no longer exists.");
   const order = found[0];
 
@@ -111,7 +137,7 @@ async function decideOrder(sql, req, res, user) {
   const updated = await sql`
     UPDATE orders SET status = ${target}
     WHERE id = ${orderId} AND status = 'pending'
-    RETURNING id, listing_id, seller_user_id, status, created_at`;
+    RETURNING id, listing_id, seller_user_id, status, created_at, ref_user_id, commission_usd`;
   if (!updated.length) /* lost a race — someone else decided first */
     return fail(res, 409, "This order was already decided.");
 
@@ -143,6 +169,39 @@ async function decideOrder(sql, req, res, user) {
     }
   }
 
+  /* Affiliate commission earned: tell the referrer (seller pays them
+     directly) and remind the seller what they owe. Only on the
+     pending -> approved transition (idempotent path returned above). */
+  if (target === "approved" && order.ref_user_id != null &&
+      Number(order.commission_usd) > 0) {
+    let title = "a listing";
+    if (order.listing_id != null) {
+      const lrows = await sql`
+        SELECT title FROM listings WHERE id = ${order.listing_id}`;
+      if (lrows.length) title = "\"" + lrows[0].title + "\"";
+    }
+    const amt = "$" + Number(order.commission_usd).toFixed(2) + " (" +
+      Math.round(Number(order.commission_usd) * 160).toLocaleString("en-US") +
+      " ብር)";
+    await notify(sql, Number(order.ref_user_id), "affiliate_commission",
+      "💸 Affiliate commission earned",
+      "Your referral bought " + title + " — you earned " + amt +
+        ". The seller pays you directly — see Affiliate earnings in your profile.",
+      order.listing_id, orderId);
+    if (order.seller_user_id != null)
+      await notify(sql, Number(order.seller_user_id), "affiliate_due",
+        "💸 Affiliate commission due",
+        "This sale came from a promoter — please pay them " + amt +
+          " for " + title + " directly (Telebirr / CBE / USDT).",
+        order.listing_id, orderId);
+    else
+      await notifyAdmin(sql, "affiliate_due",
+        "💸 Affiliate commission due",
+        "This sale came from a promoter — please pay them " + amt +
+          " for " + title + " directly (Telebirr / CBE / USDT).",
+        order.listing_id, orderId);
+  }
+
   return res.status(200).json({ ok: true, order: publicOrder(updated[0]) });
 }
 
@@ -150,7 +209,7 @@ async function listOrders(sql, req, res, user) {
   const mine = String((req.query && req.query.mine) || "");
   if (mine === "buyer") {
     const rows = await sql`
-      SELECT o.id, o.listing_id, o.seller_user_id, o.buyer_name, o.buyer_phone,
+      SELECT o.id, o.listing_id, o.seller_user_id, o.ref_user_id, o.commission_usd, o.buyer_name, o.buyer_phone,
         o.message, o.status, o.created_at,
         l.title AS listing_title, l.price_usd, l.seller_name,
         (o.seller_user_id IS NULL OR COALESCE(su.is_verified_seller, false)) AS seller_verified,
@@ -166,7 +225,7 @@ async function listOrders(sql, req, res, user) {
   if (mine === "seller") {
     const admin = isAdmin(user);
     const rows = await sql`
-      SELECT o.id, o.listing_id, o.seller_user_id, o.buyer_name, o.buyer_phone,
+      SELECT o.id, o.listing_id, o.seller_user_id, o.ref_user_id, o.commission_usd, o.buyer_name, o.buyer_phone,
         o.message, o.status, o.created_at,
         l.title AS listing_title, l.price_usd, l.seller_name,
         (o.seller_user_id IS NULL OR COALESCE(su.is_verified_seller, false)) AS seller_verified,
