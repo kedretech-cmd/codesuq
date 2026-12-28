@@ -79,6 +79,7 @@
     if (typeof render === "function") render();
     if (typeof renderSeller === "function") renderSeller();
     if (typeof renderFavorites === "function") renderFavorites();
+    if (typeof phase2 !== "undefined") phase2.onAuth();
   }
   /* Theme: head inline script already applied stored/OS choice
      before paint; here we sync the Settings select + theme-color. */
@@ -429,6 +430,7 @@
     if (inNow) { restoreVerifyImages(); renderMyListings(); renderOrders(); renderProfile(); loadProfile(); loadFavorites(); if (socialState.sellerData) loadSeller(); startNotifPolling(); maybeSyncPush(); }
     else { myPurchases = []; sellerOrders = []; notifState.pushSyncUserId = null; updatePushUI(); }
     scrollToHashSection(); /* late sign-in: section just became visible */
+    if (typeof phase2 !== "undefined") phase2.onAuth();
   }
 
   function renderSellState() {
@@ -564,6 +566,8 @@
     const heroListing = listings.find((l) => !l.cover_image && !(l.images && l.images.length)) || listings[0];
     if (heroListing) setDemoFrame($("#heroFrame"), heroListing);
     render();
+    phase2.renderHome(); /* trending + top sellers (home only) */
+    phase2.renderComposer(); /* attach-my-product options */
     renderMyListings();
     listingsLoaded = true;
     scrollToHashSection();
@@ -848,6 +852,17 @@
   const { loadFavorites, toggleFavorite, renderFavorites,
     loadSeller, renderSeller, toggleFollow, openDeepLink } = social;
 
+  /* Phase 2 factory (community/chat/dashboard) lives in lang.js. */
+  const phase2 = window.CODEMEN_PHASE2({
+    $: $, tog: tog, t: t, esc: esc, cardHTML: cardHTML,
+    bindCards: bindCards, signedIn: signedIn, authHeaders: authHeaders,
+    saveSession: saveSession, toast: toast, verifiedCheck: verifiedCheck,
+    price: price, birr: birr, openDetail: openDetail, all: all,
+    getCurrentUser: () => currentUser, isAdminUser: isAdminUser,
+    getProfileData: () => profileData, copyText: copyText,
+    PAGE: PAGE, getLang: () => lang
+  });
+
   /* ---------- detail modal (screenshots, or seed live demo) ---------- */
   function showGallery(images) {
     const gallery = $("#detailGallery"), frame = $("#detailFrame");
@@ -1075,6 +1090,7 @@
       "Seller: " + sellerNameHTML(l) +
       (l.seller_contact ? "  •  " + esc(l.seller_contact) : "");
     paintDetailFav(l);
+    phase2.paintDetailMessage(l);
     $("#dVerified").classList.toggle("hidden", !sellerVerified(l));
     const zipLine = $("#dZip");
     if (l.zip_size) {
@@ -2320,6 +2336,7 @@
     $("#themeSelect").value = theme;
     $("#profileInstallRow").classList.toggle("hidden", isStandaloneApp());
     updateProfilePushUI();
+    if (typeof phase2 !== "undefined") phase2.renderDashboard();
   }
 
   async function updateProfilePushUI() {
@@ -2455,6 +2472,7 @@
 
   /* ---------- init ---------- */
   applyLang();
+  phase2.init();
   applyTheme(theme, false); /* sync meta + select with head-script choice */
   renderAuth();
   scrollToHashSection();
