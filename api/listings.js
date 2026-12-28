@@ -30,6 +30,19 @@
    POST   {listing_id,rating,comment} -> rate 1-5⭐ + comment (signed-in,
                                       not own listing; re-post updates)
    DELETE ?listing_id=123          -> delete own review
+   Fulbek-style phase 1 (rewrites into this function):
+   GET    /api/seller?id=123       -> public seller profile: bio, stats
+                                      (listings/sales/avg rating/
+                                      followers/views), listings,
+                                      reviews received. id=0 (or none)
+                                      = KEDRE TECH starter shop.
+   POST   /api/follow {seller_id}  -> follow seller (signed-in; seller
+   DELETE /api/follow?seller_id=      notified; new listings notify
+   GET    /api/follow?seller_id=      followers)
+   GET    /api/favorites           -> my favorite ids + listings
+   POST   /api/favorites {listing_id} -> toggle favorite ♥
+   DELETE /api/favorites?listing_id=  -> remove favorite
+   POST   /api/view {listing_id}   -> product view counter +1 (public)
 
    Without DATABASE_URL: GET returns the 6 seed listings so the site works
    immediately; POST/DELETE return 503 until the database is connected. */
@@ -397,10 +410,321 @@ async function handleReviews(req, res, sql) {
   }
 }
 
+/* ---------- Fulbek-style phase 1: seller profiles, follows,
+   favorites, views (owner direction 2026-12-28, own style/content).
+   All merged into this function — Hobby function budget (10).
+   Seed/KEDRE TECH listings have user_id NULL: their shop is
+   /seller?id=0, backed by the admin account for follows. ---------- */
+async function adminUserId(sql) {
+  const rows = await sql`
+    SELECT id FROM users WHERE lower(email) = 'kedretech@gmail.com' LIMIT 1`;
+  return rows.length ? Number(rows[0].id) : null;
+}
+
+/* Resolve a follow target: 0 = KEDRE TECH shop -> admin account. */
+async function resolveSellerId(sql, raw) {
+  const id = Number(raw);
+  if (!Number.isInteger(id) || id < 0) return null;
+  if (id === 0) return adminUserId(sql);
+  const rows = await sql`SELECT id FROM users WHERE id = ${id} LIMIT 1`;
+  return rows.length ? id : null;
+}
+
+async function sellerListings(sql, sellerId) {
+  /* sellerId null = KEDRE TECH starter (seed) listings. */
+  return sql`
+    SELECT l.id, l.user_id, l.title, l.category, l.price_usd, l.seller_name,
+      l.seller_contact, l.description, l.stripe_link, l.payment_method,
+      l.payment_account, l.payment_name, l.zip_name, l.zip_size,
+      l.pinned, l.rating, l.sales, l.views, l.created_at,
+      COALESCE(l.cover_thumb, l.images->>0) AS cover_image,
+      jsonb_array_length(l.images) AS image_count,
+      rv.avg_rating, rv.review_count,
+      (l.user_id IS NULL OR COALESCE(u.is_verified_seller, false)) AS seller_verified
+    FROM listings l
+    LEFT JOIN users u ON u.id = l.user_id
+    LEFT JOIN (SELECT listing_id, AVG(rating)::float AS avg_rating,
+                 COUNT(*)::int AS review_count
+               FROM reviews GROUP BY listing_id) rv ON rv.listing_id = l.id
+    WHERE l.deleted_at IS NULL
+      AND ((${sellerId}::int IS NULL AND l.user_id IS NULL)
+           OR l.user_id = ${sellerId})
+    ORDER BY l.pinned DESC, l.created_at DESC, l.id DESC
+    LIMIT 100`;
+}
+
+async function handleSeller(req, res, sql) {
+  if (req.method !== "GET") {
+    res.setHeader("Allow", "GET");
+    return fail(res, 405, "Method not allowed.");
+  }
+  const rawId = req.query && req.query.id;
+  const id = rawId == null || rawId === "" || rawId === "kedre" ? 0 : Number(rawId);
+  if (!Number.isInteger(id) || id < 0)
+    return fail(res, 400, "A valid seller id is required.");
+  if (!sql) {
+    if (id !== 0) return fail(res, 404, "That seller no longer exists.");
+    cachePublicGet(req, res);
+    const list = SEED.map(publicListing);
+    return res.status(200).json({
+      seller: { id: 0, follow_id: null, name: "KEDRE TECH", picture: null,
+        bio: null, is_verified_seller: true, is_kedre: true, created_at: null },
+      stats: { listings: list.length,
+        sales: list.reduce((n, l) => n + (l.sales || 0), 0),
+        avg_rating: null, review_count: 0, followers: 0, views: 0 },
+      is_following: false, is_self: false,
+      listings: list, reviews: [], source: "seed"
+    });
+  }
+  try {
+    await ensureSchema(sql);
+    const me = await getSessionUser(sql, req);
+    let seller, followId, listingRows;
+    if (id === 0) {
+      followId = await adminUserId(sql);
+      let admin = null;
+      if (followId) {
+        const rows = await sql`
+          SELECT name, picture, bio, created_at FROM users
+          WHERE id = ${followId} LIMIT 1`;
+        admin = rows[0] || null;
+      }
+      seller = {
+        id: 0, follow_id: followId, name: "KEDRE TECH",
+        picture: admin ? admin.picture : null,
+        bio: admin ? admin.bio : null,
+        is_verified_seller: true, is_kedre: true,
+        created_at: admin ? admin.created_at : null
+      };
+      listingRows = await sellerListings(sql, null);
+    } else {
+      const rows = await sql`
+        SELECT id, name, picture, bio, is_verified_seller, created_at
+        FROM users WHERE id = ${id} LIMIT 1`;
+      if (!rows.length) return fail(res, 404, "That seller no longer exists.");
+      const u = rows[0];
+      followId = id;
+      seller = {
+        id, follow_id: id, name: u.name || "CodeMen seller",
+        picture: u.picture || null, bio: u.bio || null,
+        is_verified_seller: !!u.is_verified_seller, is_kedre: false,
+        created_at: u.created_at || null
+      };
+      listingRows = await sellerListings(sql, id);
+    }
+    const agg = await sql`
+      SELECT
+        (SELECT COUNT(*)::int FROM follows
+          WHERE seller_id = ${followId}) AS followers,
+        (SELECT AVG(r.rating)::float FROM reviews r
+          JOIN listings l ON l.id = r.listing_id
+          WHERE l.deleted_at IS NULL
+            AND ((${id} = 0 AND l.user_id IS NULL) OR l.user_id = ${id}))
+          AS avg_rating,
+        (SELECT COUNT(*)::int FROM reviews r
+          JOIN listings l ON l.id = r.listing_id
+          WHERE l.deleted_at IS NULL
+            AND ((${id} = 0 AND l.user_id IS NULL) OR l.user_id = ${id}))
+          AS review_count,
+        (${me ? me.id : null}::int IS NOT NULL AND EXISTS (
+          SELECT 1 FROM follows
+          WHERE follower_id = ${me ? me.id : null}
+            AND seller_id = ${followId})) AS is_following`;
+    const a = agg[0] || {};
+    const reviewRows = await sql`
+      SELECT r.id, r.user_id, r.rating, r.comment, r.created_at,
+             u.name, u.picture, u.is_verified_seller,
+             l.title AS listing_title, l.id AS listing_id
+      FROM reviews r
+      JOIN users u ON u.id = r.user_id
+      JOIN listings l ON l.id = r.listing_id
+      WHERE l.deleted_at IS NULL
+        AND ((${id} = 0 AND l.user_id IS NULL) OR l.user_id = ${id})
+      ORDER BY r.created_at DESC, r.id DESC
+      LIMIT 20`;
+    const listings = listingRows.map(publicListing);
+    /* is_following/is_self are per-user: authed responses no-store. */
+    cachePublicGet(req, res);
+    return res.status(200).json({
+      seller,
+      stats: {
+        listings: listings.length,
+        sales: listings.reduce((n, l) => n + (l.sales || 0), 0),
+        avg_rating: a.avg_rating == null ? null
+          : Math.round(Number(a.avg_rating) * 10) / 10,
+        review_count: Number(a.review_count || 0),
+        followers: Number(a.followers || 0),
+        views: listings.reduce((n, l) => n + (l.views || 0), 0)
+      },
+      is_following: !!a.is_following,
+      is_self: !!(me && followId && me.id === followId),
+      listings,
+      reviews: reviewRows.map((r) => Object.assign(publicReview(r), {
+        listing_id: Number(r.listing_id), listing_title: r.listing_title
+      })),
+      source: "database"
+    });
+  } catch (err) {
+    console.error("/api/seller failed:", err);
+    return fail(res, 503, "Could not load the seller. Please try again.");
+  }
+}
+
+async function handleFollow(req, res, sql) {
+  if (!sql) return fail(res, 503, "Following opens soon — the CodeMen database is being connected.");
+  try {
+    await ensureSchema(sql);
+    const rawId = req.method === "POST"
+      ? (req.body && req.body.seller_id)
+      : (req.query && req.query.seller_id);
+    const sellerId = await resolveSellerId(sql, rawId);
+    if (!sellerId) return fail(res, 404, "That seller no longer exists.");
+    const count = async () => {
+      const rows = await sql`
+        SELECT COUNT(*)::int AS n FROM follows WHERE seller_id = ${sellerId}`;
+      return Number(rows[0].n || 0);
+    };
+    if (req.method === "GET") {
+      const me = await getSessionUser(sql, req);
+      let following = false;
+      if (me) {
+        const rows = await sql`
+          SELECT 1 FROM follows
+          WHERE follower_id = ${me.id} AND seller_id = ${sellerId}`;
+        following = rows.length > 0;
+      }
+      return res.status(200).json({ following, followers: await count() });
+    }
+    const user = await getSessionUser(sql, req);
+    if (!user) return fail(res, 401, "Continue with Google to follow sellers.");
+    if (sellerId === user.id)
+      return fail(res, 400, "You cannot follow yourself.");
+    if (req.method === "POST") {
+      const rows = await sql`
+        INSERT INTO follows (follower_id, seller_id)
+        VALUES (${user.id}, ${sellerId})
+        ON CONFLICT (follower_id, seller_id) DO NOTHING
+        RETURNING follower_id`;
+      if (rows.length) {
+        await notify(sql, sellerId, "new_follower", "👥 New follower",
+          (user.name || "A CodeMen user") + " started following your shop.",
+          null, null);
+      }
+      return res.status(200).json({ following: true, followers: await count() });
+    }
+    if (req.method === "DELETE") {
+      await sql`
+        DELETE FROM follows
+        WHERE follower_id = ${user.id} AND seller_id = ${sellerId}`;
+      return res.status(200).json({ following: false, followers: await count() });
+    }
+    res.setHeader("Allow", "GET, POST, DELETE");
+    return fail(res, 405, "Method not allowed.");
+  } catch (err) {
+    console.error("/api/follow failed:", err);
+    return fail(res, 503, "Could not update following. Please try again.");
+  }
+}
+
+async function handleFavorites(req, res, sql) {
+  if (!sql) return fail(res, 503, "Favorites open soon — the CodeMen database is being connected.");
+  try {
+    await ensureSchema(sql);
+    const user = await getSessionUser(sql, req);
+    if (!user) return fail(res, 401, "Continue with Google to save favorites.");
+    if (req.method === "GET") {
+      const rows = await sql`
+        SELECT l.id, l.user_id, l.title, l.category, l.price_usd, l.seller_name,
+          l.seller_contact, l.description, l.stripe_link, l.payment_method,
+          l.payment_account, l.payment_name, l.zip_name, l.zip_size,
+          l.pinned, l.rating, l.sales, l.views, l.created_at,
+          COALESCE(l.cover_thumb, l.images->>0) AS cover_image,
+          jsonb_array_length(l.images) AS image_count,
+          rv.avg_rating, rv.review_count,
+          (l.user_id IS NULL OR COALESCE(u.is_verified_seller, false)) AS seller_verified
+        FROM favorites f
+        JOIN listings l ON l.id = f.listing_id
+        LEFT JOIN users u ON u.id = l.user_id
+        LEFT JOIN (SELECT listing_id, AVG(rating)::float AS avg_rating,
+                     COUNT(*)::int AS review_count
+                   FROM reviews GROUP BY listing_id) rv ON rv.listing_id = l.id
+        WHERE f.user_id = ${user.id} AND l.deleted_at IS NULL
+        ORDER BY f.created_at DESC
+        LIMIT 100`;
+      const listings = rows.map(publicListing);
+      return res.status(200).json({
+        favorites: listings.map((l) => l.id), listings
+      });
+    }
+    const rawId = req.method === "POST"
+      ? (req.body && req.body.listing_id)
+      : (req.query && req.query.listing_id);
+    const listingId = Number(rawId);
+    if (!Number.isInteger(listingId) || listingId <= 0)
+      return fail(res, 400, "A valid listing id is required.");
+    if (req.method === "POST") {
+      /* Toggle: insert, or delete if already favorited. */
+      const found = await sql`
+        SELECT id FROM listings
+        WHERE id = ${listingId} AND deleted_at IS NULL`;
+      if (!found.length) return fail(res, 404, "That listing no longer exists.");
+      const rows = await sql`
+        INSERT INTO favorites (user_id, listing_id)
+        VALUES (${user.id}, ${listingId})
+        ON CONFLICT (user_id, listing_id) DO NOTHING
+        RETURNING listing_id`;
+      if (rows.length)
+        return res.status(200).json({ favorite: true, listing_id: listingId });
+      await sql`
+        DELETE FROM favorites
+        WHERE user_id = ${user.id} AND listing_id = ${listingId}`;
+      return res.status(200).json({ favorite: false, listing_id: listingId });
+    }
+    if (req.method === "DELETE") {
+      await sql`
+        DELETE FROM favorites
+        WHERE user_id = ${user.id} AND listing_id = ${listingId}`;
+      return res.status(200).json({ favorite: false, listing_id: listingId });
+    }
+    res.setHeader("Allow", "GET, POST, DELETE");
+    return fail(res, 405, "Method not allowed.");
+  } catch (err) {
+    console.error("/api/favorites failed:", err);
+    return fail(res, 503, "Could not update favorites. Please try again.");
+  }
+}
+
+async function handleView(req, res, sql) {
+  if (req.method !== "POST") {
+    res.setHeader("Allow", "POST");
+    return fail(res, 405, "Method not allowed.");
+  }
+  const listingId = Number(req.body && req.body.listing_id);
+  if (!Number.isInteger(listingId) || listingId <= 0)
+    return fail(res, 400, "A valid listing id is required.");
+  if (!sql) return res.status(200).json({ ok: true, views: null, source: "seed" });
+  try {
+    await ensureSchema(sql);
+    const rows = await sql`
+      UPDATE listings SET views = views + 1
+      WHERE id = ${listingId} AND deleted_at IS NULL
+      RETURNING views`;
+    if (!rows.length) return fail(res, 404, "That listing no longer exists.");
+    return res.status(200).json({ ok: true, views: Number(rows[0].views) });
+  } catch (err) {
+    console.error("/api/view failed:", err);
+    return fail(res, 503, "Could not count the view.");
+  }
+}
+
 module.exports = async (req, res) => {
   res.setHeader("Cache-Control", "no-store"); /* public GET success overrides */
   const sql = getSql();
   if (req.query && req.query.reviews) return handleReviews(req, res, sql);
+  if (req.query && req.query.seller) return handleSeller(req, res, sql);
+  if (req.query && req.query.follow) return handleFollow(req, res, sql);
+  if (req.query && req.query.favorites) return handleFavorites(req, res, sql);
+  if (req.query && req.query.view) return handleView(req, res, sql);
 
   if (req.method === "GET") {
     const q = String((req.query && req.query.q) || "").trim().toLowerCase();
@@ -433,7 +757,7 @@ module.exports = async (req, res) => {
           SELECT l.id, l.user_id, l.title, l.category, l.price_usd, l.seller_name,
             l.seller_contact, l.description, l.stripe_link, l.payment_method,
             l.payment_account, l.payment_name, l.images, l.cover_thumb,
-            l.zip_name, l.zip_size, l.pinned, l.rating, l.sales, l.created_at,
+            l.zip_name, l.zip_size, l.pinned, l.rating, l.sales, l.views, l.created_at,
             rv.avg_rating, rv.review_count,
             (l.user_id IS NULL OR COALESCE(u.is_verified_seller, false)) AS seller_verified
           FROM listings l
@@ -456,7 +780,7 @@ module.exports = async (req, res) => {
         SELECT l.id, l.user_id, l.title, l.category, l.price_usd, l.seller_name,
           l.seller_contact, l.description, l.stripe_link, l.payment_method,
           l.payment_account, l.payment_name, l.zip_name, l.zip_size,
-          l.pinned, l.rating, l.sales, l.created_at,
+          l.pinned, l.rating, l.sales, l.views, l.created_at,
           COALESCE(l.cover_thumb, l.images->>0) AS cover_image,
           jsonb_array_length(l.images) AS image_count,
           rv.avg_rating, rv.review_count,
@@ -521,6 +845,19 @@ module.exports = async (req, res) => {
         "\"" + v.title + "\" is now in the marketplace at $" + v.price_usd +
           ". Buyers pay your " + v.payment_method + " account; approve orders to unlock their download.",
         rows[0].id, null);
+      /* Followers hear about every new product from shops they follow. */
+      try {
+        const followers = await sql`
+          SELECT follower_id FROM follows WHERE seller_id = ${user.id}
+          LIMIT 500`;
+        await Promise.all(followers.map((f) =>
+          notify(sql, Number(f.follower_id), "new_listing",
+            "🆕 New product from " + (user.name || v.seller_name),
+            "\"" + v.title + "\" — $" + v.price_usd + " on CodeMen.",
+            rows[0].id, null)));
+      } catch (err) {
+        console.error("follower notify failed:", err && err.message);
+      }
       rows[0].seller_verified = true; /* publisher passed the verified gate */
       return res.status(201).json({ listing: publicListing(rows[0]) });
     } catch (err) {

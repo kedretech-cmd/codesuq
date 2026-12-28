@@ -230,7 +230,32 @@ function ensureSchema(sql) {
           created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
           UNIQUE (listing_id, user_id)
         )`,
-        sql`CREATE INDEX IF NOT EXISTS reviews_listing_idx ON reviews (listing_id, created_at DESC)`
+        sql`CREATE INDEX IF NOT EXISTS reviews_listing_idx ON reviews (listing_id, created_at DESC)`,
+        /* Fulbek-style marketplace phase 1 (owner direction 2026-12-28,
+           own style/content): public seller profiles with bio,
+           follows, favorites and product view counts. Served via
+           /api/seller, /api/follow, /api/favorites, /api/view —
+           all rewritten into api/listings.js, no new functions. */
+        sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS bio TEXT`,
+        sql`ALTER TABLE listings ADD COLUMN IF NOT EXISTS views INTEGER NOT NULL DEFAULT 0`,
+        sql`
+        CREATE TABLE IF NOT EXISTS follows (
+          follower_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          seller_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+          PRIMARY KEY (follower_id, seller_id),
+          CHECK (follower_id <> seller_id)
+        )`,
+        sql`CREATE INDEX IF NOT EXISTS follows_seller_idx ON follows (seller_id)`,
+        sql`
+        CREATE TABLE IF NOT EXISTS favorites (
+          user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          listing_id INTEGER NOT NULL REFERENCES listings(id) ON DELETE CASCADE,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+          PRIMARY KEY (user_id, listing_id)
+        )`,
+        sql`CREATE INDEX IF NOT EXISTS favorites_user_idx ON favorites (user_id, created_at DESC)`,
+        sql`CREATE INDEX IF NOT EXISTS favorites_listing_idx ON favorites (listing_id)`
       ];
       if (typeof sql.transaction === "function") {
         await sql.transaction(ddl);
@@ -305,6 +330,9 @@ function publicListing(r) {
     review_count: r.review_count == null ? 0 : Number(r.review_count),
     rating: r.rating == null ? null : Number(r.rating),
     sales: r.sales == null ? 0 : Number(r.sales),
+    /* Product page views (detail-open counter, session-throttled
+       client-side; POST /api/view increments). */
+    views: r.views == null ? 0 : Number(r.views),
     tags: r.tags || [],
     created_at: r.created_at || null
   };
@@ -332,6 +360,8 @@ function publicUser(r) {
     id: Number(r.id), name: r.name || "", email: r.email,
     picture: r.picture || null,
     is_verified_seller: !!r.is_verified_seller,
+    /* Public seller-page bio (null until the user writes one). */
+    bio: r.bio || null,
     /* Profile-edit defaults (null until the user saves them). */
     contact: r.contact || null,
     payment_method: r.payment_method || null,
@@ -357,7 +387,7 @@ async function getSessionUser(sql, req) {
   const token = bearerToken(req);
   if (!token) return null;
   const rows = await sql`
-    SELECT u.id, u.email, u.name, u.picture, u.is_verified_seller,
+    SELECT u.id, u.email, u.name, u.picture, u.is_verified_seller, u.bio,
            u.contact, u.payment_method, u.payment_account, u.payment_name,
            u.created_at
     FROM sessions s JOIN users u ON u.id = s.user_id
@@ -411,7 +441,7 @@ async function upsertGoogleUser(sql, info) {
           /* Keep a display name the user edited in their profile —
              Google sign-in must not overwrite it on every login. */
           name = CASE WHEN users.name = '' THEN EXCLUDED.name ELSE users.name END
-    RETURNING id, email, name, picture, is_verified_seller,
+    RETURNING id, email, name, picture, is_verified_seller, bio,
               contact, payment_method, payment_account, payment_name, created_at`;
   return publicUser(users[0]);
 }

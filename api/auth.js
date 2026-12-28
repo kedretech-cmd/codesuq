@@ -77,7 +77,7 @@ const clean = (v, max) => String(v == null ? "" : v).trim().slice(0, max);
 
 async function profilePayload(sql, user) {
   const rows = await sql`
-    SELECT id, email, name, picture, is_verified_seller,
+    SELECT id, email, name, picture, is_verified_seller, bio,
            contact, payment_method, payment_account, payment_name, created_at
     FROM users WHERE id = ${user.id} LIMIT 1`;
   const me = publicUser(rows[0] || user);
@@ -106,13 +106,19 @@ async function profilePayload(sql, user) {
       (SELECT COUNT(*)::int FROM orders
         WHERE status = 'approved'
           AND (seller_user_id = ${user.id}
-               OR (${admin} AND seller_user_id IS NULL))) AS sales_approved`;
+               OR (${admin} AND seller_user_id IS NULL))) AS sales_approved,
+      (SELECT COUNT(*)::int FROM follows WHERE seller_id = ${user.id}) AS followers,
+      (SELECT COUNT(*)::int FROM follows WHERE follower_id = ${user.id}) AS following,
+      (SELECT COUNT(*)::int FROM favorites WHERE user_id = ${user.id}) AS favorites`;
   const c = crows[0] || {};
   const counts = {
     listings: Number(c.listings || 0),
     orders_pending: Number(c.orders_pending || 0),
     purchases: Number(c.purchases || 0),
-    sales_approved: Number(c.sales_approved || 0)
+    sales_approved: Number(c.sales_approved || 0),
+    followers: Number(c.followers || 0),
+    following: Number(c.following || 0),
+    favorites: Number(c.favorites || 0)
   };
 
   return { user: me, verification, counts };
@@ -145,6 +151,10 @@ async function handleProfile(req, res) {
     if (String(b.contact || "").trim().length > 80)
       return fail(res, 400, "Contact is too long (max 80 characters).");
     const contact = clean(b.contact, 80) || null;
+    /* Bio shown on the public seller page (/seller?id=). */
+    if (String(b.bio || "").trim().length > 300)
+      return fail(res, 400, "Bio is too long (max 300 characters).");
+    const bio = clean(b.bio, 300) || null;
 
     const method = clean(b.payment_method, 20) || null;
     if (method && !PAYMENT_METHODS.includes(method))
@@ -160,7 +170,7 @@ async function handleProfile(req, res) {
 
     await sql`
       UPDATE users
-      SET name = ${name}, contact = ${contact},
+      SET name = ${name}, contact = ${contact}, bio = ${bio},
           payment_method = ${method}, payment_account = ${account},
           payment_name = ${payName}
       WHERE id = ${user.id}`;
