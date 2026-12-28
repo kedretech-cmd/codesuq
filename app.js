@@ -2427,7 +2427,6 @@
     $("#profileInstallRow").classList.toggle("hidden", isStandaloneApp());
     updateProfilePushUI();
     if (typeof phase2 !== "undefined") phase2.renderDashboard();
-    if (typeof phase3b !== "undefined") phase3b.renderAffiliate();
   }
 
   async function updateProfilePushUI() {
