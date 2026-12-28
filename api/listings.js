@@ -46,6 +46,16 @@
    Fulbek-style phase 2 (rewrites into this function):
    /api/posts feed/like/comment/view/delete, /api/messages inbox
    chat, /api/topsellers — see handlePosts/handleMessages below.
+   Phase 3 stage A (rewrites into this function):
+   GET /api/seller?u=<username>, GET /api/people?q=, POST /api/report,
+   POST /api/listing-status, GET ?mine=1 (own incl. draft/archived);
+   public list/detail/search/seller/favorites are live-only.
+   Phase 3 stage B (rewrites into this function):
+   POST /api/boost {listing_id} + GET own boost requests,
+   GET /api/activity (privacy-safe home ticker, first names only).
+   Phase 3 stage C (rewrites into this function): photo/poll/locked
+   teaser posts + group feed on /api/posts, /api/groups, /api/stories.
+   Listings carry commission_pct (affiliate %, 0-50).
 
    Without DATABASE_URL: GET returns the 6 seed listings so the site works
    immediately; POST/DELETE return 503 until the database is connected. */
@@ -137,6 +147,35 @@ function validateCoverThumb(b) {
   if (t.length > MAX_THUMB_CHARS)
     return "Cover thumbnail is too large — please publish again.";
   return { cover_thumb: t };
+}
+
+/* Validate ONE optional community photo (post/story): compressed
+   JPEG data URL from CODEMEN_IMAGE (≤1024px), same format/cap rules
+   as a listing screenshot. Returns { image } (null when none sent)
+   or { error } — wrapped so a data URL is never read as an error. */
+function validatePostImage(raw) {
+  if (raw == null || raw === "") return { image: null };
+  if (typeof raw !== "string" ||
+      !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(raw))
+    return { error: "Photo must be a JPEG, PNG or WebP image." };
+  if (raw.length > MAX_IMAGE_CHARS)
+    return { error: "Photo is too large (max 600 KB) — try a smaller image." };
+  return { image: raw };
+}
+
+/* Validate optional poll options: 2–4 distinct labels, 1–80 chars.
+   Returns { options } (null when no poll sent) or { error }. */
+function validatePollOptions(raw) {
+  if (raw == null) return { options: null };
+  if (!Array.isArray(raw) || raw.length < 2 || raw.length > 4)
+    return { error: "A poll needs 2–4 options." };
+  const options = raw.map((o) => String(o == null ? "" : o).trim());
+  if (options.some((o) => !o || o.length > 80))
+    return { error: "Each poll option must be 1–80 characters." };
+  const lower = options.map((o) => o.toLowerCase());
+  if (new Set(lower).size !== lower.length)
+    return { error: "Poll options must be different from each other." };
+  return { options };
 }
 
 /* Validate the required delivery ZIP (any code, software, plugin or
@@ -261,6 +300,49 @@ function validateListing(b, user, existing) {
     return "Each code file must be under 60,000 characters.";
   if (html.length + css.length + js.length > MAX_TOTAL_CODE)
     return "Total code must be under 150,000 characters.";
+  /* Phase 3 stage A: tags (comma text, max 8), compare-at price
+     (optional, must beat the price), draft/live/archived status. */
+  let tagList;
+  if (b.tags == null && existing) {
+    tagList = Array.isArray(existing.tags) ? existing.tags
+      : String(existing.tags || "").split(",").map((x) => x.trim()).filter(Boolean);
+  } else {
+    const raw = Array.isArray(b.tags) ? b.tags.join(",") : String(b.tags || "");
+    tagList = [...new Set(raw.split(",").map((x) =>
+      x.trim().toLowerCase().replace(/\s+/g, " ")).filter(Boolean))];
+    if (tagList.length > 8) return "Maximum 8 tags per listing.";
+    for (const tag of tagList)
+      if (tag.length > 30 || !/^[a-z0-9][a-z0-9 _-]*$/.test(tag))
+        return "Tags must be 1-30 characters: letters, numbers, spaces, - or _ (comma separated, max 8).";
+  }
+  let compareAt;
+  if (b.compare_at_usd === undefined && existing)
+    compareAt = existing.compare_at_usd == null ? null : Number(existing.compare_at_usd);
+  else if (b.compare_at_usd == null || String(b.compare_at_usd).trim() === "")
+    compareAt = null;
+  else {
+    compareAt = Number(b.compare_at_usd);
+    if (!Number.isFinite(compareAt) || compareAt <= price || compareAt > 99999)
+      return "Compare-at price must be higher than your price (or leave it empty).";
+    compareAt = Math.round(compareAt * 100) / 100;
+  }
+  /* Phase 3 stage B: affiliate commission % promoters earn (0-50). */
+  let commissionPct;
+  if (b.commission_pct === undefined && existing)
+    commissionPct = existing.commission_pct == null ? 0 : Number(existing.commission_pct);
+  else if (b.commission_pct == null || String(b.commission_pct).trim() === "")
+    commissionPct = 0;
+  else {
+    commissionPct = Number(b.commission_pct);
+    if (!Number.isInteger(commissionPct) || commissionPct < 0 || commissionPct > 50)
+      return "Affiliate commission must be a whole number between 0 and 50%.";
+  }
+  let status;
+  if (b.status === undefined || b.status === null || b.status === "")
+    status = existing ? (existing.status || "live") : "live";
+  else if (["draft", "live", "archived"].includes(String(b.status)))
+    status = String(b.status);
+  else return "Status must be draft, live or archived.";
   return {
     title, category: b.category, price_usd: Math.round(price * 100) / 100,
     seller_name: seller, seller_contact: contact, description: desc,
@@ -268,7 +350,8 @@ function validateListing(b, user, existing) {
     zip_url: zip.zip_url, zip_pathname: zip.zip_pathname,
     zip_name: zip.zip_name, zip_size: zip.zip_size,
     zip_replaced: zipReplaced,
-    code_file: codeFile, ...pay
+    code_file: codeFile, tags: tagList.join(","), compare_at_usd: compareAt,
+    status, commission_pct: commissionPct, ...pay
   };
 }
 
@@ -285,6 +368,7 @@ function publicReview(r) {
     id: Number(r.id),
     user_id: Number(r.user_id),
     name: r.name || "",
+    username: r.username || null,
     picture: r.picture || null,
     is_verified_seller: !!r.is_verified_seller,
     rating: Number(r.rating),
@@ -319,11 +403,12 @@ async function handleReviews(req, res, sql) {
       if (!Number.isInteger(listingId) || listingId <= 0)
         return fail(res, 400, "A valid listing id is required.");
       const found = await sql`
-        SELECT id FROM listings WHERE id = ${listingId} AND deleted_at IS NULL`;
+        SELECT id FROM listings
+        WHERE id = ${listingId} AND deleted_at IS NULL AND status = 'live'`;
       if (!found.length) return fail(res, 404, "That listing no longer exists.");
       const rows = await sql`
         SELECT r.id, r.user_id, r.rating, r.comment, r.created_at,
-               u.name, u.picture, u.is_verified_seller
+               u.name, u.username, u.picture, u.is_verified_seller
         FROM reviews r JOIN users u ON u.id = r.user_id
         WHERE r.listing_id = ${listingId}
         ORDER BY r.created_at DESC, r.id DESC
@@ -359,7 +444,7 @@ async function handleReviews(req, res, sql) {
         return fail(res, 400, "Comment must be 500 characters or less.");
       const found = await sql`
         SELECT id, user_id, title FROM listings
-        WHERE id = ${listingId} AND deleted_at IS NULL`;
+        WHERE id = ${listingId} AND deleted_at IS NULL AND status = 'live'`;
       if (!found.length) return fail(res, 404, "That listing no longer exists.");
       const listing = found[0];
       if (listing.user_id != null && Number(listing.user_id) === user.id)
@@ -383,7 +468,7 @@ async function handleReviews(req, res, sql) {
         await notifyAdmin(sql, "review", title, body, listingId, null);
       return res.status(200).json({
         review: publicReview(Object.assign({}, rows[0], {
-          name: user.name, picture: user.picture,
+          name: user.name, username: user.username, picture: user.picture,
           is_verified_seller: user.is_verified_seller
         })),
         avg_rating: agg.avg_rating, review_count: agg.review_count
@@ -440,6 +525,7 @@ async function sellerListings(sql, sellerId) {
       l.seller_contact, l.description, l.stripe_link, l.payment_method,
       l.payment_account, l.payment_name, l.zip_name, l.zip_size,
       l.pinned, l.rating, l.sales, l.views, l.created_at,
+      l.tags, l.compare_at_usd, l.commission_pct, l.status, u.username AS seller_username,
       COALESCE(l.cover_thumb, l.images->>0) AS cover_image,
       jsonb_array_length(l.images) AS image_count,
       rv.avg_rating, rv.review_count,
@@ -449,7 +535,7 @@ async function sellerListings(sql, sellerId) {
     LEFT JOIN (SELECT listing_id, AVG(rating)::float AS avg_rating,
                  COUNT(*)::int AS review_count
                FROM reviews GROUP BY listing_id) rv ON rv.listing_id = l.id
-    WHERE l.deleted_at IS NULL
+    WHERE l.deleted_at IS NULL AND l.status = 'live'
       AND ((${sellerId}::int IS NULL AND l.user_id IS NULL)
            OR l.user_id = ${sellerId})
     ORDER BY l.pinned DESC, l.created_at DESC, l.id DESC
@@ -462,15 +548,21 @@ async function handleSeller(req, res, sql) {
     return fail(res, 405, "Method not allowed.");
   }
   const rawId = req.query && req.query.id;
-  const id = rawId == null || rawId === "" || rawId === "kedre" ? 0 : Number(rawId);
-  if (!Number.isInteger(id) || id < 0)
+  /* Phase 3: /seller?u=<username> in addition to ?id=. */
+  const rawU = String((req.query && req.query.u) || "").trim()
+    .replace(/^@/, "").toLowerCase();
+  let id = rawId == null || rawId === "" || rawId === "kedre" ? 0 : Number(rawId);
+  if (!rawU && (!Number.isInteger(id) || id < 0))
     return fail(res, 400, "A valid seller id is required.");
   if (!sql) {
-    if (id !== 0) return fail(res, 404, "That seller no longer exists.");
+    if (rawU && rawU !== "kedretech")
+      return fail(res, 404, "That seller no longer exists.");
+    if (!rawU && id !== 0) return fail(res, 404, "That seller no longer exists.");
     cachePublicGet(req, res);
     const list = SEED.map(publicListing);
     return res.status(200).json({
-      seller: { id: 0, follow_id: null, name: "KEDRE TECH", picture: null,
+      seller: { id: 0, follow_id: null, name: "KEDRE TECH",
+        username: "kedretech", picture: null, cover: null,
         bio: null, is_verified_seller: true, is_kedre: true, created_at: null },
       stats: { listings: list.length,
         sales: list.reduce((n, l) => n + (l.sales || 0), 0),
@@ -482,19 +574,28 @@ async function handleSeller(req, res, sql) {
   try {
     await ensureSchema(sql);
     const me = await getSessionUser(sql, req);
+    if (rawU) {
+      const urows = await sql`
+        SELECT id FROM users WHERE username = ${rawU} LIMIT 1`;
+      if (!urows.length)
+        return fail(res, 404, "That seller no longer exists.");
+      id = Number(urows[0].id);
+    }
     let seller, followId, listingRows;
     if (id === 0) {
       followId = await adminUserId(sql);
       let admin = null;
       if (followId) {
         const rows = await sql`
-          SELECT name, picture, bio, created_at FROM users
+          SELECT name, username, picture, cover, bio, created_at FROM users
           WHERE id = ${followId} LIMIT 1`;
         admin = rows[0] || null;
       }
       seller = {
         id: 0, follow_id: followId, name: "KEDRE TECH",
+        username: admin && admin.username ? admin.username : "kedretech",
         picture: admin ? admin.picture : null,
+        cover: admin ? admin.cover : null,
         bio: admin ? admin.bio : null,
         is_verified_seller: true, is_kedre: true,
         created_at: admin ? admin.created_at : null
@@ -502,14 +603,15 @@ async function handleSeller(req, res, sql) {
       listingRows = await sellerListings(sql, null);
     } else {
       const rows = await sql`
-        SELECT id, name, picture, bio, is_verified_seller, created_at
+        SELECT id, name, username, picture, cover, bio, is_verified_seller, created_at
         FROM users WHERE id = ${id} LIMIT 1`;
       if (!rows.length) return fail(res, 404, "That seller no longer exists.");
       const u = rows[0];
       followId = id;
       seller = {
         id, follow_id: id, name: u.name || "CodeMen seller",
-        picture: u.picture || null, bio: u.bio || null,
+        username: u.username || null,
+        picture: u.picture || null, cover: u.cover || null, bio: u.bio || null,
         is_verified_seller: !!u.is_verified_seller, is_kedre: false,
         created_at: u.created_at || null
       };
@@ -536,7 +638,7 @@ async function handleSeller(req, res, sql) {
     const a = agg[0] || {};
     const reviewRows = await sql`
       SELECT r.id, r.user_id, r.rating, r.comment, r.created_at,
-             u.name, u.picture, u.is_verified_seller,
+             u.name, u.username, u.picture, u.is_verified_seller,
              l.title AS listing_title, l.id AS listing_id
       FROM reviews r
       JOIN users u ON u.id = r.user_id
@@ -641,6 +743,7 @@ async function handleFavorites(req, res, sql) {
           l.seller_contact, l.description, l.stripe_link, l.payment_method,
           l.payment_account, l.payment_name, l.zip_name, l.zip_size,
           l.pinned, l.rating, l.sales, l.views, l.created_at,
+          l.tags, l.compare_at_usd, l.commission_pct, l.status, u.username AS seller_username,
           COALESCE(l.cover_thumb, l.images->>0) AS cover_image,
           jsonb_array_length(l.images) AS image_count,
           rv.avg_rating, rv.review_count,
@@ -651,7 +754,7 @@ async function handleFavorites(req, res, sql) {
         LEFT JOIN (SELECT listing_id, AVG(rating)::float AS avg_rating,
                      COUNT(*)::int AS review_count
                    FROM reviews GROUP BY listing_id) rv ON rv.listing_id = l.id
-        WHERE f.user_id = ${user.id} AND l.deleted_at IS NULL
+        WHERE f.user_id = ${user.id} AND l.deleted_at IS NULL AND l.status = 'live'
         ORDER BY f.created_at DESC
         LIMIT 100`;
       const listings = rows.map(publicListing);
@@ -669,7 +772,7 @@ async function handleFavorites(req, res, sql) {
       /* Toggle: insert, or delete if already favorited. */
       const found = await sql`
         SELECT id FROM listings
-        WHERE id = ${listingId} AND deleted_at IS NULL`;
+        WHERE id = ${listingId} AND deleted_at IS NULL AND status = 'live'`;
       if (!found.length) return fail(res, 404, "That listing no longer exists.");
       const rows = await sql`
         INSERT INTO favorites (user_id, listing_id)
@@ -710,7 +813,7 @@ async function handleView(req, res, sql) {
     await ensureSchema(sql);
     const rows = await sql`
       UPDATE listings SET views = views + 1
-      WHERE id = ${listingId} AND deleted_at IS NULL
+      WHERE id = ${listingId} AND deleted_at IS NULL AND status = 'live'
       RETURNING views`;
     if (!rows.length) return fail(res, 404, "That listing no longer exists.");
     return res.status(200).json({ ok: true, views: Number(rows[0].views) });
@@ -742,14 +845,45 @@ async function handleView(req, res, sql) {
                                         receiver notified in-app+push)
    /api/topsellers (rewrite ?topsellers=1)
      GET                             -> sellers by followers/sales     */
-function publicPost(r) {
+/* Public post shape. LOCKED posts: the full body (and photo/poll)
+   is sent ONLY to the author and admin. Everyone else — signed-in
+   or guest — gets locked:true + a teaser of the first ~80 chars;
+   the rest of the body never leaves the server in this payload. */
+const LOCKED_TEASER_CHARS = 80;
+function pollShape(options, votesObj, myVote) {
+  if (!Array.isArray(options) || options.length < 2) return null;
+  const counts = options.map((_, i) =>
+    Number((votesObj && votesObj[String(i)]) || 0));
+  return {
+    options: options.map((o) => String(o)),
+    votes: counts,
+    total_votes: counts.reduce((n, c) => n + c, 0),
+    my_vote: myVote == null ? null : Number(myVote)
+  };
+}
+function publicPost(r, viewer) {
+  const locked = !!r.locked;
+  const canSeeFull = !locked || (viewer &&
+    (Number(viewer.id) === Number(r.user_id) || isAdmin(viewer)));
+  const fullBody = r.body || "";
   return {
     id: Number(r.id),
     user_id: Number(r.user_id),
     author_name: r.author_name || "CodeMen user",
+    author_username: r.author_username || null,
     author_picture: r.author_picture || null,
     author_verified: !!r.author_verified,
-    body: r.body || "",
+    body: canSeeFull ? fullBody : fullBody.slice(0, LOCKED_TEASER_CHARS),
+    locked: locked,
+    price_usd: locked && r.price_usd != null ? Number(r.price_usd) : null,
+    image: canSeeFull ? (r.image || null) : null,
+    poll: canSeeFull
+      ? pollShape(r.poll_options, r.poll_votes, r.my_vote) : null,
+    group_id: r.group_id == null ? null : Number(r.group_id),
+    group: r.group_id == null ? null : {
+      id: Number(r.group_id), name: r.g_name || "",
+      emoji: r.g_emoji || "🌍", color: r.g_color || "#b6f34a"
+    },
     listing_id: r.listing_id == null ? null : Number(r.listing_id),
     listing: r.l_title ? {
       id: Number(r.listing_id), title: r.l_title,
@@ -764,23 +898,35 @@ function publicPost(r) {
   };
 }
 
-async function postRows(sql, meId, tab, onlyId) {
+async function postRows(sql, meId, tab, onlyId, groupId) {
   return sql`
     SELECT p.id, p.user_id, p.body, p.listing_id, p.views, p.created_at,
-      u.name AS author_name, u.picture AS author_picture,
+      p.image, p.poll_options, p.locked, p.price_usd, p.group_id,
+      g.name AS g_name, g.emoji AS g_emoji, g.color AS g_color,
+      u.name AS author_name, u.username AS author_username,
+      u.picture AS author_picture,
       u.is_verified_seller AS author_verified,
       l.title AS l_title, l.price_usd AS l_price,
       COALESCE(l.cover_thumb, l.images->>0) AS l_cover,
       l.seller_name AS l_seller, l.user_id AS l_user_id,
       (SELECT COUNT(*)::int FROM post_likes WHERE post_id = p.id) AS likes,
       (SELECT COUNT(*)::int FROM post_comments WHERE post_id = p.id) AS comments,
+      (SELECT COALESCE(jsonb_object_agg(option_idx::text, cnt), '{}'::jsonb)
+         FROM (SELECT option_idx, COUNT(*)::int AS cnt
+               FROM post_votes WHERE post_id = p.id
+               GROUP BY option_idx) v) AS poll_votes,
+      (SELECT option_idx FROM post_votes
+        WHERE post_id = p.id AND user_id = ${meId}) AS my_vote,
       (${meId}::int IS NOT NULL AND EXISTS (
         SELECT 1 FROM post_likes
         WHERE post_id = p.id AND user_id = ${meId})) AS liked_by_me
     FROM posts p
     JOIN users u ON u.id = p.user_id
-    LEFT JOIN listings l ON l.id = p.listing_id AND l.deleted_at IS NULL
+    LEFT JOIN groups g ON g.id = p.group_id
+    LEFT JOIN listings l ON l.id = p.listing_id AND l.deleted_at IS NULL AND l.status = 'live'
     WHERE (${onlyId}::int IS NULL OR p.id = ${onlyId})
+      AND (${groupId == null ? null : groupId}::int IS NULL
+           OR p.group_id = ${groupId == null ? null : groupId})
       AND (${tab} <> 'following' OR p.user_id = ${meId}
            OR EXISTS (SELECT 1 FROM follows f
                       WHERE f.follower_id = ${meId} AND f.seller_id = p.user_id))
@@ -806,7 +952,7 @@ async function handlePosts(req, res, sql) {
           return fail(res, 400, "A valid post id is required.");
         const rows = await sql`
           SELECT c.id, c.post_id, c.user_id, c.body, c.created_at,
-                 u.name, u.picture, u.is_verified_seller
+                 u.name, u.username, u.picture, u.is_verified_seller
           FROM post_comments c JOIN users u ON u.id = c.user_id
           WHERE c.post_id = ${postId}
           ORDER BY c.created_at ASC, c.id ASC
@@ -815,7 +961,7 @@ async function handlePosts(req, res, sql) {
           comments: rows.map((r) => ({
             id: Number(r.id), post_id: Number(r.post_id),
             user_id: Number(r.user_id), name: r.name || "CodeMen user",
-            picture: r.picture || null,
+            username: r.username || null, picture: r.picture || null,
             is_verified_seller: !!r.is_verified_seller,
             body: r.body, created_at: r.created_at
           }))
@@ -827,9 +973,19 @@ async function handlePosts(req, res, sql) {
       const onlyId = req.query && req.query.id != null ? Number(req.query.id) : null;
       if (onlyId != null && (!Number.isInteger(onlyId) || onlyId <= 0))
         return fail(res, 400, "A valid post id is required.");
-      const rows = await postRows(sql, me ? me.id : null, tab, onlyId);
+      const groupId = req.query && req.query.group != null && req.query.group !== ""
+        ? Number(req.query.group) : null;
+      if (groupId != null && (!Number.isInteger(groupId) || groupId <= 0))
+        return fail(res, 400, "A valid group id is required.");
+      if (groupId != null) {
+        const g = await sql`SELECT id FROM groups WHERE id = ${groupId}`;
+        if (!g.length) return fail(res, 404, "That group no longer exists.");
+      }
+      const rows = await postRows(sql, me ? me.id : null, tab, onlyId, groupId);
       cachePublicGet(req, res);
-      return res.status(200).json({ posts: rows.map(publicPost), source: "database" });
+      return res.status(200).json({
+        posts: rows.map((r) => publicPost(r, me)), source: "database"
+      });
     }
 
     if (req.method === "DELETE") {
@@ -865,6 +1021,39 @@ async function handlePosts(req, res, sql) {
     }
 
     if (!me) return fail(res, 401, "Continue with Google to join the community.");
+
+    if (action === "vote") {
+      const postId = Number(b.post_id);
+      const optionIdx = Number(b.option_idx);
+      if (!Number.isInteger(postId) || postId <= 0)
+        return fail(res, 400, "A valid post id is required.");
+      if (!Number.isInteger(optionIdx) || optionIdx < 0 || optionIdx > 3)
+        return fail(res, 400, "Choose a valid poll option.");
+      const found = await sql`
+        SELECT user_id, poll_options, locked FROM posts WHERE id = ${postId}`;
+      if (!found.length) return fail(res, 404, "That post no longer exists.");
+      const options = found[0].poll_options;
+      if (!Array.isArray(options) || options.length < 2)
+        return fail(res, 400, "That post has no poll.");
+      if (optionIdx >= options.length)
+        return fail(res, 400, "Choose a valid poll option.");
+      if (found[0].locked && Number(found[0].user_id) !== me.id && !isAdmin(me))
+        return fail(res, 403, "That poll is locked — message the author to unlock it.");
+      /* Vote once; voting again moves the vote (PK post+user). */
+      await sql`
+        INSERT INTO post_votes (post_id, user_id, option_idx)
+        VALUES (${postId}, ${me.id}, ${optionIdx})
+        ON CONFLICT (post_id, user_id)
+        DO UPDATE SET option_idx = EXCLUDED.option_idx`;
+      const tally = await sql`
+        SELECT option_idx, COUNT(*)::int AS n FROM post_votes
+        WHERE post_id = ${postId} GROUP BY option_idx`;
+      const votesObj = {};
+      tally.forEach((r) => { votesObj[String(r.option_idx)] = Number(r.n); });
+      return res.status(200).json({
+        poll: pollShape(options, votesObj, optionIdx)
+      });
+    }
 
     if (action === "like" || action === "comment") {
       const postId = Number(b.post_id);
@@ -913,7 +1102,8 @@ async function handlePosts(req, res, sql) {
       return res.status(200).json({
         comment: {
           id: Number(rows[0].id), post_id: postId, user_id: me.id,
-          name: me.name || "CodeMen user", picture: me.picture || null,
+          name: me.name || "CodeMen user", username: me.username || null,
+          picture: me.picture || null,
           is_verified_seller: !!me.is_verified_seller,
           body: rows[0].body, created_at: rows[0].created_at
         },
@@ -933,23 +1123,288 @@ async function handlePosts(req, res, sql) {
         return fail(res, 400, "A valid listing id is required.");
       const found = await sql`
         SELECT user_id FROM listings
-        WHERE id = ${listingId} AND deleted_at IS NULL`;
+        WHERE id = ${listingId} AND deleted_at IS NULL AND status = 'live'`;
       if (!found.length) return fail(res, 404, "That listing no longer exists.");
       const owner = found[0].user_id == null ? null : Number(found[0].user_id);
       if (owner !== me.id && !isAdmin(me))
         return fail(res, 403, "You can only attach your own product to a post.");
     }
-    if (!body && !listingId)
-      return fail(res, 400, "Write something or attach your product.");
+    const img = validatePostImage(b.image);
+    if (img.error) return fail(res, 400, img.error);
+    const poll = validatePollOptions(b.poll_options);
+    if (poll.error) return fail(res, 400, poll.error);
+    const locked = !!b.locked;
+    let priceUsd = null;
+    if (locked) {
+      priceUsd = Number(b.price_usd);
+      if (!Number.isFinite(priceUsd) || priceUsd <= 0 || priceUsd > 10000)
+        return fail(res, 400, "Set an unlock price above $0 (max $10,000).");
+      priceUsd = Math.round(priceUsd * 100) / 100;
+      /* The teaser shows the first ~80 chars to everyone, so a
+         locked post must carry more than the teaser. */
+      if (body.length <= LOCKED_TEASER_CHARS)
+        return fail(res, 400,
+          "Locked posts need more than " + LOCKED_TEASER_CHARS +
+          " characters — the first " + LOCKED_TEASER_CHARS +
+          " are the public teaser.");
+    }
+    let groupId = null;
+    if (b.group_id != null && b.group_id !== "") {
+      groupId = Number(b.group_id);
+      if (!Number.isInteger(groupId) || groupId <= 0)
+        return fail(res, 400, "A valid group id is required.");
+      const g = await sql`SELECT id FROM groups WHERE id = ${groupId}`;
+      if (!g.length) return fail(res, 404, "That group no longer exists.");
+      const member = await sql`
+        SELECT group_id FROM group_members
+        WHERE group_id = ${groupId} AND user_id = ${me.id}`;
+      if (!member.length)
+        return fail(res, 403, "Join that group before posting in it.");
+    }
+    if (!body && !listingId && !img.image && !poll.options)
+      return fail(res, 400, "Write something, add a photo, a poll, or attach your product.");
     const rows = await sql`
-      INSERT INTO posts (user_id, body, listing_id)
-      VALUES (${me.id}, ${body}, ${listingId})
+      INSERT INTO posts (user_id, body, listing_id, image, poll_options,
+                         locked, price_usd, group_id)
+      VALUES (${me.id}, ${body}, ${listingId}, ${img.image},
+              ${poll.options ? JSON.stringify(poll.options) : null}::jsonb,
+              ${locked}, ${priceUsd}, ${groupId})
       RETURNING id`;
-    const fresh = await postRows(sql, me.id, "all", Number(rows[0].id));
-    return res.status(201).json({ post: publicPost(fresh[0]) });
+    const fresh = await postRows(sql, me.id, "all", Number(rows[0].id), null);
+    return res.status(201).json({ post: publicPost(fresh[0], me) });
   } catch (err) {
     console.error("/api/posts failed:", err);
     return fail(res, 503, "Could not load the community. Please try again.");
+  }
+}
+
+/* ---------- Phase 3 stage C: groups + stories (merged here) ----------
+   /api/groups  (rewrite ?groups=1)
+     GET                       -> groups, member/post counts, is_member
+     GET  ?id=                 -> one group
+     POST {name,description?,emoji?,color?} -> create (creator joins)
+     POST {action:"join"|"leave", group_id}
+     DELETE ?id=               -> creator/admin (posts keep, ungrouped)
+   /api/stories (rewrite ?stories=1)
+     GET                       -> active (<24h) stories, newest author first
+     POST {text?, image?}      -> create (text ≤120 and/or photo)
+     POST {action:"view", story_id} -> mark viewed (signed-in, not own)
+     DELETE ?id=               -> delete own story (admin: any)     */
+const GROUP_EMOJIS = ["🌍", "💻", "📱", "🤖", "🎨", "🚀", "💰", "🧩", "🔌", "🛒"];
+const GROUP_COLORS = ["#b6f34a", "#4ac8f3", "#f34a8c", "#f3b64a",
+  "#9a6bff", "#4af3b6", "#f36a4a", "#e8e8e8"];
+function publicGroup(r, meId) {
+  return {
+    id: Number(r.id), name: r.name, description: r.description || "",
+    emoji: r.emoji || "🌍", color: r.color || "#b6f34a",
+    creator_id: Number(r.creator_id),
+    creator_name: r.creator_name || null,
+    members: Number(r.members || 0), posts: Number(r.posts || 0),
+    is_member: !!r.is_member,
+    is_creator: meId != null && Number(r.creator_id) === meId,
+    created_at: r.created_at || null
+  };
+}
+async function groupRows(sql, meId, onlyId) {
+  return sql`
+    SELECT g.id, g.name, g.description, g.emoji, g.color,
+      g.creator_id, g.created_at, u.name AS creator_name,
+      (SELECT COUNT(*)::int FROM group_members WHERE group_id = g.id) AS members,
+      (SELECT COUNT(*)::int FROM posts WHERE group_id = g.id) AS posts,
+      (${meId}::int IS NOT NULL AND EXISTS (
+        SELECT 1 FROM group_members
+        WHERE group_id = g.id AND user_id = ${meId})) AS is_member
+    FROM groups g JOIN users u ON u.id = g.creator_id
+    WHERE (${onlyId}::int IS NULL OR g.id = ${onlyId})
+    ORDER BY members DESC, g.created_at DESC
+    LIMIT 100`;
+}
+async function handleGroups(req, res, sql) {
+  if (!sql) {
+    if (req.method === "GET")
+      return res.status(200).json({ groups: [], source: "seed" });
+    return fail(res, 503, "Groups open soon — the CodeMen database is being connected.");
+  }
+  try {
+    await ensureSchema(sql);
+    const me = await getSessionUser(sql, req);
+    const meId = me ? me.id : null;
+    if (req.method === "GET") {
+      const onlyId = req.query && req.query.id != null ? Number(req.query.id) : null;
+      if (onlyId != null && (!Number.isInteger(onlyId) || onlyId <= 0))
+        return fail(res, 400, "A valid group id is required.");
+      const rows = await groupRows(sql, meId, onlyId);
+      if (onlyId != null && !rows.length)
+        return fail(res, 404, "That group no longer exists.");
+      cachePublicGet(req, res);
+      return res.status(200).json({
+        groups: rows.map((r) => publicGroup(r, meId)), source: "database"
+      });
+    }
+    if (!me) return fail(res, 401, "Continue with Google to use groups.");
+    if (req.method === "DELETE") {
+      const id = Number(req.query && req.query.id);
+      if (!Number.isInteger(id) || id <= 0)
+        return fail(res, 400, "A valid group id is required.");
+      const found = await sql`SELECT creator_id FROM groups WHERE id = ${id}`;
+      if (!found.length) return fail(res, 404, "That group no longer exists.");
+      if (Number(found[0].creator_id) !== me.id && !isAdmin(me))
+        return fail(res, 403, "Only the group creator can delete this group.");
+      await sql`DELETE FROM groups WHERE id = ${id}`;
+      return res.status(200).json({ ok: true });
+    }
+    if (req.method !== "POST") {
+      res.setHeader("Allow", "GET, POST, DELETE");
+      return fail(res, 405, "Method not allowed.");
+    }
+    const b = req.body || {};
+    const action = String(b.action || "create");
+    if (action === "join" || action === "leave") {
+      const groupId = Number(b.group_id);
+      if (!Number.isInteger(groupId) || groupId <= 0)
+        return fail(res, 400, "A valid group id is required.");
+      const found = await sql`SELECT id FROM groups WHERE id = ${groupId}`;
+      if (!found.length) return fail(res, 404, "That group no longer exists.");
+      if (action === "join") {
+        await sql`
+          INSERT INTO group_members (group_id, user_id)
+          VALUES (${groupId}, ${me.id})
+          ON CONFLICT (group_id, user_id) DO NOTHING`;
+      } else {
+        await sql`
+          DELETE FROM group_members
+          WHERE group_id = ${groupId} AND user_id = ${me.id}`;
+      }
+      const rows = await groupRows(sql, me.id, groupId);
+      return res.status(200).json({ group: publicGroup(rows[0], me.id) });
+    }
+    if (action !== "create") return fail(res, 400, "Unknown action.");
+    const name = String(b.name || "").trim().replace(/\s+/g, " ");
+    if (name.length < 3 || name.length > 40)
+      return fail(res, 400, "Group name must be 3–40 characters.");
+    const description = String(b.description || "").trim();
+    if (description.length > 200)
+      return fail(res, 400, "Group description is too long (max 200 characters).");
+    const emoji = GROUP_EMOJIS.includes(b.emoji) ? b.emoji : "🌍";
+    const color = GROUP_COLORS.includes(b.color) ? b.color : "#b6f34a";
+    const dupe = await sql`
+      SELECT id FROM groups WHERE lower(name) = ${name.toLowerCase()}`;
+    if (dupe.length)
+      return fail(res, 409, "A group with that name already exists — join it instead.");
+    const rows = await sql`
+      INSERT INTO groups (name, description, emoji, color, creator_id)
+      VALUES (${name}, ${description}, ${emoji}, ${color}, ${me.id})
+      RETURNING id`;
+    const groupId = Number(rows[0].id);
+    await sql`
+      INSERT INTO group_members (group_id, user_id)
+      VALUES (${groupId}, ${me.id})
+      ON CONFLICT (group_id, user_id) DO NOTHING`;
+    const fresh = await groupRows(sql, me.id, groupId);
+    return res.status(201).json({ group: publicGroup(fresh[0], me.id) });
+  } catch (err) {
+    console.error("/api/groups failed:", err);
+    return fail(res, 503, "Could not load groups. Please try again.");
+  }
+}
+
+function publicStory(r) {
+  return {
+    id: Number(r.id), user_id: Number(r.user_id),
+    author_name: r.author_name || "CodeMen user",
+    author_username: r.author_username || null,
+    author_picture: r.author_picture || null,
+    author_verified: !!r.author_verified,
+    text: r.text || "", image: r.image || null,
+    views: Number(r.views || 0), viewed_by_me: !!r.viewed_by_me,
+    created_at: r.created_at || null, expires_at: r.expires_at || null
+  };
+}
+async function storyRows(sql, meId, onlyId) {
+  return sql`
+    SELECT s.id, s.user_id, s.text, s.image, s.created_at, s.expires_at,
+      u.name AS author_name, u.username AS author_username,
+      u.picture AS author_picture,
+      u.is_verified_seller AS author_verified,
+      (SELECT COUNT(*)::int FROM story_views WHERE story_id = s.id) AS views,
+      (${meId}::int IS NOT NULL AND EXISTS (
+        SELECT 1 FROM story_views
+        WHERE story_id = s.id AND user_id = ${meId})) AS viewed_by_me
+    FROM stories s JOIN users u ON u.id = s.user_id
+    WHERE s.expires_at > now()
+      AND (${onlyId}::int IS NULL OR s.id = ${onlyId})
+    ORDER BY s.created_at DESC, s.id DESC
+    LIMIT 200`;
+}
+async function handleStories(req, res, sql) {
+  if (!sql) {
+    if (req.method === "GET")
+      return res.status(200).json({ stories: [], source: "seed" });
+    return fail(res, 503, "Stories open soon — the CodeMen database is being connected.");
+  }
+  try {
+    await ensureSchema(sql);
+    const me = await getSessionUser(sql, req);
+    if (req.method === "GET") {
+      const rows = await storyRows(sql, me ? me.id : null, null);
+      cachePublicGet(req, res);
+      return res.status(200).json({
+        stories: rows.map(publicStory), source: "database"
+      });
+    }
+    if (!me) return fail(res, 401, "Continue with Google to use stories.");
+    if (req.method === "DELETE") {
+      const id = Number(req.query && req.query.id);
+      if (!Number.isInteger(id) || id <= 0)
+        return fail(res, 400, "A valid story id is required.");
+      const found = await sql`SELECT user_id FROM stories WHERE id = ${id}`;
+      if (!found.length) return fail(res, 404, "That story no longer exists.");
+      if (Number(found[0].user_id) !== me.id && !isAdmin(me))
+        return fail(res, 403, "You can only delete your own stories.");
+      await sql`DELETE FROM stories WHERE id = ${id}`;
+      return res.status(200).json({ ok: true });
+    }
+    if (req.method !== "POST") {
+      res.setHeader("Allow", "GET, POST, DELETE");
+      return fail(res, 405, "Method not allowed.");
+    }
+    const b = req.body || {};
+    const action = String(b.action || "create");
+    if (action === "view") {
+      const storyId = Number(b.story_id);
+      if (!Number.isInteger(storyId) || storyId <= 0)
+        return fail(res, 400, "A valid story id is required.");
+      const found = await sql`
+        SELECT user_id FROM stories
+        WHERE id = ${storyId} AND expires_at > now()`;
+      if (!found.length) return fail(res, 404, "That story has expired.");
+      if (Number(found[0].user_id) !== me.id) {
+        await sql`
+          INSERT INTO story_views (story_id, user_id)
+          VALUES (${storyId}, ${me.id})
+          ON CONFLICT (story_id, user_id) DO NOTHING`;
+      }
+      const cnt = await sql`
+        SELECT COUNT(*)::int AS n FROM story_views WHERE story_id = ${storyId}`;
+      return res.status(200).json({ ok: true, views: Number(cnt[0].n || 0) });
+    }
+    if (action !== "create") return fail(res, 400, "Unknown action.");
+    const text = String(b.text || "").trim();
+    if (text.length > 120)
+      return fail(res, 400, "Story text is too long (max 120 characters).");
+    const img = validatePostImage(b.image);
+    if (img.error) return fail(res, 400, img.error);
+    if (!text && !img.image)
+      return fail(res, 400, "Write something or add a photo to your story.");
+    const rows = await sql`
+      INSERT INTO stories (user_id, text, image, expires_at)
+      VALUES (${me.id}, ${text}, ${img.image}, now() + interval '24 hours')
+      RETURNING id`;
+    const fresh = await storyRows(sql, me.id, Number(rows[0].id));
+    return res.status(201).json({ story: publicStory(fresh[0]) });
+  } catch (err) {
+    console.error("/api/stories failed:", err);
+    return fail(res, 503, "Could not load stories. Please try again.");
   }
 }
 
@@ -985,7 +1440,7 @@ async function handleMessages(req, res, sql) {
       if (!otherId) return fail(res, 404, "That user no longer exists.");
       if (otherId === me.id) return fail(res, 400, "You cannot message yourself.");
       const urows = await sql`
-        SELECT id, name, picture, is_verified_seller FROM users
+        SELECT id, name, username, picture, is_verified_seller FROM users
         WHERE id = ${otherId} LIMIT 1`;
       const other = urows[0];
       /* Opening the thread reads everything they sent me. */
@@ -1010,7 +1465,7 @@ async function handleMessages(req, res, sql) {
           SELECT id, title, price_usd,
                  COALESCE(cover_thumb, images->>0) AS cover_image,
                  seller_name, user_id
-          FROM listings WHERE id = ${ctxId} AND deleted_at IS NULL`;
+          FROM listings WHERE id = ${ctxId} AND deleted_at IS NULL AND status = 'live'`;
         if (lrows.length) listing = {
           id: Number(lrows[0].id), title: lrows[0].title,
           price_usd: Number(lrows[0].price_usd),
@@ -1022,7 +1477,7 @@ async function handleMessages(req, res, sql) {
       return res.status(200).json({
         other: {
           id: otherId, name: other.name || "CodeMen user",
-          picture: other.picture || null,
+          username: other.username || null, picture: other.picture || null,
           is_verified_seller: !!other.is_verified_seller
         },
         listing,
@@ -1033,7 +1488,7 @@ async function handleMessages(req, res, sql) {
     if (req.method === "GET") {
       /* One row per conversation partner: latest message + unread. */
       const rows = await sql`
-        SELECT other_id, u.name, u.picture, u.is_verified_seller,
+        SELECT other_id, u.name, u.username, u.picture, u.is_verified_seller,
                last_body, last_at, last_mine, unread
         FROM (
           SELECT DISTINCT ON (other_id)
@@ -1058,7 +1513,7 @@ async function handleMessages(req, res, sql) {
         LIMIT 100`;
       const conversations = rows.map((r) => ({
         other_id: Number(r.other_id),
-        name: r.name || "CodeMen user",
+        name: r.name || "CodeMen user", username: r.username || null,
         picture: r.picture || null,
         is_verified_seller: !!r.is_verified_seller,
         last_body: r.last_body, last_at: r.last_at,
@@ -1089,7 +1544,8 @@ async function handleMessages(req, res, sql) {
       if (!Number.isInteger(listingId) || listingId <= 0)
         return fail(res, 400, "A valid listing id is required.");
       const found = await sql`
-        SELECT id FROM listings WHERE id = ${listingId} AND deleted_at IS NULL`;
+        SELECT id FROM listings
+        WHERE id = ${listingId} AND deleted_at IS NULL AND status = 'live'`;
       if (!found.length) return fail(res, 404, "That listing no longer exists.");
     }
     const rows = await sql`
@@ -1116,7 +1572,7 @@ async function handleTopSellers(req, res, sql) {
     await ensureSchema(sql);
     const me = await getSessionUser(sql, req);
     const rows = await sql`
-      SELECT u.id, u.name, u.picture, u.is_verified_seller,
+      SELECT u.id, u.name, u.username, u.picture, u.cover, u.is_verified_seller,
         (SELECT COUNT(*)::int FROM follows f WHERE f.seller_id = u.id) AS followers,
         COALESCE(SUM(l.sales), 0)::int AS sales,
         COUNT(l.id)::int AS listings,
@@ -1124,8 +1580,8 @@ async function handleTopSellers(req, res, sql) {
           SELECT 1 FROM follows
           WHERE follower_id = ${me ? me.id : null} AND seller_id = u.id)) AS is_following
       FROM users u
-      LEFT JOIN listings l ON l.user_id = u.id AND l.deleted_at IS NULL
-      GROUP BY u.id, u.name, u.picture, u.is_verified_seller
+      LEFT JOIN listings l ON l.user_id = u.id AND l.deleted_at IS NULL AND l.status = 'live'
+      GROUP BY u.id, u.name, u.username, u.picture, u.cover, u.is_verified_seller
       HAVING COUNT(l.id) > 0
           OR (SELECT COUNT(*) FROM follows f WHERE f.seller_id = u.id) > 0
       ORDER BY followers DESC, sales DESC, listings DESC, u.id ASC
@@ -1134,7 +1590,8 @@ async function handleTopSellers(req, res, sql) {
     return res.status(200).json({
       sellers: rows.map((r) => ({
         id: Number(r.id), name: r.name || "CodeMen seller",
-        picture: r.picture || null,
+        username: r.username || null,
+        picture: r.picture || null, cover: r.cover || null,
         is_verified_seller: !!r.is_verified_seller,
         followers: Number(r.followers || 0),
         sales: Number(r.sales || 0),
@@ -1150,6 +1607,345 @@ async function handleTopSellers(req, res, sql) {
   }
 }
 
+
+/* ---------- phase 3 stage A: people search, reports, status, mine ----------
+   /api/people (rewrite ?people=1&q=term)  sellers by name/@username
+   /api/report (rewrite ?report=1) POST {listing_id, reason<=300}
+   /api/listing-status (rewrite ?status=1) POST {id, status}
+   GET /api/listings?mine=1  own listings incl. draft/archived
+   All merged into this function — Hobby function budget (10). */
+async function handlePeople(req, res, sql) {
+  if (req.method !== "GET") {
+    res.setHeader("Allow", "GET");
+    return fail(res, 405, "Method not allowed.");
+  }
+  const rawQ = req.query && req.query.q != null ? req.query.q
+    : (req.query && req.query.people !== "1" ? req.query.people : "");
+  const q = String(rawQ || "").trim().replace(/^@/, "").toLowerCase().slice(0, 60);
+  if (!q) return res.status(200).json({ people: [] });
+  if (!sql) return res.status(200).json({ people: [], source: "seed" });
+  try {
+    await ensureSchema(sql);
+    const me = await getSessionUser(sql, req);
+    const like = "%" + q + "%";
+    const rows = await sql`
+      SELECT u.id, u.name, u.username, u.picture, u.cover,
+        u.is_verified_seller, u.bio,
+        (SELECT COUNT(*)::int FROM follows f WHERE f.seller_id = u.id) AS followers,
+        (SELECT COUNT(*)::int FROM listings l
+          WHERE l.user_id = u.id AND l.deleted_at IS NULL
+            AND l.status = 'live') AS listings,
+        (SELECT COALESCE(SUM(l.sales), 0)::int FROM listings l
+          WHERE l.user_id = u.id AND l.deleted_at IS NULL
+            AND l.status = 'live') AS sales,
+        (${me ? me.id : null}::int IS NOT NULL AND EXISTS (
+          SELECT 1 FROM follows
+          WHERE follower_id = ${me ? me.id : null} AND seller_id = u.id)) AS is_following
+      FROM users u
+      WHERE u.name ILIKE ${like} OR u.username ILIKE ${like}
+      ORDER BY (u.username = ${q}) DESC, followers DESC, listings DESC, u.id ASC
+      LIMIT 20`;
+    cachePublicGet(req, res);
+    return res.status(200).json({
+      people: rows.map((r) => ({
+        id: Number(r.id), name: r.name || "CodeMen seller",
+        username: r.username || null, picture: r.picture || null,
+        cover: r.cover || null, bio: r.bio || null,
+        is_verified_seller: !!r.is_verified_seller,
+        followers: Number(r.followers || 0),
+        listings: Number(r.listings || 0), sales: Number(r.sales || 0),
+        is_following: !!r.is_following,
+        is_self: !!(me && Number(r.id) === me.id)
+      })),
+      source: "database"
+    });
+  } catch (err) {
+    console.error("/api/people failed:", err);
+    return fail(res, 503, "Could not search people. Please try again.");
+  }
+}
+
+async function handleReport(req, res, sql) {
+  if (req.method !== "POST") {
+    res.setHeader("Allow", "POST");
+    return fail(res, 405, "Method not allowed.");
+  }
+  if (!sql) return fail(res, 503, "Reports open soon — the CodeMen database is being connected.");
+  try {
+    await ensureSchema(sql);
+    const user = await getSessionUser(sql, req);
+    if (!user) return fail(res, 401, "Continue with Google to report a listing.");
+    const b = req.body || {};
+    const listingId = Number(b.listing_id);
+    if (!Number.isInteger(listingId) || listingId <= 0)
+      return fail(res, 400, "A valid listing id is required.");
+    const reason = String(b.reason || "").trim();
+    if (!reason) return fail(res, 400, "Tell us briefly why you are reporting this listing.");
+    if (reason.length > 300)
+      return fail(res, 400, "Report reason must be 300 characters or less.");
+    const found = await sql`
+      SELECT id, user_id, title FROM listings
+      WHERE id = ${listingId} AND deleted_at IS NULL AND status = 'live'`;
+    if (!found.length) return fail(res, 404, "That listing no longer exists.");
+    if (found[0].user_id != null && Number(found[0].user_id) === user.id)
+      return fail(res, 403, "You cannot report your own listing.");
+    const rows = await sql`
+      INSERT INTO reports (listing_id, reporter_id, reason)
+      VALUES (${listingId}, ${user.id}, ${reason})
+      RETURNING id, listing_id, reporter_id, reason, created_at`;
+    await notifyAdmin(sql, "listing_report", "🚩 Listing reported",
+      "\"" + found[0].title + "\" — " + reason.slice(0, 120), listingId, null);
+    return res.status(201).json({
+      ok: true,
+      report: { id: Number(rows[0].id), listing_id: listingId,
+        reason: rows[0].reason, created_at: rows[0].created_at }
+    });
+  } catch (err) {
+    console.error("/api/report failed:", err);
+    return fail(res, 503, "Could not send the report. Please try again.");
+  }
+}
+
+/* Publish / archive / unarchive own listing without a full edit. */
+async function handleListingStatus(req, res, sql) {
+  if (req.method !== "POST") {
+    res.setHeader("Allow", "POST");
+    return fail(res, 405, "Method not allowed.");
+  }
+  if (!sql) return fail(res, 503, "Publishing opens soon — the CodeMen database is being connected.");
+  try {
+    await ensureSchema(sql);
+    const user = await getSessionUser(sql, req);
+    if (!user) return fail(res, 401, "Continue with Google to manage your listings.");
+    const b = req.body || {};
+    const id = Number(b.id != null ? b.id : b.listing_id);
+    if (!Number.isInteger(id) || id <= 0)
+      return fail(res, 400, "A valid listing id is required.");
+    const status = String(b.status || "");
+    if (!["draft", "live", "archived"].includes(status))
+      return fail(res, 400, "Status must be draft, live or archived.");
+    const found = await sql`
+      SELECT id, user_id, title, price_usd, status FROM listings
+      WHERE id = ${id} AND deleted_at IS NULL`;
+    if (!found.length) return fail(res, 404, "That listing no longer exists.");
+    const existing = found[0];
+    const isOwner = existing.user_id != null &&
+      Number(existing.user_id) === user.id;
+    if (!isOwner && !isAdmin(user))
+      return fail(res, 403, "You can only manage your own listings.");
+    const wasLive = (existing.status || "live") === "live";
+    const rows = await sql`
+      UPDATE listings SET status = ${status}
+      WHERE id = ${id} AND deleted_at IS NULL
+      RETURNING *`;
+    if (!rows.length) return fail(res, 404, "That listing no longer exists.");
+    /* Going live (draft/archived -> live) notifies followers, like a
+       fresh publish; archiving/drafting stays quiet. */
+    if (status === "live" && !wasLive && existing.user_id != null) {
+      try {
+        const followers = await sql`
+          SELECT follower_id FROM follows WHERE seller_id = ${existing.user_id}
+          LIMIT 500`;
+        await Promise.all(followers.map((f) =>
+          notify(sql, Number(f.follower_id), "new_listing",
+            "🆕 New product from " + (user.name || "a seller you follow"),
+            "\"" + existing.title + "\" — $" + Number(existing.price_usd) +
+              " on CodeMen.", id, null)));
+      } catch (err) {
+        console.error("follower notify failed:", err && err.message);
+      }
+    }
+    rows[0].seller_username = user.username || null;
+    rows[0].seller_verified = existing.user_id == null
+      ? true : !!user.is_verified_seller || isAdmin(user);
+    return res.status(200).json({ ok: true, listing: publicListing(rows[0]) });
+  } catch (err) {
+    console.error("/api/listing-status failed:", err);
+    return fail(res, 503, "Could not update the listing. Please try again.");
+  }
+}
+
+/* Own listings in every status (my-listings section); admin also gets
+   the KEDRE TECH starter listings. Public list stays live-only. */
+async function handleMine(req, res, sql) {
+  if (!sql) return fail(res, 503, "Listings open soon — the CodeMen database is being connected.");
+  try {
+    await ensureSchema(sql);
+    const user = await getSessionUser(sql, req);
+    if (!user) return fail(res, 401, "Continue with Google to see your listings.");
+    const admin = isAdmin(user);
+    const rows = await sql`
+      SELECT l.id, l.user_id, l.title, l.category, l.price_usd, l.seller_name,
+        l.seller_contact, l.description, l.stripe_link, l.payment_method,
+        l.payment_account, l.payment_name, l.zip_name, l.zip_size,
+        l.pinned, l.rating, l.sales, l.views, l.created_at,
+        l.tags, l.compare_at_usd, l.commission_pct, l.status, u.username AS seller_username,
+        COALESCE(l.cover_thumb, l.images->>0) AS cover_image,
+        jsonb_array_length(l.images) AS image_count,
+        rv.avg_rating, rv.review_count,
+        (l.user_id IS NULL OR COALESCE(u.is_verified_seller, false)) AS seller_verified
+      FROM listings l
+      LEFT JOIN users u ON u.id = l.user_id
+      LEFT JOIN (SELECT listing_id, AVG(rating)::float AS avg_rating,
+                   COUNT(*)::int AS review_count
+                 FROM reviews GROUP BY listing_id) rv ON rv.listing_id = l.id
+      WHERE l.deleted_at IS NULL
+        AND (l.user_id = ${user.id} OR (${admin} AND l.user_id IS NULL))
+      ORDER BY l.pinned DESC, l.created_at DESC, l.id DESC
+      LIMIT 100`;
+    return res.status(200).json({
+      listings: rows.map(publicListing), source: "database"
+    });
+  } catch (err) {
+    console.error("GET /api/listings?mine failed:", err);
+    return fail(res, 503, "Could not load your listings. Please try again.");
+  }
+}
+
+/* ---------- phase 3 stage B: boost, activity ----------
+   /api/boost    (rewrite ?boost=1) POST {listing_id} request a paid
+                 pin (own live listing; one pending per listing),
+                 GET own boost requests. Admin approves in /api/admin
+                 (= pin + notify seller) after confirming price in chat.
+   /api/activity (rewrite ?activity=1) GET privacy-safe ticker:
+                 first names only, listing titles, no amounts/emails.
+   All merged into this function — Hobby function budget (10). */
+function publicBoost(r) {
+  return {
+    id: Number(r.id), listing_id: Number(r.listing_id),
+    listing_title: r.listing_title || null,
+    status: r.status, created_at: r.created_at || null
+  };
+}
+async function handleBoost(req, res, sql) {
+  if (!sql) return fail(res, 503, "Boost opens soon — the CodeMen database is being connected.");
+  try {
+    await ensureSchema(sql);
+    const user = await getSessionUser(sql, req);
+    if (!user) return fail(res, 401, "Continue with Google to boost your listing.");
+    if (req.method === "GET") {
+      const rows = await sql`
+        SELECT b.id, b.listing_id, b.status, b.created_at,
+               l.title AS listing_title
+        FROM boost_requests b
+        LEFT JOIN listings l ON l.id = b.listing_id
+        WHERE b.user_id = ${user.id}
+        ORDER BY b.created_at DESC, b.id DESC LIMIT 50`;
+      return res.status(200).json({ boost_requests: rows.map(publicBoost) });
+    }
+    if (req.method !== "POST") {
+      res.setHeader("Allow", "GET, POST");
+      return fail(res, 405, "Method not allowed.");
+    }
+    const listingId = Number(req.body && req.body.listing_id);
+    if (!Number.isInteger(listingId) || listingId <= 0)
+      return fail(res, 400, "A valid listing id is required.");
+    const found = await sql`
+      SELECT id, user_id, title, status, pinned FROM listings
+      WHERE id = ${listingId} AND deleted_at IS NULL`;
+    if (!found.length) return fail(res, 404, "That listing no longer exists.");
+    const listing = found[0];
+    const isOwner = listing.user_id != null &&
+      Number(listing.user_id) === user.id;
+    if (!isOwner && !isAdmin(user))
+      return fail(res, 403, "You can only boost your own listings.");
+    if ((listing.status || "live") !== "live")
+      return fail(res, 400, "Only live listings can be boosted — publish it first.");
+    if (listing.pinned)
+      return fail(res, 409, "This listing is already pinned on top 📌");
+    const pending = await sql`
+      SELECT id FROM boost_requests
+      WHERE listing_id = ${listingId} AND status = 'pending' LIMIT 1`;
+    if (pending.length)
+      return fail(res, 409, "A boost request for this listing is already pending — admin will confirm the price in chat.");
+    let rows;
+    try {
+      rows = await sql`
+        INSERT INTO boost_requests (listing_id, user_id, status)
+        VALUES (${listingId}, ${user.id}, 'pending')
+        RETURNING id, listing_id, status, created_at`;
+    } catch (err) {
+      if (/unique|duplicate/i.test(String(err && err.message)))
+        return fail(res, 409, "A boost request for this listing is already pending — admin will confirm the price in chat.");
+      throw err;
+    }
+    if (!isAdmin(user))
+      await notifyAdmin(sql, "boost_request", "🚀 Boost request",
+        (user.name || "A seller") + " wants to boost \"" + listing.title +
+          "\". Confirm the price in chat; approving pins it to the top.",
+        listingId, null);
+    return res.status(201).json({
+      ok: true,
+      boost_request: Object.assign(publicBoost(rows[0]),
+        { listing_title: listing.title }),
+      note: "Admin will confirm price in chat — pinned to top when paid"
+    });
+  } catch (err) {
+    console.error("/api/boost failed:", err);
+    return fail(res, 503, "Could not send the boost request. Please try again.");
+  }
+}
+
+/* Home activity ticker: recent approved sales, new live listings,
+   new followers and community posts. Privacy-safe by construction:
+   the payload carries FIRST names only and public listing titles —
+   never emails, phones, amounts (follows/posts) or message text. */
+const firstNameOf = (name) =>
+  String(name || "").trim().split(/\s+/)[0] || "Someone";
+async function handleActivity(req, res, sql) {
+  if (req.method !== "GET") {
+    res.setHeader("Allow", "GET");
+    return fail(res, 405, "Method not allowed.");
+  }
+  if (!sql) return res.status(200).json({ activity: [], source: "seed" });
+  try {
+    await ensureSchema(sql);
+    const rows = await sql`
+      SELECT * FROM (
+        SELECT 'sale' AS type, COALESCE(bu.name, o.buyer_name) AS actor,
+               l.title AS title, NULL::text AS target,
+               o.listing_id AS listing_id, o.created_at AS created_at
+        FROM orders o
+        JOIN listings l ON l.id = o.listing_id
+        LEFT JOIN users bu ON bu.id = o.buyer_user_id
+        WHERE o.status = 'approved' AND l.deleted_at IS NULL
+        UNION ALL
+        SELECT 'listing', COALESCE(u.name, l.seller_name), l.title,
+               NULL::text, l.id, l.created_at
+        FROM listings l LEFT JOIN users u ON u.id = l.user_id
+        WHERE l.deleted_at IS NULL AND l.status = 'live'
+        UNION ALL
+        SELECT 'follow', fu.name, NULL::text, su.name,
+               NULL::int, f.created_at
+        FROM follows f
+        JOIN users fu ON fu.id = f.follower_id
+        JOIN users su ON su.id = f.seller_id
+        UNION ALL
+        SELECT 'post', u.name, NULL::text, NULL::text,
+               p.listing_id, p.created_at
+        FROM posts p JOIN users u ON u.id = p.user_id
+      ) a
+      ORDER BY created_at DESC
+      LIMIT 20`;
+    cachePublicGet(req, res);
+    return res.status(200).json({
+      activity: rows.map((r) => ({
+        type: r.type,
+        name: firstNameOf(r.actor),
+        title: r.title || null,
+        target: r.target ? firstNameOf(r.target) : null,
+        listing_id: r.listing_id == null ? null : Number(r.listing_id),
+        created_at: r.created_at || null
+      })),
+      source: "database"
+    });
+  } catch (err) {
+    console.error("/api/activity failed:", err);
+    return fail(res, 503, "Could not load activity. Please try again.");
+  }
+}
+
+
 module.exports = async (req, res) => {
   res.setHeader("Cache-Control", "no-store"); /* public GET success overrides */
   const sql = getSql();
@@ -1161,9 +1957,17 @@ module.exports = async (req, res) => {
   if (req.query && req.query.posts) return handlePosts(req, res, sql);
   if (req.query && req.query.messages) return handleMessages(req, res, sql);
   if (req.query && req.query.topsellers) return handleTopSellers(req, res, sql);
+  if (req.query && req.query.groups) return handleGroups(req, res, sql);
+  if (req.query && req.query.stories) return handleStories(req, res, sql);
+  if (req.query && req.query.people !== undefined) return handlePeople(req, res, sql);
+  if (req.query && req.query.report) return handleReport(req, res, sql);
+  if (req.query && req.query.status) return handleListingStatus(req, res, sql);
+  if (req.query && req.query.boost) return handleBoost(req, res, sql);
+  if (req.query && req.query.activity) return handleActivity(req, res, sql);
+  if (req.method === "GET" && req.query && req.query.mine) return handleMine(req, res, sql);
 
   if (req.method === "GET") {
-    const q = String((req.query && req.query.q) || "").trim().toLowerCase();
+    const q = String((req.query && req.query.q) || "").trim().replace(/^@/, "").toLowerCase();
     const category = String((req.query && req.query.category) || "").trim();
     const detailId = req.query && req.query.id != null ? Number(req.query.id) : null;
     try {
@@ -1180,7 +1984,8 @@ module.exports = async (req, res) => {
         let list = SEED.map(publicListing);
         if (category && category !== "all") list = list.filter(l => l.category === category);
         if (q) list = list.filter(l =>
-          (l.title + " " + l.description + " " + l.category + " " + l.seller_name)
+          (l.title + " " + l.description + " " + l.category + " " + l.seller_name +
+           " " + (l.tags || []).join(" "))
             .toLowerCase().includes(q));
         cachePublicGet(req, res);
         return res.status(200).json({ listings: list, source: "seed" });
@@ -1194,6 +1999,7 @@ module.exports = async (req, res) => {
             l.seller_contact, l.description, l.stripe_link, l.payment_method,
             l.payment_account, l.payment_name, l.images, l.cover_thumb,
             l.zip_name, l.zip_size, l.pinned, l.rating, l.sales, l.views, l.created_at,
+            l.tags, l.compare_at_usd, l.commission_pct, l.status, u.username AS seller_username,
             rv.avg_rating, rv.review_count,
             (l.user_id IS NULL OR COALESCE(u.is_verified_seller, false)) AS seller_verified
           FROM listings l
@@ -1204,6 +2010,15 @@ module.exports = async (req, res) => {
           WHERE l.id = ${detailId} AND l.deleted_at IS NULL`;
         if (!rows.length) return fail(res, 404, "That listing no longer exists.");
         const row = rows[0];
+        /* Draft/archived detail is owner/admin only (edit flow);
+           everyone else gets the same 404 as a deleted listing. */
+        if ((row.status || "live") !== "live") {
+          const me = await getSessionUser(sql, req);
+          const mine = me && row.user_id != null &&
+            Number(row.user_id) === me.id;
+          if (!mine && !isAdmin(me))
+            return fail(res, 404, "That listing no longer exists.");
+        }
         cachePublicGet(req, res);
         return res.status(200).json({
           listing: Object.assign(publicListing(row),
@@ -1217,6 +2032,7 @@ module.exports = async (req, res) => {
           l.seller_contact, l.description, l.stripe_link, l.payment_method,
           l.payment_account, l.payment_name, l.zip_name, l.zip_size,
           l.pinned, l.rating, l.sales, l.views, l.created_at,
+          l.tags, l.compare_at_usd, l.commission_pct, l.status, u.username AS seller_username,
           COALESCE(l.cover_thumb, l.images->>0) AS cover_image,
           jsonb_array_length(l.images) AS image_count,
           rv.avg_rating, rv.review_count,
@@ -1226,10 +2042,11 @@ module.exports = async (req, res) => {
         LEFT JOIN (SELECT listing_id, AVG(rating)::float AS avg_rating,
                      COUNT(*)::int AS review_count
                    FROM reviews GROUP BY listing_id) rv ON rv.listing_id = l.id
-        WHERE l.deleted_at IS NULL
+        WHERE l.deleted_at IS NULL AND l.status = 'live'
           AND (${category} = '' OR ${category} = 'all' OR l.category = ${category})
           AND (${q} = '' OR l.title ILIKE ${like} OR l.description ILIKE ${like}
-               OR l.category ILIKE ${like} OR l.seller_name ILIKE ${like})
+               OR l.category ILIKE ${like} OR l.seller_name ILIKE ${like}
+               OR l.tags ILIKE ${like} OR u.username ILIKE ${like})
         ORDER BY l.pinned DESC, l.created_at DESC, l.id DESC
         LIMIT 100`; /* pinned (paid) first, then newest 100 — grid stays fast as the marketplace grows;
                        search/category filters narrow within the database */
@@ -1261,12 +2078,13 @@ module.exports = async (req, res) => {
         INSERT INTO listings (user_id, title, category, price_usd, seller_name,
           seller_contact, description, stripe_link, payment_method,
           payment_account, payment_name, html, css, js, images, cover_thumb,
-          zip_url, zip_pathname, zip_name, zip_size)
+          zip_url, zip_pathname, zip_name, zip_size, tags, compare_at_usd, commission_pct, status)
         VALUES (${user.id}, ${v.title}, ${v.category}, ${v.price_usd}, ${v.seller_name},
           ${v.seller_contact}, ${v.description}, ${v.stripe_link}, ${v.payment_method},
           ${v.payment_account}, ${v.payment_name}, ${v.html}, ${v.css}, ${v.js},
           ${JSON.stringify(v.images)}::jsonb, ${v.cover_thumb},
-          ${v.zip_url}, ${v.zip_pathname}, ${v.zip_name}, ${v.zip_size})
+          ${v.zip_url}, ${v.zip_pathname}, ${v.zip_name}, ${v.zip_size},
+          ${v.tags}, ${v.compare_at_usd}, ${v.commission_pct}, ${v.status})
         RETURNING *`;
       if (v.code_file) {
         await sql`
@@ -1277,12 +2095,12 @@ module.exports = async (req, res) => {
             SET file_name = EXCLUDED.file_name, mime = EXCLUDED.mime,
                 data_base64 = EXCLUDED.data_base64`;
       }
-      await notify(sql, user.id, "listing_published", "🎉 Your listing is live",
+      if (v.status === "live") await notify(sql, user.id, "listing_published", "🎉 Your listing is live",
         "\"" + v.title + "\" is now in the marketplace at $" + v.price_usd +
           ". Buyers pay your " + v.payment_method + " account; approve orders to unlock their download.",
         rows[0].id, null);
-      /* Followers hear about every new product from shops they follow. */
-      try {
+      /* Followers hear about every new LIVE product from shops they follow. */
+      if (v.status === "live") try {
         const followers = await sql`
           SELECT follower_id FROM follows WHERE seller_id = ${user.id}
           LIMIT 500`;
@@ -1295,6 +2113,7 @@ module.exports = async (req, res) => {
         console.error("follower notify failed:", err && err.message);
       }
       rows[0].seller_verified = true; /* publisher passed the verified gate */
+      rows[0].seller_username = user.username || null;
       return res.status(201).json({ listing: publicListing(rows[0]) });
     } catch (err) {
       console.error("POST /api/listings failed:", err);
@@ -1334,7 +2153,10 @@ module.exports = async (req, res) => {
           images = ${JSON.stringify(v.images)}::jsonb,
           cover_thumb = ${v.cover_thumb},
           zip_url = ${v.zip_url}, zip_pathname = ${v.zip_pathname},
-          zip_name = ${v.zip_name}, zip_size = ${v.zip_size}
+          zip_name = ${v.zip_name}, zip_size = ${v.zip_size},
+          tags = ${v.tags}, compare_at_usd = ${v.compare_at_usd},
+          commission_pct = ${v.commission_pct},
+          status = ${v.status}
         WHERE id = ${id} AND deleted_at IS NULL
         RETURNING *`;
       if (!rows.length) return fail(res, 404, "That listing no longer exists.");
@@ -1361,6 +2183,8 @@ module.exports = async (req, res) => {
       }
       rows[0].seller_verified = existing.user_id == null
         ? true : !!user.is_verified_seller || isAdmin(user);
+      rows[0].seller_username = existing.user_id == null
+        ? null : (user.username || null);
       return res.status(200).json({ listing: publicListing(rows[0]) });
     } catch (err) {
       console.error("PUT /api/listings failed:", err);
