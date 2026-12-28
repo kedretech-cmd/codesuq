@@ -108,6 +108,26 @@
       "destination": "/api/listings?reviews=1"
     },
     {
+      "source": "/api/seller",
+      "destination": "/api/listings?seller=1"
+    },
+    {
+      "source": "/api/follow",
+      "destination": "/api/listings?follow=1"
+    },
+    {
+      "source": "/api/favorites",
+      "destination": "/api/listings?favorites=1"
+    },
+    {
+      "source": "/api/view",
+      "destination": "/api/listings?view=1"
+    },
+    {
+      "source": "/seller",
+      "destination": "/seller.html"
+    },
+    {
       "source": "/admin",
       "destination": "/admin.html"
     },
