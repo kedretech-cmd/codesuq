@@ -795,3 +795,61 @@ html[data-theme="light"] .drawer{background:#ffffff}
 .star-btn.on{color:#ffc53d}
 .star-btn:hover{transform:scale(1.15)}
 .rate-form textarea{width:100%;box-sizing:border-box;margin-bottom:10px;resize:vertical}
+
+/* ---------- Fulbek-style phase 1: seller shop, follows,
+   favorites, views, share (own style) ---------- */
+/* heart on card thumb (top-right; badge stays top-left) */
+.fav-btn{position:absolute;top:10px;right:10px;z-index:3;width:40px;height:40px;
+  border-radius:50%;border:1px solid rgba(255,255,255,.25);cursor:pointer;
+  background:rgba(10,12,14,.72);color:#fff;font-size:20px;line-height:1;
+  display:inline-flex;align-items:center;justify-content:center;
+  backdrop-filter:blur(6px);transition:transform .12s,color .12s,border-color .12s;
+  -webkit-tap-highlight-color:transparent}
+.fav-btn:hover{transform:scale(1.1);color:#ff5c7a}
+.fav-btn.on{color:#ff5c7a;border-color:rgba(255,92,122,.6)}
+.fav-btn:active{transform:scale(.94)}
+.cat-fav{color:#ff8fa3}
+.cat-fav.active{background:#ff5c7a;border-color:#ff5c7a;color:#fff}
+.seller-link{color:var(--text);font-weight:700}
+.seller-link:hover{color:var(--accent-text)}
+.card-meta .views{color:var(--faint)}
+.detail-actions{display:flex;gap:10px;margin-bottom:11px}
+.detail-actions .btn{flex:1;margin-bottom:0!important}
+#dFav{font-size:20px;line-height:1;color:var(--muted)}
+#dFav.on{color:#ff5c7a;border-color:rgba(255,92,122,.6)}
+/* seller public profile */
+.seller-card{display:flex;gap:22px;align-items:flex-start;background:var(--card);
+  border:1px solid var(--line);border-radius:var(--radius);padding:26px;margin-top:8px;flex-wrap:wrap}
+.seller-avatar{width:96px;height:96px;border-radius:50%;object-fit:cover;flex:none;
+  border:3px solid var(--accent);background:var(--card2)}
+.seller-initial{display:inline-flex;align-items:center;justify-content:center;
+  color:var(--accent-text);font:800 40px var(--display)}
+.seller-id{flex:1;min-width:min(260px,100%)}
+.seller-id h2{font-size:clamp(24px,4vw,34px);margin-bottom:4px;overflow-wrap:anywhere}
+.seller-bio{color:var(--muted);margin-top:10px;max-width:640px;white-space:pre-line;overflow-wrap:anywhere}
+.seller-follow{flex:none;display:flex;flex-direction:column;align-items:stretch;gap:8px}
+.follow-btn{min-width:150px}
+.follow-btn.following{background:var(--accent-dim);color:var(--accent-text);
+  border:1px solid rgba(182,243,74,.55);box-shadow:none}
+.seller-stats{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-top:16px}
+.seller-stat{background:var(--card);border:1px solid var(--line);
+  border-radius:var(--radius-sm);padding:16px 10px;text-align:center;min-width:0}
+.seller-stat b{display:block;font:800 26px var(--display);color:var(--accent-text);line-height:1.15}
+.seller-stat span{color:var(--muted);font-size:13px}
+.seller-h{font-size:22px;margin:34px 0 18px}
+.seller-reviews{margin-top:36px;border-top:1px solid var(--line);padding-top:8px}
+.seller-reviews:empty{display:none}
+.seller-back{margin-top:36px}
+@media (max-width:760px){
+  .seller-stats{grid-template-columns:repeat(3,1fr)}
+  .seller-follow{width:100%}
+  .follow-btn{width:100%}
+  .seller-avatar{width:76px;height:76px}
+}
+/* profile: bio + favorites */
+.profile-bio{color:var(--muted);margin-top:10px;max-width:640px;white-space:pre-line;overflow-wrap:anywhere}
+.profile-seller-link{margin-top:10px;font-weight:700}
+.profile-box label textarea{margin-top:8px;font-weight:400;width:100%;box-sizing:border-box;resize:vertical}
+.profile-favs{margin-top:26px}
+.profile-favs h3{font-size:20px;margin-bottom:16px}
+.profile-favs .empty{padding:28px 0}
