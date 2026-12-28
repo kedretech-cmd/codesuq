@@ -648,26 +648,6 @@ window.CODEMEN_PHASE3B = function (deps) {
     }
   }
 
-  /* ---------- affiliate earnings (profile) ----------
-     Display only: approved/pending commissions owed by sellers,
-     who pay the promoter directly. No CodeMen balance/cash-out. */
-  function renderAffiliate() {
-    const box = $("#affiliateBox");
-    if (!box) return;
-    if (!signedIn()) { box.innerHTML = ""; return; }
-    const pd = getProfileData && getProfileData();
-    const c = (pd && pd.counts) || null;
-    if (!c) { box.innerHTML = ""; return; }
-    const cell = (val, label) =>
-      '<div class="dash-cell"><b>' + val + "</b><span>" + esc(label) +
-      "</span></div>";
-    box.innerHTML =
-      '<div class="affiliate-card"><h3>' + esc(t("aff_title")) + "</h3>" +
-      '<div class="dash-grid affiliate-grid">' +
-      cell(money(c.affiliate_approved_usd), t("aff_approved")) +
-      cell(money(c.affiliate_pending_usd), t("aff_pending")) +
-      "</div><p class=\"hint\">" + esc(t("aff_note")) + "</p></div>";
-  }
 
   /* ---------- notifications page (/notifications) ---------- */
   function renderNotifPage() {
@@ -833,7 +813,6 @@ window.CODEMEN_PHASE3B = function (deps) {
       const btn = e.target.closest("[data-boost]");
       if (btn && !btn.disabled) requestBoost(btn.dataset.boost, btn);
     });
-    if (PAGE === "profile") renderAffiliate();
     if (PAGE === "sell") loadBoosts();
   }
   function afterLoad() {
@@ -847,7 +826,6 @@ window.CODEMEN_PHASE3B = function (deps) {
       st.boostPending = new Set(); st.boostsLoadedFor = null;
       st.notifs = [];
     }
-    if (PAGE === "profile") renderAffiliate();
     if (PAGE === "sell") loadBoosts();
     if (PAGE === "notifications") loadNotifPage();
   }
@@ -855,12 +833,11 @@ window.CODEMEN_PHASE3B = function (deps) {
     paintSupport();
     paintActivity();
     renderRecent();
-    renderAffiliate();
     renderNotifPage();
   }
   return { init, onAuth, afterLoad, onLang, captureRef, storedRef,
     orderRefPayload, shareUrl, paintDetailAffiliate, boostButtonHTML,
-    loadBoosts, renderAffiliate, recordRecent, renderRecent,
+    loadBoosts, recordRecent, renderRecent,
     loadActivity };
 };
 
