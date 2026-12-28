@@ -150,6 +150,26 @@
     {
       "source": "/help",
       "destination": "/help.html"
+    },
+    {
+      "source": "/api/posts",
+      "destination": "/api/listings?posts=1"
+    },
+    {
+      "source": "/api/messages",
+      "destination": "/api/listings?messages=1"
+    },
+    {
+      "source": "/api/topsellers",
+      "destination": "/api/listings?topsellers=1"
+    },
+    {
+      "source": "/community",
+      "destination": "/community.html"
+    },
+    {
+      "source": "/messages",
+      "destination": "/messages.html"
     }
   ]
 }

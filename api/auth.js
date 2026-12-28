@@ -109,7 +109,25 @@ async function profilePayload(sql, user) {
                OR (${admin} AND seller_user_id IS NULL))) AS sales_approved,
       (SELECT COUNT(*)::int FROM follows WHERE seller_id = ${user.id}) AS followers,
       (SELECT COUNT(*)::int FROM follows WHERE follower_id = ${user.id}) AS following,
-      (SELECT COUNT(*)::int FROM favorites WHERE user_id = ${user.id}) AS favorites`;
+      (SELECT COUNT(*)::int FROM favorites WHERE user_id = ${user.id}) AS favorites,
+      /* Seller dashboard (phase 2): earnings from approved orders
+         (listing price at read time; admin includes seed orders),
+         pending order value, total product views, unread inbox. */
+      (SELECT COALESCE(SUM(l.price_usd), 0)::float FROM orders o
+         JOIN listings l ON l.id = o.listing_id
+        WHERE o.status = 'approved'
+          AND (o.seller_user_id = ${user.id}
+               OR (${admin} AND o.seller_user_id IS NULL))) AS earnings_usd,
+      (SELECT COALESCE(SUM(l.price_usd), 0)::float FROM orders o
+         JOIN listings l ON l.id = o.listing_id
+        WHERE o.status = 'pending'
+          AND (o.seller_user_id = ${user.id}
+               OR (${admin} AND o.seller_user_id IS NULL))) AS pending_value_usd,
+      (SELECT COALESCE(SUM(views), 0)::int FROM listings
+        WHERE deleted_at IS NULL
+          AND (user_id = ${user.id} OR (${admin} AND user_id IS NULL))) AS total_views,
+      (SELECT COUNT(*)::int FROM messages
+        WHERE receiver_id = ${user.id} AND read_at IS NULL) AS unread_messages`;
   const c = crows[0] || {};
   const counts = {
     listings: Number(c.listings || 0),
@@ -118,7 +136,11 @@ async function profilePayload(sql, user) {
     sales_approved: Number(c.sales_approved || 0),
     followers: Number(c.followers || 0),
     following: Number(c.following || 0),
-    favorites: Number(c.favorites || 0)
+    favorites: Number(c.favorites || 0),
+    earnings_usd: Number(c.earnings_usd || 0),
+    pending_value_usd: Number(c.pending_value_usd || 0),
+    total_views: Number(c.total_views || 0),
+    unread_messages: Number(c.unread_messages || 0)
   };
 
   return { user: me, verification, counts };

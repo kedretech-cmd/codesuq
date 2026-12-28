@@ -6,19 +6,20 @@
      cache fallback; JS/CSS network-first (cache fallback offline)
      so code updates — e.g. price-rate changes in app.js — apply
      on the very next load, never one load late; other static
-     assets stale-while-revalidate. Asset tags carry ?v=17
+     assets stale-while-revalidate. Asset tags carry ?v=18
      cache-bust queries. skipWaiting + clients.claim + the page's
      controllerchange reload guard finish the update.
    - NEVER cached: /api/* (except /api/icon), auth, non-GET.
    Served with Cache-Control: no-cache (vercel.json) so updates to
    this file land immediately. Bump CACHE_VERSION on shell changes. */
 
-const CACHE_VERSION = "codemen-v17";
+const CACHE_VERSION = "codemen-v18";
 const SHELL_CACHE = CACHE_VERSION + "-shell";
 const RUNTIME_CACHE = CACHE_VERSION + "-runtime";
 const APP_SHELL = ["/", "/index.html", "/market.html", "/sell.html",
   "/orders.html", "/profile.html", "/help.html", "/seller.html",
-  "/styles.css?v=17", "/lang.js?v=17", "/app.js?v=17", "/manifest.json", "/icon.svg"];
+  "/community.html", "/messages.html",
+  "/styles.css?v=18", "/lang.js?v=18", "/app.js?v=18", "/manifest.json", "/icon.svg"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

@@ -255,7 +255,53 @@ function ensureSchema(sql) {
           PRIMARY KEY (user_id, listing_id)
         )`,
         sql`CREATE INDEX IF NOT EXISTS favorites_user_idx ON favorites (user_id, created_at DESC)`,
-        sql`CREATE INDEX IF NOT EXISTS favorites_listing_idx ON favorites (listing_id)`
+        sql`CREATE INDEX IF NOT EXISTS favorites_listing_idx ON favorites (listing_id)`,
+        /* Fulbek-style phase 2 (owner direction 2026-12-28, own
+           style/content): community feed with product-embedded
+           posts + likes/comments/views, and buyer-seller inbox
+           chat with listing context. Served via /api/posts and
+           /api/messages — rewritten into api/listings.js, no new
+           serverless functions (Hobby budget). */
+        sql`
+        CREATE TABLE IF NOT EXISTS posts (
+          id         SERIAL PRIMARY KEY,
+          user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          body       TEXT NOT NULL DEFAULT '',
+          listing_id INTEGER REFERENCES listings(id) ON DELETE SET NULL,
+          views      INTEGER NOT NULL DEFAULT 0,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+        )`,
+        sql`CREATE INDEX IF NOT EXISTS posts_created_idx ON posts (created_at DESC, id DESC)`,
+        sql`CREATE INDEX IF NOT EXISTS posts_user_idx ON posts (user_id, created_at DESC)`,
+        sql`
+        CREATE TABLE IF NOT EXISTS post_likes (
+          post_id    INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+          user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+          PRIMARY KEY (post_id, user_id)
+        )`,
+        sql`
+        CREATE TABLE IF NOT EXISTS post_comments (
+          id         SERIAL PRIMARY KEY,
+          post_id    INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+          user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          body       TEXT NOT NULL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+        )`,
+        sql`CREATE INDEX IF NOT EXISTS post_comments_post_idx ON post_comments (post_id, created_at)`,
+        sql`
+        CREATE TABLE IF NOT EXISTS messages (
+          id          SERIAL PRIMARY KEY,
+          sender_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          receiver_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          listing_id  INTEGER REFERENCES listings(id) ON DELETE SET NULL,
+          body        TEXT NOT NULL,
+          read_at     TIMESTAMPTZ,
+          created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+          CHECK (sender_id <> receiver_id)
+        )`,
+        sql`CREATE INDEX IF NOT EXISTS messages_receiver_idx ON messages (receiver_id, read_at, created_at DESC)`,
+        sql`CREATE INDEX IF NOT EXISTS messages_pair_idx ON messages (sender_id, receiver_id, created_at)`
       ];
       if (typeof sql.transaction === "function") {
         await sql.transaction(ddl);
