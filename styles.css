@@ -1083,10 +1083,6 @@ html[data-theme="light"] .drawer{background:#ffffff}
   background:var(--accent-dim);border:1px solid rgba(182,243,74,.45);
   border-radius:var(--radius-sm);padding:12px 14px;margin-bottom:12px}
 .affiliate-box p{font-weight:700;color:var(--text);margin:0;flex:1;min-width:min(220px,100%)}
-.affiliate-card{margin-top:18px;background:var(--card2);border:1px solid var(--line);
-  border-radius:var(--radius-sm);padding:18px}
-.affiliate-card h3{font-size:19px;margin-bottom:14px}
-.affiliate-grid{grid-template-columns:repeat(2,1fr)}
 .notif-view-all{display:block;text-align:center;font-weight:700;
   padding:12px;border-top:1px solid var(--line)}
 .notif-page-list{display:flex;flex-direction:column;gap:10px;max-width:760px}
