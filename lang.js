@@ -108,6 +108,42 @@ window.CODEMEN_I18N = {
     bio_label: "Bio — shown on your seller page",
     bio_ph: "Tell buyers about yourself and your code… (max 300 characters)",
     my_seller_page: "🏪 View my seller page →",
+    nav_community: "Community", nav_messages: "Messages",
+    trending_h2: "🔥 Trending now", top_sellers_h2: "🏆 Top sellers",
+    community_eyebrow: "Community", community_h2: "Builders talking shop",
+    community_sub: "Share what you shipped, ask questions, show your product.",
+    tab_all: "All", tab_following: "Following",
+    composer_ph: "Share an update, a tip, a launch… (max 1000 characters)",
+    composer_attach: "Attach my product (optional)",
+    composer_none: "— No product —", post_btn: "Post →",
+    post_signin: "Continue with Google to post in the community 💬",
+    feed_empty: "No posts yet — be the first to share something.",
+    feed_following_empty: "Nothing here yet — follow sellers and their posts will show up here.",
+    feed_loading: "Loading community…",
+    comment_ph: "Write a comment…", comment_btn: "Comment",
+    comments_none: "No comments yet.",
+    post_delete_title: "Are you sure you want to delete this post?",
+    post_deleted: "Post deleted ✓", post_published: "✅ Posted to the community",
+    like_signin: "Continue with Google to like posts ♥",
+    messages_eyebrow: "Inbox", messages_h2: "Messages",
+    messages_signin: "Continue with Google to use messages 💬",
+    conv_empty: "No conversations yet — tap 💬 Message seller on any product.",
+    thread_empty: "Say hello 👋 — ask about the product, price or delivery.",
+    msg_ph: "Write a message…", msg_send: "Send →",
+    msg_seller_btn: "💬 Message seller",
+    msg_signin: "Continue with Google to message the seller 💬",
+    msg_own: "This is your product",
+    back_inbox: "← Inbox", you_word: "You: ",
+    dash_eyebrow: "Seller dashboard", dash_h2: "💰 Earnings & reach",
+    dash_earnings: "Approved earnings", dash_pending: "Pending orders",
+    dash_views: "Product views", dash_followers: "Followers",
+    dash_note: "Buyers pay your Telebirr / CBE / USDT account directly — CodeMen takes no cut.",
+    quick_links: "Quick links",
+    ql_listings: "🏪 My listings", ql_orders: "📦 Orders",
+    ql_messages: "💬 Messages", ql_favorites: "♥ Favorites",
+    ql_seller: "👤 My seller page", ql_community: "🌍 Community",
+    sellers_none: "Sellers will appear here as the marketplace grows.",
+    trending_none: "Trending products will appear here.",
     kedre_bio: "KEDRE TECH starter shop — website code, apps, plugins and tools, with screenshots first and ZIP delivery after approval. ኮድዎ። ዋጋዎ። ገበያዎ።"
   },
   am: {
@@ -207,6 +243,42 @@ window.CODEMEN_I18N = {
     bio_label: "Bio — በሻጭ ገጽህ ላይ ይታያል",
     bio_ph: "ስለ ራስህ እና ስለ ኮድህ ለገዢዎች ንገራቸው… (እስከ 300 ፊደል)",
     my_seller_page: "🏪 የሻጭ ገጼን እይ →",
+    nav_community: "ማህበረሰብ", nav_messages: "መልእክቶች",
+    trending_h2: "🔥 አሁን ትኩረት ያገኙ", top_sellers_h2: "🏆 ቀዳሚ ሻጮች",
+    community_eyebrow: "ማህበረሰብ", community_h2: "ገንቢዎች እየተወያዩ ነው",
+    community_sub: "የሠራኸውን አጋራ፣ ጥያቄ ጠይቅ፣ productህን አሳይ።",
+    tab_all: "ሁሉም", tab_following: "የምከተላቸው",
+    composer_ph: "ዝማኔ፣ ምክር፣ አዲስ product አጋራ… (እስከ 1000 ፊደል)",
+    composer_attach: "Productዬን አያይዝ (አማራጭ)",
+    composer_none: "— Product የለም —", post_btn: "ለጥፍ →",
+    post_signin: "በማህበረሰቡ ለመለጠፍ በGoogle ግባ 💬",
+    feed_empty: "እስካሁን post የለም — መጀመሪያ አንተ አጋራ።",
+    feed_following_empty: "እስካሁን እዚህ ምንም የለም — ሻጮችን ተከተል፣ postዎቻቸው እዚህ ይታያሉ።",
+    feed_loading: "ማህበረሰቡ እየተጫነ ነው…",
+    comment_ph: "አስተያየት ጻፍ…", comment_btn: "አስተያየት ስጥ",
+    comments_none: "እስካሁን አስተያየት የለም።",
+    post_delete_title: "እርግጠኛ ነህ ይህን post መሰረዝ ትፈልጋለህ?",
+    post_deleted: "Post ተሰርዟል ✓", post_published: "✅ ወደ ማህበረሰቡ ተለጥፏል",
+    like_signin: "Post ለመውደድ በGoogle ግባ ♥",
+    messages_eyebrow: "የገቢ መልእክት", messages_h2: "መልእክቶች",
+    messages_signin: "መልእክት ለመጠቀም በGoogle ግባ 💬",
+    conv_empty: "እስካሁን ውይይት የለም — በማንኛውም product ላይ 💬 ሻጩን አነጋግር ንካ።",
+    thread_empty: "ሰላም በል 👋 — ስለ product፣ ዋጋ ወይም ማድረስ ጠይቅ።",
+    msg_ph: "መልእክት ጻፍ…", msg_send: "ላክ →",
+    msg_seller_btn: "💬 ሻጩን አነጋግር",
+    msg_signin: "ሻጩን ለማነጋገር በGoogle ግባ 💬",
+    msg_own: "ይህ የራስህ product ነው",
+    back_inbox: "← መልእክቶች", you_word: "አንተ፦ ",
+    dash_eyebrow: "የሻጭ ዳሽቦርድ", dash_h2: "💰 ገቢ እና ተደራሽነት",
+    dash_earnings: "የጸደቀ ገቢ", dash_pending: "በመጠባበቅ ላይ ያሉ ትዕዛዞች",
+    dash_views: "የproduct ዕይታዎች", dash_followers: "ተከታዮች",
+    dash_note: "ገዢዎች በቀጥታ ወደ Telebirr / CBE / USDT አካውንትህ ይከፍላሉ — CodeMen ምንም አይቆርጥም።",
+    quick_links: "ፈጣን አገናኞች",
+    ql_listings: "🏪 የእኔ ዝርዝሮች", ql_orders: "📦 ትዕዛዞች",
+    ql_messages: "💬 መልእክቶች", ql_favorites: "♥ ተወዳጆች",
+    ql_seller: "👤 የሻጭ ገጼ", ql_community: "🌍 ማህበረሰብ",
+    sellers_none: "ገበያው ሲያድግ ሻጮች እዚህ ይታያሉ።",
+    trending_none: "ትኩረት ያገኙ products እዚህ ይታያሉ።",
     kedre_bio: "የKEDRE TECH መነሻ ሱቅ — የዌብሳይት ኮድ፣ አፕ፣ ፕለጊን እና መሣሪያዎች፤ መጀመሪያ screenshots፣ ከጽድቅ በኋላ ZIP ማውረጃ። ኮድዎ። ዋጋዎ። ገበያዎ።"
   }
 };
@@ -383,6 +455,8 @@ window.CODEMEN_NOTIFICATIONS = function (deps) {
       : (type === "verification_approved" || type === "verification_rejected") ? "/sell"
       : type === "listing_published" ? "/sell"
       : type === "new_follower" ? "/profile"
+      : type === "message" ? "/messages"
+      : (type === "post_like" || type === "post_comment") ? "/community"
       : (type === "new_listing" || type === "review") && listingId
         ? "/market?listing=" + encodeURIComponent(listingId)
       : "/market";
@@ -778,6 +852,18 @@ window.CODEMEN_SOCIAL = function (deps) {
       "</div>";
     const fb = $("#followBtn");
     if (fb) fb.addEventListener("click", toggleFollow);
+    /* 💬 Message seller (phase 2 inbox) — not on your own shop. */
+    if (!state.sellerData.is_self && s.follow_id != null) {
+      const wrap = head.querySelector(".seller-follow") || head.querySelector(".seller-card");
+      if (wrap && !$("#sellerMsgBtn")) {
+        const mb = document.createElement("a");
+        mb.id = "sellerMsgBtn";
+        mb.className = "btn btn-ghost follow-btn";
+        mb.href = "/messages?to=" + Number(s.follow_id);
+        mb.textContent = t("msg_seller_btn");
+        wrap.appendChild(mb);
+      }
+    }
 
     const list = state.sellerData.listings || [];
     $("#sellerGrid").innerHTML = list.map(cardHTML).join("");
@@ -850,4 +936,494 @@ window.CODEMEN_SOCIAL = function (deps) {
 
   return { loadFavorites, toggleFavorite, renderFavorites,
     loadSeller, renderSeller, toggleFollow, openDeepLink };
+};
+
+/* ---------- phase 2: community feed, inbox chat, seller dashboard,
+   trending/top sellers, unread badges (Fulbek-style structure, own
+   CodeMen style/content). Factory in lang.js for push size. ---------- */
+window.CODEMEN_PHASE2 = function (deps) {
+  const { $, tog, t, esc, cardHTML, bindCards, signedIn, authHeaders,
+    saveSession, toast, verifiedCheck, price, birr, openDetail, all,
+    getCurrentUser, isAdminUser, getProfileData, copyText, PAGE,
+    getLang } = deps;
+  const st = { tab: "all", posts: [], expanded: {}, comments: {},
+    conversations: [], activeWith: null, activeListing: null,
+    thread: [], other: null, poll: null, unread: 0, homeDone: false };
+
+  const ago = (iso) => {
+    const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+    if (s < 60) return "just now";
+    if (s < 3600) return Math.floor(s / 60) + "m";
+    if (s < 86400) return Math.floor(s / 3600) + "h";
+    return Math.floor(s / 86400) + "d";
+  };
+  const ava = (name, pic, cls) => pic
+    ? '<img class="' + cls + '" src="' + esc(pic) + '" alt="" loading="lazy" referrerpolicy="no-referrer">'
+    : '<span class="' + cls + ' ava-initial">' +
+      esc(String(name || "?").trim().charAt(0).toUpperCase() || "?") + "</span>";
+  const api = async (url, opts) => {
+    const r = await fetch(url, Object.assign({ headers: authHeaders() }, opts || {}));
+    const data = await r.json().catch(() => ({}));
+    if (r.status === 401 && signedIn()) saveSession(null, null);
+    return { ok: r.ok, status: r.status, data };
+  };
+  const postJSON = (url, body) => api(url, {
+    method: "POST",
+    headers: Object.assign({ "content-type": "application/json" }, authHeaders()),
+    body: JSON.stringify(body)
+  });
+
+  /* ---------- unread message badges (drawer + bottom nav) ---------- */
+  function paintUnread(n) {
+    st.unread = n;
+    [["#drawerMsgBadge", n > 99 ? "99+" : String(n)],
+     ["#profileMsgBadge", n > 99 ? "99+" : String(n)]].forEach(([sel, txt]) => {
+      const el = $(sel);
+      if (el) { el.textContent = txt; el.classList.toggle("hidden", n === 0); }
+    });
+    const dot = $("#bottomMsgDot");
+    if (dot) dot.classList.toggle("hidden", n === 0);
+  }
+  async function loadUnread() {
+    if (!signedIn()) { paintUnread(0); return; }
+    try {
+      const { ok, data } = await api("/api/messages?unread=1");
+      if (ok) paintUnread(Number(data.unread || 0));
+    } catch (e) {}
+  }
+
+  /* ---------- home: trending row + top sellers ---------- */
+  function renderTrending() {
+    const row = $("#trendingRow");
+    if (!row) return;
+    const list = all().slice()
+      .sort((a, b) => ((Number(b.views) || 0) + (Number(b.sales) || 0) * 20) -
+                      ((Number(a.views) || 0) + (Number(a.sales) || 0) * 20))
+      .slice(0, 10);
+    row.innerHTML = list.length ? list.map(cardHTML).join("")
+      : '<p class="empty">' + t("trending_none") + "</p>";
+    bindCards(row, list);
+  }
+  async function loadTopSellers() {
+    const row = $("#topSellersRow");
+    if (!row) return;
+    try {
+      const { ok, data } = await api("/api/topsellers");
+      const sellers = ok && Array.isArray(data.sellers) ? data.sellers : [];
+      row.innerHTML = sellers.length ? sellers.map((s) =>
+        '<div class="seller-chip">' + ava(s.name, s.picture, "seller-chip-ava") +
+        '<div class="seller-chip-body"><a href="/seller?id=' + s.id + '"><b>' +
+        esc(s.name) + "</b></a>" + verifiedCheck(s.is_verified_seller) +
+        '<p class="hint">' + esc(s.followers) + " " + t("followers_stat") +
+        " · " + esc(s.sales) + " " + t("sales_stat") + "</p></div>" +
+        (s.is_self ? "" :
+          '<button class="btn btn-sm follow-btn ' +
+          (s.is_following ? "following" : "btn-accent") +
+          '" type="button" data-top-follow="' + s.id + '">' +
+          (s.is_following ? t("following_btn") : t("follow_btn")) + "</button>") +
+        "</div>").join("")
+        : '<p class="empty">' + t("sellers_none") + "</p>";
+      row.querySelectorAll("[data-top-follow]").forEach((b) =>
+        b.addEventListener("click", async () => {
+          if (!signedIn()) { toast(t("follow_signin")); return; }
+          b.disabled = true;
+          const following = b.classList.contains("following");
+          const { ok: ok2, data: d2 } = following
+            ? await api("/api/follow?seller_id=" + b.dataset.topFollow, { method: "DELETE" })
+            : await postJSON("/api/follow", { seller_id: Number(b.dataset.topFollow) });
+          if (ok2) loadTopSellers();
+          else { toast(d2.error || "Could not update following."); b.disabled = false; }
+        }));
+    } catch (e) { row.innerHTML = '<p class="empty">' + t("sellers_none") + "</p>"; }
+  }
+  function renderHome() { renderTrending(); loadTopSellers(); }
+
+  /* ---------- seller dashboard (profile) ---------- */
+  function renderDashboard() {
+    const box = $("#sellerDashboard");
+    if (!box) return;
+    const pd = getProfileData && getProfileData();
+    const c = (pd && pd.counts) || {};
+    const earn = Number(c.earnings_usd || 0);
+    const pend = Number(c.pending_value_usd || 0);
+    const money = (v) => "$" + (Number.isInteger(v) ? v : v.toFixed(2)) +
+      " <small>· " + Math.round(v * 160).toLocaleString("en-US") + " ብር</small>";
+    const cell = (val, label) =>
+      '<div class="dash-cell"><b>' + val + "</b><span>" + label + "</span></div>";
+    box.innerHTML =
+      '<div class="dash-grid">' +
+      cell(money(earn), t("dash_earnings")) +
+      cell(esc(c.orders_pending || 0) + " <small>· " + money(pend) + "</small>", t("dash_pending")) +
+      cell("👁 " + esc(Number(c.total_views || 0).toLocaleString("en-US")), t("dash_views")) +
+      cell(esc(c.followers || 0), t("dash_followers")) +
+      "</div><p class=\"hint\">" + t("dash_note") + "</p>";
+    if (c.unread_messages != null) paintUnread(Number(c.unread_messages));
+  }
+
+  /* ---------- community ---------- */
+  function listingCardHTML(l) {
+    if (!l) return "";
+    return '<button class="post-listing" type="button" data-post-listing="' + l.id + '">' +
+      (l.cover_image
+        ? '<img src="' + esc(l.cover_image) + '" alt="" loading="lazy">'
+        : '<span class="post-listing-noimg">&lt;/&gt;</span>') +
+      '<span class="post-listing-body"><b>' + esc(l.title) + "</b>" +
+      '<small>' + esc(l.seller_name) + "</small></span>" +
+      '<span class="post-listing-price">' + price(l) +
+      "<small>" + birr(l) + "</small></span></button>";
+  }
+  function postHTML(p) {
+    const mine = signedIn() && Number(p.user_id) === Number(getCurrentUser().id);
+    const comments = st.comments[p.id];
+    return '<article class="post-card" id="post-' + p.id + '">' +
+      '<div class="post-head">' + ava(p.author_name, p.author_picture, "post-ava") +
+      '<div class="post-who"><a href="/seller?id=' + p.user_id + '"><b>' +
+      esc(p.author_name) + "</b></a>" + verifiedCheck(p.author_verified) +
+      '<p class="hint">' + ago(p.created_at) + " · 👁 " + esc(p.views) + "</p></div>" +
+      ((mine || isAdminUser())
+        ? '<button class="post-del" type="button" data-post-del="' + p.id +
+          '" aria-label="Delete post">🗑</button>' : "") +
+      "</div>" +
+      (p.body ? '<p class="post-body">' + esc(p.body) + "</p>" : "") +
+      listingCardHTML(p.listing) +
+      '<div class="post-actions">' +
+      '<button type="button" class="post-act' + (p.liked_by_me ? " on" : "") +
+      '" data-post-like="' + p.id + '">' + (p.liked_by_me ? "♥" : "♡") +
+      " " + esc(p.likes) + "</button>" +
+      '<button type="button" class="post-act" data-post-comments="' + p.id +
+      '">💬 ' + esc(p.comments) + "</button>" +
+      '<button type="button" class="post-act" data-post-share="' + p.id +
+      '">↗ ' + t("share_btn").replace("↗ ", "") + "</button></div>" +
+      (st.expanded[p.id]
+        ? '<div class="post-comments">' +
+          (comments == null ? '<p class="hint">…</p>'
+            : comments.length ? comments.map((c) =>
+                '<div class="post-comment">' + ava(c.name, c.picture, "comment-ava") +
+                '<div><b>' + esc(c.name) + "</b>" + verifiedCheck(c.is_verified_seller) +
+                ' <span class="hint">' + ago(c.created_at) + "</span>" +
+                "<p>" + esc(c.body) + "</p></div></div>").join("")
+            : '<p class="hint">' + t("comments_none") + "</p>") +
+          (signedIn()
+            ? '<form class="comment-form" data-comment-form="' + p.id + '">' +
+              '<input maxlength="1000" placeholder="' + esc(t("comment_ph")) + '" required>' +
+              '<button class="btn btn-accent btn-sm" type="submit">' +
+              t("comment_btn") + "</button></form>"
+            : '<p class="hint">' + t("post_signin") + "</p>") +
+          "</div>"
+        : "") +
+      "</article>";
+  }
+  function renderFeed() {
+    const feed = $("#feed");
+    if (!feed) return;
+    feed.innerHTML = st.posts.length ? st.posts.map(postHTML).join("")
+      : '<p class="empty">' +
+        t(st.tab === "following" ? "feed_following_empty" : "feed_empty") + "</p>";
+    feed.querySelectorAll("[data-post-like]").forEach((b) =>
+      b.addEventListener("click", () => likePost(Number(b.dataset.postLike))));
+    feed.querySelectorAll("[data-post-comments]").forEach((b) =>
+      b.addEventListener("click", () => toggleComments(Number(b.dataset.postComments))));
+    feed.querySelectorAll("[data-post-share]").forEach((b) =>
+      b.addEventListener("click", () => {
+        const url = window.location.origin + "/community?post=" + b.dataset.postShare;
+        if (navigator.share) navigator.share({ title: "CodeMen", url }).catch(() => {});
+        else copyText(url, t("link_copied"));
+      }));
+    feed.querySelectorAll("[data-post-del]").forEach((b) =>
+      b.addEventListener("click", () => deletePost(Number(b.dataset.postDel))));
+    feed.querySelectorAll("[data-post-listing]").forEach((b) =>
+      b.addEventListener("click", () => {
+        const id = Number(b.dataset.postListing);
+        const l = all().find((x) => Number(x.id) === id);
+        if (l) openDetail(l);
+        else window.location.href = "/market?listing=" + id;
+      }));
+    feed.querySelectorAll("[data-comment-form]").forEach((f) =>
+      f.addEventListener("submit", (e) => {
+        e.preventDefault();
+        commentPost(Number(f.dataset.commentForm), f.querySelector("input"));
+      }));
+    /* View counts: once per post per browser session. */
+    let seen = [];
+    try { seen = JSON.parse(sessionStorage.getItem("codemen_post_views") || "[]"); } catch (e) {}
+    st.posts.forEach((p) => {
+      if (seen.includes(p.id)) return;
+      seen.push(p.id);
+      postJSON("/api/posts", { action: "view", post_id: p.id }).catch(() => {});
+    });
+    try { sessionStorage.setItem("codemen_post_views", JSON.stringify(seen.slice(-200))); } catch (e) {}
+  }
+  async function loadFeed() {
+    const feed = $("#feed");
+    if (!feed) return;
+    if (st.tab === "following" && !signedIn()) {
+      feed.innerHTML = '<p class="empty">' + t("post_signin") + "</p>";
+      return;
+    }
+    try {
+      const { ok, data } = await api("/api/posts?tab=" + st.tab);
+      st.posts = ok && Array.isArray(data.posts) ? data.posts : [];
+    } catch (e) { st.posts = []; }
+    renderFeed();
+    const focus = new URLSearchParams(window.location.search).get("post");
+    if (focus) {
+      const el = document.getElementById("post-" + focus);
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }
+  async function likePost(id) {
+    if (!signedIn()) { toast(t("like_signin")); return; }
+    const { ok, data } = await postJSON("/api/posts", { action: "like", post_id: id });
+    if (!ok) { toast(data.error || "Could not like."); return; }
+    const p = st.posts.find((x) => x.id === id);
+    if (p) { p.liked_by_me = !!data.liked; p.likes = data.likes; }
+    renderFeed();
+  }
+  async function toggleComments(id) {
+    st.expanded[id] = !st.expanded[id];
+    if (st.expanded[id] && st.comments[id] == null) {
+      renderFeed();
+      const { ok, data } = await api("/api/posts?comments=1&post_id=" + id);
+      st.comments[id] = ok && Array.isArray(data.comments) ? data.comments : [];
+    }
+    renderFeed();
+  }
+  async function commentPost(id, input) {
+    const body = input.value.trim();
+    if (!body) return;
+    input.disabled = true;
+    const { ok, data } = await postJSON("/api/posts",
+      { action: "comment", post_id: id, body });
+    if (ok) {
+      (st.comments[id] = st.comments[id] || []).push(data.comment);
+      const p = st.posts.find((x) => x.id === id);
+      if (p) p.comments = data.comments;
+      renderFeed();
+    } else { toast(data.error || "Could not comment."); input.disabled = false; }
+  }
+  function deletePost(id) {
+    if (!window.confirm(t("post_delete_title"))) return;
+    api("/api/posts?id=" + id, { method: "DELETE" }).then(({ ok, data }) => {
+      if (ok) {
+        st.posts = st.posts.filter((p) => p.id !== id);
+        renderFeed(); toast(t("post_deleted"));
+      } else toast(data.error || "Could not delete.");
+    });
+  }
+  function renderComposer() {
+    const box = $("#composer");
+    if (!box) return;
+    tog("#composerGate", signedIn());
+    box.classList.toggle("hidden", !signedIn());
+    const sel = $("#composerListing");
+    if (sel && signedIn()) {
+      const me = getCurrentUser();
+      const mine = all().filter((l) =>
+        (l.user_id != null && Number(l.user_id) === Number(me.id)) ||
+        (isAdminUser() && l.user_id == null));
+      const cur = sel.value;
+      sel.innerHTML = '<option value="">' + t("composer_none") + "</option>" +
+        mine.map((l) => '<option value="' + l.id + '">' + esc(l.title) + "</option>").join("");
+      sel.value = cur;
+    }
+  }
+  function initCommunity() {
+    if (PAGE !== "community") return;
+    document.querySelectorAll("[data-feed-tab]").forEach((b) =>
+      b.addEventListener("click", () => {
+        st.tab = b.dataset.feedTab;
+        document.querySelectorAll("[data-feed-tab]").forEach((x) =>
+          x.classList.toggle("active", x === b));
+        loadFeed();
+      }));
+    const form = $("#composerForm");
+    if (form) form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const body = $("#composerBody").value.trim();
+      const listingId = $("#composerListing").value;
+      if (!body && !listingId) return;
+      const btn = $("#composerBtn");
+      btn.disabled = true;
+      const { ok, data } = await postJSON("/api/posts",
+        { body, listing_id: listingId ? Number(listingId) : null });
+      btn.disabled = false;
+      if (ok) {
+        $("#composerBody").value = ""; $("#composerListing").value = "";
+        st.tab = "all";
+        document.querySelectorAll("[data-feed-tab]").forEach((x) =>
+          x.classList.toggle("active", x.dataset.feedTab === "all"));
+        toast(t("post_published"));
+        loadFeed();
+      } else toast(data.error || "Could not post.");
+    });
+    renderComposer();
+    loadFeed();
+  }
+
+  /* ---------- messages / inbox ---------- */
+  function renderConversations() {
+    const box = $("#convList");
+    if (!box) return;
+    box.innerHTML = st.conversations.length ? st.conversations.map((c) =>
+      '<button type="button" class="conv' +
+      (st.activeWith === c.other_id ? " active" : "") +
+      '" data-conv="' + c.other_id + '">' +
+      ava(c.name, c.picture, "conv-ava") +
+      '<span class="conv-body"><b>' + esc(c.name) + "</b>" +
+      verifiedCheck(c.is_verified_seller) +
+      '<small>' + (c.last_mine ? t("you_word") : "") + esc(c.last_body) + "</small></span>" +
+      '<span class="conv-meta"><small>' + ago(c.last_at) + "</small>" +
+      (c.unread ? '<span class="conv-unread">' + esc(c.unread) + "</span>" : "") +
+      "</span></button>").join("")
+      : '<p class="empty">' + t("conv_empty") + "</p>";
+    box.querySelectorAll("[data-conv]").forEach((b) =>
+      b.addEventListener("click", () => openThread(Number(b.dataset.conv), null)));
+  }
+  function renderThread() {
+    const head = $("#threadHead"), box = $("#threadMsgs");
+    if (!head || !box) return;
+    if (!st.other) {
+      head.innerHTML = "";
+      box.innerHTML = '<p class="empty">' + t("conv_empty") + "</p>";
+      tog("#threadForm", true);
+      return;
+    }
+    head.innerHTML =
+      '<button type="button" class="btn btn-ghost btn-sm thread-back" id="threadBack">' +
+      t("back_inbox") + "</button>" +
+      ava(st.other.name, st.other.picture, "conv-ava") +
+      '<a href="/seller?id=' + st.other.id + '"><b>' + esc(st.other.name) +
+      "</b></a>" + verifiedCheck(st.other.is_verified_seller);
+    const back = $("#threadBack");
+    if (back) back.addEventListener("click", () => {
+      document.body.classList.remove("thread-open");
+    });
+    const ctx = st.activeListing
+      ? '<button type="button" class="post-listing" data-thread-listing="' +
+        st.activeListing.id + '">' +
+        (st.activeListing.cover_image
+          ? '<img src="' + esc(st.activeListing.cover_image) + '" alt="">'
+          : '<span class="post-listing-noimg">&lt;/&gt;</span>') +
+        '<span class="post-listing-body"><b>' + esc(st.activeListing.title) +
+        "</b><small>" + esc(st.activeListing.seller_name || "") + "</small></span>" +
+        '<span class="post-listing-price">' + price(st.activeListing) +
+        "<small>" + birr(st.activeListing) + "</small></span></button>"
+      : "";
+    box.innerHTML = ctx + (st.thread.length ? st.thread.map((m) =>
+      '<div class="bubble' + (m.mine ? " mine" : "") + '"><p>' + esc(m.body) +
+      '</p><small>' + ago(m.created_at) + "</small></div>").join("")
+      : '<p class="empty">' + t("thread_empty") + "</p>");
+    const lc = box.querySelector("[data-thread-listing]");
+    if (lc) lc.addEventListener("click", () => {
+      window.location.href = "/market?listing=" + lc.dataset.threadListing;
+    });
+    tog("#threadForm", false);
+    box.scrollTop = box.scrollHeight;
+  }
+  async function loadConversations() {
+    if (PAGE !== "messages" || !signedIn()) return;
+    const { ok, data } = await api("/api/messages");
+    if (ok) {
+      st.conversations = data.conversations || [];
+      paintUnread(Number(data.unread || 0));
+      renderConversations();
+    }
+  }
+  async function openThread(withId, listingId) {
+    st.activeWith = withId;
+    document.body.classList.add("thread-open");
+    const url = "/api/messages?with=" + encodeURIComponent(withId) +
+      (listingId ? "&listing=" + encodeURIComponent(listingId) : "");
+    const { ok, data } = await api(url);
+    if (ok) {
+      st.other = data.other; st.thread = data.messages || [];
+      st.activeListing = data.listing || null;
+      renderThread(); loadConversations(); loadUnread();
+    } else {
+      toast(data.error || "Could not open conversation.");
+      document.body.classList.remove("thread-open");
+    }
+  }
+  function initMessages() {
+    if (PAGE !== "messages") return;
+    tog("#messagesGate", signedIn());
+    tog("#messagesMain", !signedIn());
+    if (!signedIn()) return;
+    const form = $("#threadForm");
+    if (form && !form.dataset.wired) {
+      form.dataset.wired = "1";
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const input = $("#threadInput");
+        const body = input.value.trim();
+        if (!body || !st.activeWith) return;
+        input.disabled = true;
+        const { ok, data } = await postJSON("/api/messages", {
+          to: st.activeWith, body,
+          listing_id: st.activeListing ? st.activeListing.id : null
+        });
+        input.disabled = false;
+        if (ok) {
+          input.value = "";
+          st.thread.push(data.message);
+          renderThread(); loadConversations();
+        } else toast(data.error || "Could not send.");
+      });
+    }
+    loadConversations().then(() => {
+      const q = new URLSearchParams(window.location.search);
+      const to = q.get("to");
+      if (to != null && to !== "") openThread(Number(to), q.get("listing"));
+    });
+    if (!st.poll) st.poll = setInterval(() => {
+      if (!signedIn()) return;
+      loadConversations();
+      if (st.activeWith) {
+        api("/api/messages?with=" + st.activeWith).then(({ ok, data }) => {
+          if (ok && (data.messages || []).length !== st.thread.length) {
+            st.thread = data.messages; renderThread(); loadUnread();
+          }
+        }).catch(() => {});
+      }
+    }, 15000);
+  }
+
+  /* Message-seller button inside the detail modal (injected once,
+     target updated per listing by paintDetailMessage). */
+  function paintDetailMessage(l) {
+    let btn = $("#dMessage");
+    const share = $("#dShare");
+    if (!share) return;
+    if (!btn) {
+      btn = document.createElement("button");
+      btn.id = "dMessage"; btn.type = "button";
+      btn.className = "btn btn-ghost";
+      share.parentNode.insertBefore(btn, share);
+    }
+    const mine = signedIn() && l.user_id != null &&
+      Number(l.user_id) === Number(getCurrentUser().id);
+    btn.textContent = mine ? t("msg_own") : t("msg_seller_btn");
+    btn.disabled = !!mine;
+    btn.onclick = () => {
+      if (!signedIn()) { toast(t("msg_signin")); return; }
+      window.location.href = "/messages?to=" +
+        (l.user_id == null ? 0 : Number(l.user_id)) + "&listing=" + l.id;
+    };
+  }
+
+  function onAuth() {
+    loadUnread();
+    if (PAGE === "community") { renderComposer(); loadFeed(); }
+    if (PAGE === "messages") initMessages();
+    if (PAGE === "profile") renderDashboard();
+    if (PAGE === "home") loadTopSellers();
+  }
+  function init() {
+    loadUnread();
+    initCommunity();
+    initMessages();
+    if (PAGE === "profile") renderDashboard();
+  }
+  return { init, onAuth, renderHome, renderDashboard, paintDetailMessage,
+    loadUnread, renderComposer };
 };
