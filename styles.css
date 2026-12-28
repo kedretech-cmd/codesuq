@@ -1219,8 +1219,8 @@ a.ticker-in:hover{text-decoration:none;border-color:rgba(182,243,74,.55)}
 .story-seg i.done{width:100%}
 .story-seg i.run{animation:story-run 5s linear forwards}
 @keyframes story-run{from{width:0}to{width:100%}}
-.story-viewer-head{position:absolute;top:30px;left:0;right:0;z-index:4;padding:10px 16px 26px;
-  background:linear-gradient(180deg,rgba(0,0,0,.72),rgba(0,0,0,0))}
+.story-viewer-head{position:relative;z-index:4;padding:34px 16px 12px;
+  background:#050607}
 .story-head-row{display:flex;gap:10px;align-items:center;padding-right:48px}
 .story-head-ava{width:40px;height:40px;border-radius:50%;object-fit:cover;flex:0 0 40px}
 .story-head-row .ava-initial{display:inline-flex;align-items:center;justify-content:center;
@@ -1236,17 +1236,18 @@ a.ticker-in:hover{text-decoration:none;border-color:rgba(182,243,74,.55)}
   color:#f4f6f8;border-radius:999px;padding:7px 14px;font-size:13px;font-weight:600;
   cursor:pointer;white-space:nowrap}
 .story-pill:active{transform:scale(.97)}
-.story-viewer-body{flex:1;position:relative;display:flex;align-items:center;
-  justify-content:center;padding:0;overflow:hidden;width:100%}
-.story-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.story-viewer-body{flex:1;min-height:0;position:relative;display:flex;
+  flex-direction:column;align-items:center;justify-content:center;gap:14px;
+  padding:8px 16px 28px;overflow:hidden;width:100%}
+.story-img{min-height:0;max-width:100%;max-height:100%;width:auto;height:auto;
+  object-fit:contain;display:block;border-radius:14px}
 .story-text{font:700 clamp(22px,5.4vw,34px)/1.35 var(--display);text-align:center;
   max-width:560px;overflow-wrap:anywhere}
-.story-text.on-photo{position:absolute;left:24px;right:24px;bottom:34px;
-  text-shadow:0 2px 14px rgba(0,0,0,.85)}
+.story-text.on-photo{font-size:clamp(17px,4.4vw,22px)}
 .story-nav{position:absolute;top:0;bottom:0;width:22%;background:none;border:0;
   color:rgba(255,255,255,.65);font-size:40px;cursor:pointer;z-index:2}
 .story-prev{left:0;text-align:left;padding-left:8px}
 .story-next{right:0;text-align:right;padding-right:8px}
-.story-viewer-x{position:absolute;top:38px;right:14px;z-index:3;background:rgba(0,0,0,.45);
+.story-viewer-x{position:absolute;top:35px;right:14px;z-index:5;background:rgba(0,0,0,.45);
   border:1px solid rgba(255,255,255,.25);color:#fff;width:38px;height:38px;
   border-radius:50%;cursor:pointer;font-size:16px}
