@@ -30,7 +30,7 @@ document.querySelector('meta[name="theme-color"]').content="#f6f7f4";}}catch(e){
 <link rel="preconnect" href="https://accounts.google.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Noto+Serif+Ethiopic:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=16">
+<link rel="stylesheet" href="styles.css?v=17">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -167,6 +167,8 @@ document.querySelector('meta[name="theme-color"]').content="#f6f7f4";}}catch(e){
         <h3 id="profileName"></h3>
         <p class="muted" id="profileEmail"></p>
         <p class="hint" id="profileSince"></p>
+        <p class="profile-bio hidden" id="profileBio"></p>
+        <p class="profile-seller-link"><a href="/seller" id="mySellerLink" data-i18n="my_seller_page">🏪 View my seller page →</a></p>
         <p class="profile-badges" id="profileBadges"></p>
         <p class="verify-rejected hidden" id="profileVerifyNote"></p>
         <p class="profile-verify-action hidden" id="profileVerifyAction">
@@ -182,11 +184,18 @@ document.querySelector('meta[name="theme-color"]').content="#f6f7f4";}}catch(e){
       <a class="profile-stat" href="/orders#to-approve"><b id="statSales">0</b><span data-i18n="stat_sales">Approved sales</span><span class="profile-stat-go" aria-hidden="true">›</span></a>
     </div>
 
+    <div class="profile-favs" id="favorites">
+      <h3 data-i18n="fav_title">♥ My favorites</h3>
+      <div class="grid" id="favGrid" aria-live="polite"></div>
+      <p class="empty hidden" id="favEmpty" data-i18n="fav_none">No favorites yet — tap ♡ on any product to save it here.</p>
+    </div>
+
     <div class="profile-grid">
       <form class="profile-box" id="profileForm">
         <h3 data-i18n="edit_title">✏️ Edit profile</h3>
         <label><span data-i18n="edit_name">Display name *</span><input id="pName" required maxlength="60" autocomplete="name"></label>
         <label><span data-i18n="edit_contact">Contact (Telegram / phone)</span><input id="pContact" maxlength="80" placeholder="@telegram or phone"></label>
+        <label><span data-i18n="bio_label">Bio — shown on your seller page</span><textarea id="pBio" maxlength="300" rows="3" data-i18n-ph="bio_ph" placeholder="Tell buyers about yourself and your code… (max 300 characters)"></textarea></label>
         <p class="pay-fields-title" data-i18n="edit_pay_title">💳 Default payment — how buyers pay you</p>
         <div class="two">
           <label><span data-i18n="pay_method">Payment method</span>
@@ -288,6 +297,95 @@ document.querySelector('meta[name="theme-color"]').content="#f6f7f4";}}catch(e){
   <p class="copy">© 2026 CodeMen • by KEDRE TECH — Turning Ideas Into Digital Solutions</p>
 </footer>
 
+<!-- DETAIL MODAL -->
+<div class="modal hidden" id="detailModal" role="dialog" aria-modal="true" aria-labelledby="dTitle">
+  <div class="modal-card">
+    <button class="modal-x" id="detailClose" type="button" aria-label="Close">✕</button>
+    <div class="modal-top">
+      <div class="window">
+        <div class="window-bar"><i></i><i></i><i></i><span id="dUrl">screenshots</span><b class="live-tag hidden" id="dLiveTag">● LIVE</b></div>
+        <iframe id="detailFrame" title="Listing live demo" sandbox="allow-scripts" loading="lazy"></iframe>
+        <div class="gallery hidden" id="detailGallery">
+          <img id="galleryMain" alt="Listing screenshot" decoding="async">
+          <div class="gallery-thumbs" id="galleryThumbs"></div>
+        </div>
+      </div>
+      <div class="modal-info">
+        <span class="cat-tag" id="dCat"></span>
+        <h3 id="dTitle"></h3>
+        <p id="dDesc"></p>
+        <p class="meta" id="dMeta"></p>
+        <p class="zip-line hidden" id="dZip"></p>
+        <p class="verified-line hidden" id="dVerified" data-i18n="verified_line">✓ ID-verified seller — safer to pay</p>
+        <p class="price-big" id="dPrice"></p>
+        <button class="btn btn-accent btn-lg btn-block" id="dBuy" type="button" data-i18n="buy_now">Buy now →</button>
+        <div class="detail-actions">
+          <button class="btn btn-ghost" id="dFav" type="button" aria-label="Save to favorites">♡</button>
+          <button class="btn btn-ghost" id="dShare" type="button" data-i18n="share_btn">↗ Share</button>
+        </div>
+        <p class="lock-note" data-i18n="lock_note">🔒 The ZIP unlocks after the seller approves your payment.</p>
+        <p class="hint">Questions? <a href="https://t.me/kedres" target="_blank" rel="noopener">Telegram @kedres</a></p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- BUY / ORDER MODAL -->
+<div class="modal hidden" id="buyModal" role="dialog" aria-modal="true" aria-labelledby="buyTitle">
+  <div class="modal-card small-card">
+    <button class="modal-x" id="buyClose" type="button" aria-label="Close">✕</button>
+    <h3 id="buyTitle">Buy this code</h3>
+    <p id="buySummary"></p>
+    <p class="verified-line hidden" id="buyVerified" data-i18n="verified_line">✓ ID-verified seller — safer to pay</p>
+
+    <div class="pay-box">
+      <p class="pay-amount" id="payAmount"></p>
+      <div id="payRows"><!-- filled by app.js: seller's account, or KEDRE TECH accounts for starter listings --></div>
+      <ol class="pay-steps" id="paySteps">
+        <li>Pay with Telebirr, CBE or USDT</li>
+        <li>Send the screenshot / transaction ID to the seller</li>
+        <li>Seller approves → download the full code from <b>My purchases</b></li>
+      </ol>
+    </div>
+
+    <div class="buy-gate hidden" id="buyGate">
+      <p class="gate-title">Sign in to buy</p>
+      <p class="muted">Continue with Google first — your order and your download are tied to your account. The code unlocks in <b>My purchases</b> after the seller approves your payment.</p>
+      <div id="googleBtnBuy" class="google-btn"></div>
+      <p class="auth-soon hidden" id="authSoonBuy">Sign-in opens soon — check back shortly.</p>
+    </div>
+
+    <form id="orderForm">
+      <p class="muted">Send your order so we know who paid — then send your payment screenshot.</p>
+      <label>Your name *<input id="oName" required maxlength="80" placeholder="e.g. Abebe Tesfaye" autocomplete="name"></label>
+      <label>Phone / WhatsApp *<input id="oPhone" required maxlength="25" placeholder="e.g. 0911 234 567" autocomplete="tel"></label>
+      <label>Payment method *
+        <select id="oMethod">
+          <option value="Telebirr">📱 Telebirr</option>
+          <option value="CBE">🏦 CBE</option>
+          <option value="USDT">💵 USDT (TRC20)</option>
+        </select>
+      </label>
+      <label>Message <span class="opt">(optional)</span><textarea id="oMsg" maxlength="500" rows="2" placeholder="Transaction ID or any question?"></textarea></label>
+      <button class="btn btn-accent btn-lg btn-block" id="orderBtn" type="submit">Send order →</button>
+      <p class="form-msg" id="orderMsg" role="status"></p>
+    </form>
+
+    <div id="buyDone" class="hidden">
+      <p class="done-big">✅ Order sent!</p>
+      <p class="muted" id="buyDoneText">We'll contact you shortly. Want it faster? Message us now:</p>
+    </div>
+
+    <div class="buy-contacts">
+      <a class="btn btn-ghost" href="https://t.me/kedres" target="_blank" rel="noopener">💬 Telegram @kedres</a>
+      <a class="btn btn-ghost" href="https://wa.me/251908195656" target="_blank" rel="noopener">🟢 WhatsApp</a>
+      <a class="btn btn-ghost" href="tel:+251982923434">📞 0982923434</a>
+      <a class="btn btn-ghost" href="mailto:kedretech@gmail.com">✉️ Email</a>
+    </div>
+    <p class="hint" id="buySeller"></p>
+  </div>
+</div>
+
 <div class="toast hidden" id="toast" role="status"></div>
 <div class="toast-top hidden" id="toastTop" role="alert"></div>
 
@@ -304,7 +402,7 @@ document.querySelector('meta[name="theme-color"]').content="#f6f7f4";}}catch(e){
   </span>
 </div>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<script src="/lang.js?v=16"></script>
-<script src="app.js?v=16"></script>
+<script src="/lang.js?v=17"></script>
+<script src="app.js?v=17"></script>
 </body>
 </html>
