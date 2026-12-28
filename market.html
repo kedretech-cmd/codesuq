@@ -29,7 +29,7 @@ document.querySelector('meta[name="theme-color"]').content="#f6f7f4";}}catch(e){
 <link rel="preconnect" href="https://accounts.google.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Noto+Serif+Ethiopic:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=16">
+<link rel="stylesheet" href="styles.css?v=17">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -174,6 +174,7 @@ document.querySelector('meta[name="theme-color"]').content="#f6f7f4";}}catch(e){
       <button class="cat" data-cat="Software & Tools" type="button">Software &amp; Tools</button>
       <button class="cat" data-cat="Scripts & Bots" type="button">Scripts &amp; Bots</button>
       <button class="cat" data-cat="UI Kits & Templates" type="button">UI Kits &amp; Templates</button>
+      <button class="cat cat-fav" data-cat="favorites" type="button" data-i18n="fav_filter">♥ Favorites</button>
     </div>
     <div class="grid" id="grid" aria-live="polite"></div>
     <p class="empty hidden" id="emptyMsg">Nothing matches that yet. Try another word — or <a href="/sell">be the first to sell it</a>.</p>
@@ -230,6 +231,10 @@ document.querySelector('meta[name="theme-color"]').content="#f6f7f4";}}catch(e){
         <p class="verified-line hidden" id="dVerified" data-i18n="verified_line">✓ ID-verified seller — safer to pay</p>
         <p class="price-big" id="dPrice"></p>
         <button class="btn btn-accent btn-lg btn-block" id="dBuy" type="button" data-i18n="buy_now">Buy now →</button>
+        <div class="detail-actions">
+          <button class="btn btn-ghost" id="dFav" type="button" aria-label="Save to favorites">♡</button>
+          <button class="btn btn-ghost" id="dShare" type="button" data-i18n="share_btn">↗ Share</button>
+        </div>
         <p class="lock-note" data-i18n="lock_note">🔒 The ZIP unlocks after the seller approves your payment.</p>
         <p class="hint">Questions? <a href="https://t.me/kedres" target="_blank" rel="noopener">Telegram @kedres</a></p>
       </div>
@@ -309,7 +314,7 @@ document.querySelector('meta[name="theme-color"]').content="#f6f7f4";}}catch(e){
   </span>
 </div>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<script src="/lang.js?v=16"></script>
-<script src="app.js?v=16"></script>
+<script src="/lang.js?v=17"></script>
+<script src="app.js?v=17"></script>
 </body>
 </html>
