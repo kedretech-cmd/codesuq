@@ -43,6 +43,9 @@
    POST   /api/favorites {listing_id} -> toggle favorite ♥
    DELETE /api/favorites?listing_id=  -> remove favorite
    POST   /api/view {listing_id}   -> product view counter +1 (public)
+   Fulbek-style phase 2 (rewrites into this function):
+   /api/posts feed/like/comment/view/delete, /api/messages inbox
+   chat, /api/topsellers — see handlePosts/handleMessages below.
 
    Without DATABASE_URL: GET returns the 6 seed listings so the site works
    immediately; POST/DELETE return 503 until the database is connected. */
@@ -717,6 +720,436 @@ async function handleView(req, res, sql) {
   }
 }
 
+
+/* ---------- Fulbek-style phase 2: community posts, inbox chat,
+   top sellers (owner direction 2026-12-28, own style/content).
+   All merged into this function — Hobby function budget (10).
+   /api/posts     (rewrite ?posts=1)
+     GET  ?tab=all|following[&id=]   -> feed newest first (public;
+                                        following needs sign-in)
+     GET  ?post_id=&comments=1       -> comments for one post
+     POST {body, listing_id?}        -> create (attach OWN listing;
+                                        admin may attach seed)
+     POST {action:"like", post_id}   -> toggle ♥ (author notified)
+     POST {action:"comment", post_id, body} -> comment (notified)
+     POST {action:"view", post_id}   -> view counter +1 (public)
+     DELETE ?id=                     -> delete own post (admin: any)
+   /api/messages  (rewrite ?messages=1, signed-in only)
+     GET                             -> conversations + unread total
+     GET  ?with=<id>[&listing=]      -> thread (marks incoming read)
+     GET  ?unread=1                  -> { unread } badge count
+     POST {to, body, listing_id?}    -> send (to=0 = KEDRE TECH/admin;
+                                        receiver notified in-app+push)
+   /api/topsellers (rewrite ?topsellers=1)
+     GET                             -> sellers by followers/sales     */
+function publicPost(r) {
+  return {
+    id: Number(r.id),
+    user_id: Number(r.user_id),
+    author_name: r.author_name || "CodeMen user",
+    author_picture: r.author_picture || null,
+    author_verified: !!r.author_verified,
+    body: r.body || "",
+    listing_id: r.listing_id == null ? null : Number(r.listing_id),
+    listing: r.l_title ? {
+      id: Number(r.listing_id), title: r.l_title,
+      price_usd: Number(r.l_price), cover_image: r.l_cover || null,
+      seller_name: r.l_seller || "", user_id: r.l_user_id == null ? null : Number(r.l_user_id)
+    } : null,
+    views: Number(r.views || 0),
+    likes: Number(r.likes || 0),
+    comments: Number(r.comments || 0),
+    liked_by_me: !!r.liked_by_me,
+    created_at: r.created_at || null
+  };
+}
+
+async function postRows(sql, meId, tab, onlyId) {
+  return sql`
+    SELECT p.id, p.user_id, p.body, p.listing_id, p.views, p.created_at,
+      u.name AS author_name, u.picture AS author_picture,
+      u.is_verified_seller AS author_verified,
+      l.title AS l_title, l.price_usd AS l_price,
+      COALESCE(l.cover_thumb, l.images->>0) AS l_cover,
+      l.seller_name AS l_seller, l.user_id AS l_user_id,
+      (SELECT COUNT(*)::int FROM post_likes WHERE post_id = p.id) AS likes,
+      (SELECT COUNT(*)::int FROM post_comments WHERE post_id = p.id) AS comments,
+      (${meId}::int IS NOT NULL AND EXISTS (
+        SELECT 1 FROM post_likes
+        WHERE post_id = p.id AND user_id = ${meId})) AS liked_by_me
+    FROM posts p
+    JOIN users u ON u.id = p.user_id
+    LEFT JOIN listings l ON l.id = p.listing_id AND l.deleted_at IS NULL
+    WHERE (${onlyId}::int IS NULL OR p.id = ${onlyId})
+      AND (${tab} <> 'following' OR p.user_id = ${meId}
+           OR EXISTS (SELECT 1 FROM follows f
+                      WHERE f.follower_id = ${meId} AND f.seller_id = p.user_id))
+    ORDER BY p.created_at DESC, p.id DESC
+    LIMIT 50`;
+}
+
+async function handlePosts(req, res, sql) {
+  if (!sql) {
+    if (req.method === "GET")
+      return res.status(200).json({ posts: [], source: "seed" });
+    return fail(res, 503, "Community opens soon — the CodeMen database is being connected.");
+  }
+  try {
+    await ensureSchema(sql);
+    const me = await getSessionUser(sql, req);
+
+    if (req.method === "GET") {
+      /* Comments for one post. */
+      if (req.query && req.query.comments) {
+        const postId = Number(req.query.post_id);
+        if (!Number.isInteger(postId) || postId <= 0)
+          return fail(res, 400, "A valid post id is required.");
+        const rows = await sql`
+          SELECT c.id, c.post_id, c.user_id, c.body, c.created_at,
+                 u.name, u.picture, u.is_verified_seller
+          FROM post_comments c JOIN users u ON u.id = c.user_id
+          WHERE c.post_id = ${postId}
+          ORDER BY c.created_at ASC, c.id ASC
+          LIMIT 200`;
+        return res.status(200).json({
+          comments: rows.map((r) => ({
+            id: Number(r.id), post_id: Number(r.post_id),
+            user_id: Number(r.user_id), name: r.name || "CodeMen user",
+            picture: r.picture || null,
+            is_verified_seller: !!r.is_verified_seller,
+            body: r.body, created_at: r.created_at
+          }))
+        });
+      }
+      const tab = req.query && req.query.tab === "following" ? "following" : "all";
+      if (tab === "following" && !me)
+        return fail(res, 401, "Continue with Google to see posts from sellers you follow.");
+      const onlyId = req.query && req.query.id != null ? Number(req.query.id) : null;
+      if (onlyId != null && (!Number.isInteger(onlyId) || onlyId <= 0))
+        return fail(res, 400, "A valid post id is required.");
+      const rows = await postRows(sql, me ? me.id : null, tab, onlyId);
+      cachePublicGet(req, res);
+      return res.status(200).json({ posts: rows.map(publicPost), source: "database" });
+    }
+
+    if (req.method === "DELETE") {
+      if (!me) return fail(res, 401, "Continue with Google to manage your posts.");
+      const id = Number(req.query && req.query.id);
+      if (!Number.isInteger(id) || id <= 0)
+        return fail(res, 400, "A valid post id is required.");
+      const found = await sql`SELECT user_id FROM posts WHERE id = ${id}`;
+      if (!found.length) return fail(res, 404, "That post no longer exists.");
+      if (Number(found[0].user_id) !== me.id && !isAdmin(me))
+        return fail(res, 403, "You can only delete your own posts.");
+      await sql`DELETE FROM posts WHERE id = ${id}`;
+      return res.status(200).json({ ok: true });
+    }
+
+    if (req.method !== "POST") {
+      res.setHeader("Allow", "GET, POST, DELETE");
+      return fail(res, 405, "Method not allowed.");
+    }
+    const b = req.body || {};
+    const action = String(b.action || "create");
+
+    /* View counter is public (session-throttled client-side). */
+    if (action === "view") {
+      const postId = Number(b.post_id);
+      if (!Number.isInteger(postId) || postId <= 0)
+        return fail(res, 400, "A valid post id is required.");
+      const rows = await sql`
+        UPDATE posts SET views = views + 1 WHERE id = ${postId}
+        RETURNING views`;
+      if (!rows.length) return fail(res, 404, "That post no longer exists.");
+      return res.status(200).json({ ok: true, views: Number(rows[0].views) });
+    }
+
+    if (!me) return fail(res, 401, "Continue with Google to join the community.");
+
+    if (action === "like" || action === "comment") {
+      const postId = Number(b.post_id);
+      if (!Number.isInteger(postId) || postId <= 0)
+        return fail(res, 400, "A valid post id is required.");
+      const found = await sql`
+        SELECT user_id, body FROM posts WHERE id = ${postId}`;
+      if (!found.length) return fail(res, 404, "That post no longer exists.");
+      const authorId = Number(found[0].user_id);
+      const excerpt = String(found[0].body || "").slice(0, 80);
+      if (action === "like") {
+        const rows = await sql`
+          INSERT INTO post_likes (post_id, user_id)
+          VALUES (${postId}, ${me.id})
+          ON CONFLICT (post_id, user_id) DO NOTHING
+          RETURNING post_id`;
+        let liked = rows.length > 0;
+        if (!liked) {
+          await sql`
+            DELETE FROM post_likes
+            WHERE post_id = ${postId} AND user_id = ${me.id}`;
+        } else if (authorId !== me.id) {
+          await notify(sql, authorId, "post_like", "♥ New like on your post",
+            (me.name || "A CodeMen user") + " liked: \"" + excerpt + "\"",
+            null, null);
+        }
+        const cnt = await sql`
+          SELECT COUNT(*)::int AS n FROM post_likes WHERE post_id = ${postId}`;
+        return res.status(200).json({ liked, likes: Number(cnt[0].n || 0) });
+      }
+      const body = String(b.body || "").trim();
+      if (!body) return fail(res, 400, "Write a comment first.");
+      if (body.length > 1000)
+        return fail(res, 400, "Comment is too long (max 1000 characters).");
+      const rows = await sql`
+        INSERT INTO post_comments (post_id, user_id, body)
+        VALUES (${postId}, ${me.id}, ${body})
+        RETURNING id, post_id, user_id, body, created_at`;
+      if (authorId !== me.id) {
+        await notify(sql, authorId, "post_comment", "💬 New comment on your post",
+          (me.name || "A CodeMen user") + ": \"" + body.slice(0, 80) + "\"",
+          null, null);
+      }
+      const cnt = await sql`
+        SELECT COUNT(*)::int AS n FROM post_comments WHERE post_id = ${postId}`;
+      return res.status(200).json({
+        comment: {
+          id: Number(rows[0].id), post_id: postId, user_id: me.id,
+          name: me.name || "CodeMen user", picture: me.picture || null,
+          is_verified_seller: !!me.is_verified_seller,
+          body: rows[0].body, created_at: rows[0].created_at
+        },
+        comments: Number(cnt[0].n || 0)
+      });
+    }
+
+    if (action !== "create")
+      return fail(res, 400, "Unknown action.");
+    const body = String(b.body || "").trim();
+    if (body.length > 1000)
+      return fail(res, 400, "Post is too long (max 1000 characters).");
+    let listingId = null;
+    if (b.listing_id != null && b.listing_id !== "") {
+      listingId = Number(b.listing_id);
+      if (!Number.isInteger(listingId) || listingId <= 0)
+        return fail(res, 400, "A valid listing id is required.");
+      const found = await sql`
+        SELECT user_id FROM listings
+        WHERE id = ${listingId} AND deleted_at IS NULL`;
+      if (!found.length) return fail(res, 404, "That listing no longer exists.");
+      const owner = found[0].user_id == null ? null : Number(found[0].user_id);
+      if (owner !== me.id && !isAdmin(me))
+        return fail(res, 403, "You can only attach your own product to a post.");
+    }
+    if (!body && !listingId)
+      return fail(res, 400, "Write something or attach your product.");
+    const rows = await sql`
+      INSERT INTO posts (user_id, body, listing_id)
+      VALUES (${me.id}, ${body}, ${listingId})
+      RETURNING id`;
+    const fresh = await postRows(sql, me.id, "all", Number(rows[0].id));
+    return res.status(201).json({ post: publicPost(fresh[0]) });
+  } catch (err) {
+    console.error("/api/posts failed:", err);
+    return fail(res, 503, "Could not load the community. Please try again.");
+  }
+}
+
+function publicMessage(r, meId) {
+  return {
+    id: Number(r.id),
+    sender_id: Number(r.sender_id),
+    receiver_id: Number(r.receiver_id),
+    mine: Number(r.sender_id) === meId,
+    listing_id: r.listing_id == null ? null : Number(r.listing_id),
+    body: r.body,
+    read_at: r.read_at || null,
+    created_at: r.created_at || null
+  };
+}
+
+async function handleMessages(req, res, sql) {
+  if (!sql) return fail(res, 503, "Messages open soon — the CodeMen database is being connected.");
+  try {
+    await ensureSchema(sql);
+    const me = await getSessionUser(sql, req);
+    if (!me) return fail(res, 401, "Continue with Google to use messages.");
+
+    if (req.method === "GET" && req.query && req.query.unread) {
+      const rows = await sql`
+        SELECT COUNT(*)::int AS n FROM messages
+        WHERE receiver_id = ${me.id} AND read_at IS NULL`;
+      return res.status(200).json({ unread: Number(rows[0].n || 0) });
+    }
+
+    if (req.method === "GET" && req.query && req.query.with != null) {
+      const otherId = await resolveSellerId(sql, req.query.with);
+      if (!otherId) return fail(res, 404, "That user no longer exists.");
+      if (otherId === me.id) return fail(res, 400, "You cannot message yourself.");
+      const urows = await sql`
+        SELECT id, name, picture, is_verified_seller FROM users
+        WHERE id = ${otherId} LIMIT 1`;
+      const other = urows[0];
+      /* Opening the thread reads everything they sent me. */
+      await sql`
+        UPDATE messages SET read_at = now()
+        WHERE receiver_id = ${me.id} AND sender_id = ${otherId}
+          AND read_at IS NULL`;
+      const rows = await sql`
+        SELECT id, sender_id, receiver_id, listing_id, body, read_at, created_at
+        FROM messages
+        WHERE (sender_id = ${me.id} AND receiver_id = ${otherId})
+           OR (sender_id = ${otherId} AND receiver_id = ${me.id})
+        ORDER BY created_at ASC, id ASC
+        LIMIT 200`;
+      let listing = null;
+      const lid = req.query.listing != null ? Number(req.query.listing) : null;
+      const ctxId = Number.isInteger(lid) && lid > 0 ? lid
+        : (rows.length && rows[rows.length - 1].listing_id != null
+            ? Number(rows[rows.length - 1].listing_id) : null);
+      if (ctxId) {
+        const lrows = await sql`
+          SELECT id, title, price_usd,
+                 COALESCE(cover_thumb, images->>0) AS cover_image,
+                 seller_name, user_id
+          FROM listings WHERE id = ${ctxId} AND deleted_at IS NULL`;
+        if (lrows.length) listing = {
+          id: Number(lrows[0].id), title: lrows[0].title,
+          price_usd: Number(lrows[0].price_usd),
+          cover_image: lrows[0].cover_image || null,
+          seller_name: lrows[0].seller_name,
+          user_id: lrows[0].user_id == null ? null : Number(lrows[0].user_id)
+        };
+      }
+      return res.status(200).json({
+        other: {
+          id: otherId, name: other.name || "CodeMen user",
+          picture: other.picture || null,
+          is_verified_seller: !!other.is_verified_seller
+        },
+        listing,
+        messages: rows.map((r) => publicMessage(r, me.id))
+      });
+    }
+
+    if (req.method === "GET") {
+      /* One row per conversation partner: latest message + unread. */
+      const rows = await sql`
+        SELECT other_id, u.name, u.picture, u.is_verified_seller,
+               last_body, last_at, last_mine, unread
+        FROM (
+          SELECT DISTINCT ON (other_id)
+            other_id, body AS last_body, created_at AS last_at,
+            (sender_id = ${me.id}) AS last_mine
+          FROM (
+            SELECT CASE WHEN sender_id = ${me.id}
+                        THEN receiver_id ELSE sender_id END AS other_id,
+                   sender_id, body, created_at
+            FROM messages
+            WHERE sender_id = ${me.id} OR receiver_id = ${me.id}
+          ) m
+          ORDER BY other_id, created_at DESC
+        ) latest
+        JOIN users u ON u.id = latest.other_id
+        LEFT JOIN (
+          SELECT sender_id, COUNT(*)::int AS unread FROM messages
+          WHERE receiver_id = ${me.id} AND read_at IS NULL
+          GROUP BY sender_id
+        ) un ON un.sender_id = latest.other_id
+        ORDER BY last_at DESC
+        LIMIT 100`;
+      const conversations = rows.map((r) => ({
+        other_id: Number(r.other_id),
+        name: r.name || "CodeMen user",
+        picture: r.picture || null,
+        is_verified_seller: !!r.is_verified_seller,
+        last_body: r.last_body, last_at: r.last_at,
+        last_mine: !!r.last_mine,
+        unread: Number(r.unread || 0)
+      }));
+      return res.status(200).json({
+        conversations,
+        unread: conversations.reduce((n, c) => n + c.unread, 0)
+      });
+    }
+
+    if (req.method !== "POST") {
+      res.setHeader("Allow", "GET, POST");
+      return fail(res, 405, "Method not allowed.");
+    }
+    const b = req.body || {};
+    const body = String(b.body || "").trim();
+    if (!body) return fail(res, 400, "Write a message first.");
+    if (body.length > 1000)
+      return fail(res, 400, "Message is too long (max 1000 characters).");
+    const toId = await resolveSellerId(sql, b.to);
+    if (!toId) return fail(res, 404, "That user no longer exists.");
+    if (toId === me.id) return fail(res, 400, "You cannot message yourself.");
+    let listingId = null;
+    if (b.listing_id != null && b.listing_id !== "") {
+      listingId = Number(b.listing_id);
+      if (!Number.isInteger(listingId) || listingId <= 0)
+        return fail(res, 400, "A valid listing id is required.");
+      const found = await sql`
+        SELECT id FROM listings WHERE id = ${listingId} AND deleted_at IS NULL`;
+      if (!found.length) return fail(res, 404, "That listing no longer exists.");
+    }
+    const rows = await sql`
+      INSERT INTO messages (sender_id, receiver_id, listing_id, body)
+      VALUES (${me.id}, ${toId}, ${listingId}, ${body})
+      RETURNING id, sender_id, receiver_id, listing_id, body, read_at, created_at`;
+    await notify(sql, toId, "message",
+      "💬 Message from " + (me.name || "a CodeMen user"),
+      body.slice(0, 120), listingId, null);
+    return res.status(201).json({ message: publicMessage(rows[0], me.id) });
+  } catch (err) {
+    console.error("/api/messages failed:", err);
+    return fail(res, 503, "Could not load messages. Please try again.");
+  }
+}
+
+async function handleTopSellers(req, res, sql) {
+  if (req.method !== "GET") {
+    res.setHeader("Allow", "GET");
+    return fail(res, 405, "Method not allowed.");
+  }
+  if (!sql) return res.status(200).json({ sellers: [], source: "seed" });
+  try {
+    await ensureSchema(sql);
+    const me = await getSessionUser(sql, req);
+    const rows = await sql`
+      SELECT u.id, u.name, u.picture, u.is_verified_seller,
+        (SELECT COUNT(*)::int FROM follows f WHERE f.seller_id = u.id) AS followers,
+        COALESCE(SUM(l.sales), 0)::int AS sales,
+        COUNT(l.id)::int AS listings,
+        (${me ? me.id : null}::int IS NOT NULL AND EXISTS (
+          SELECT 1 FROM follows
+          WHERE follower_id = ${me ? me.id : null} AND seller_id = u.id)) AS is_following
+      FROM users u
+      LEFT JOIN listings l ON l.user_id = u.id AND l.deleted_at IS NULL
+      GROUP BY u.id, u.name, u.picture, u.is_verified_seller
+      HAVING COUNT(l.id) > 0
+          OR (SELECT COUNT(*) FROM follows f WHERE f.seller_id = u.id) > 0
+      ORDER BY followers DESC, sales DESC, listings DESC, u.id ASC
+      LIMIT 10`;
+    cachePublicGet(req, res);
+    return res.status(200).json({
+      sellers: rows.map((r) => ({
+        id: Number(r.id), name: r.name || "CodeMen seller",
+        picture: r.picture || null,
+        is_verified_seller: !!r.is_verified_seller,
+        followers: Number(r.followers || 0),
+        sales: Number(r.sales || 0),
+        listings: Number(r.listings || 0),
+        is_following: !!r.is_following,
+        is_self: !!(me && Number(r.id) === me.id)
+      })),
+      source: "database"
+    });
+  } catch (err) {
+    console.error("/api/topsellers failed:", err);
+    return fail(res, 503, "Could not load top sellers. Please try again.");
+  }
+}
+
 module.exports = async (req, res) => {
   res.setHeader("Cache-Control", "no-store"); /* public GET success overrides */
   const sql = getSql();
@@ -725,6 +1158,9 @@ module.exports = async (req, res) => {
   if (req.query && req.query.follow) return handleFollow(req, res, sql);
   if (req.query && req.query.favorites) return handleFavorites(req, res, sql);
   if (req.query && req.query.view) return handleView(req, res, sql);
+  if (req.query && req.query.posts) return handlePosts(req, res, sql);
+  if (req.query && req.query.messages) return handleMessages(req, res, sql);
+  if (req.query && req.query.topsellers) return handleTopSellers(req, res, sql);
 
   if (req.method === "GET") {
     const q = String((req.query && req.query.q) || "").trim().toLowerCase();
