@@ -80,6 +80,9 @@
     if (typeof renderSeller === "function") renderSeller();
     if (typeof renderFavorites === "function") renderFavorites();
     if (typeof phase2 !== "undefined") phase2.onAuth();
+    if (typeof phase3 !== "undefined") phase3.renderExplore();
+    if (typeof phase3b !== "undefined") phase3b.onLang();
+    if (typeof phase3c !== "undefined") phase3c.onLang();
   }
   /* Theme: head inline script already applied stored/OS choice
      before paint; here we sync the Settings select + theme-color. */
@@ -141,8 +144,11 @@
   try { localListings = JSON.parse(localStorage.getItem("codemen_my") || "[]"); } catch (e) { localListings = []; }
   let activeCat = "all", activeSort = "newest", query = "";
   try {
-    const catParam = new URLSearchParams(window.location.search).get("cat");
+    const params = new URLSearchParams(window.location.search);
+    const catParam = params.get("cat");
     if (catParam) activeCat = catParam;
+    const qParam = params.get("q");
+    if (qParam) query = qParam.trim().toLowerCase();
   } catch (e) {}
   let current = null, buyListing = null;
   let dbMode = false;       // true when listings came from the database API
@@ -200,10 +206,13 @@
     : "";
   const verifiedBadge = (l) => verifiedCheck(sellerVerified(l));
   /* Seller shop link: seed/KEDRE TECH listings (no user) -> id=0 shop. */
-  const sellerHref = (l) => "/seller?id=" + (l.user_id == null ? 0 : Number(l.user_id));
+  const sellerHref = (l) => l.seller_username
+    ? "/seller?u=" + encodeURIComponent(l.seller_username)
+    : "/seller?id=" + (l.user_id == null ? 0 : Number(l.user_id));
   const sellerNameHTML = (l) =>
     '<a class="seller-link" href="' + sellerHref(l) + '">' +
-    esc(l.seller_name) + "</a>" + verifiedBadge(l);
+    esc(l.seller_name) + "</a>" + verifiedBadge(l) +
+    (typeof phase3 !== "undefined" ? phase3.handleHTML(l) : "");
   const isFavorite = (l) => socialState.favoriteIds.has(Number(l.id));
   const favBtnHTML = (l) => Number.isInteger(Number(l.id))
     ? '<button class="fav-btn' + (isFavorite(l) ? " on" : "") +
@@ -431,6 +440,9 @@
     else { myPurchases = []; sellerOrders = []; notifState.pushSyncUserId = null; updatePushUI(); }
     scrollToHashSection(); /* late sign-in: section just became visible */
     if (typeof phase2 !== "undefined") phase2.onAuth();
+    if (typeof phase3 !== "undefined") phase3.onAuth();
+    if (typeof phase3b !== "undefined") phase3b.onAuth();
+    /* phase3c.onAuth runs via phase2.onAuth (community extras) */
   }
 
   function renderSellState() {
@@ -565,8 +577,12 @@
     /* Hero keeps a live demo: prefer a starter listing (no screenshots). */
     const heroListing = listings.find((l) => !l.cover_image && !(l.images && l.images.length)) || listings[0];
     if (heroListing) setDemoFrame($("#heroFrame"), heroListing);
+    if ($("#searchInput") && query && !$("#searchInput").value)
+      $("#searchInput").value = query;
     render();
-    phase2.renderHome(); /* trending + top sellers (home only) */
+    phase3.afterLoad();
+    phase3b.afterLoad();
+    phase2.renderHome(); /* trending + top sellers (home/explore) */
     phase2.renderComposer(); /* attach-my-product options */
     renderMyListings();
     listingsLoaded = true;
@@ -586,7 +602,9 @@
         "</b> (" + esc(l.review_count) + ")</span>"
       : l.rating != null ? '<span><span class="star">★</span> <b>' + esc(l.rating) + "</b></span>" : "";
     const sales = l.sales ? "<span><b>" + esc(l.sales) + "</b> sales</span>" : "";
-    const tags = (l.tags || []).slice(0, 3).map((t) => "<span>" + esc(t) + "</span>").join("");
+    const tags = (l.tags || []).slice(0, 3).map((tag) =>
+      '<a class="tag-chip" href="/market?q=' + encodeURIComponent(tag) + '">' +
+      esc(tag) + "</a>").join("");
     const cover = coverOf(l), count = imageCountOf(l);
     const thumb = cover
       ? '<img class="thumb-img" src="' + cover + '" alt="' + esc(l.title) + ' screenshot" loading="lazy" decoding="async">' +
@@ -603,7 +621,7 @@
       (tags ? '<div class="tags">' + tags + "</div>" : "") +
       '<div class="card-meta">' + rating + sales + viewsHTML(l) +
       "<span>by " + sellerNameHTML(l) + "</span></div>" +
-      '<div class="card-foot"><span class="price">' + price(l) + " <small>· " + birr(l) + "</small></span>" +
+      '<div class="card-foot">' + phase3.priceHTML(l) +
       '<button class="btn btn-ghost btn-sm" data-act="demo" type="button">' + (cover ? "🖼 View" : "▶ Demo") + "</button>" +
       '<button class="btn btn-accent btn-sm" data-act="buy" type="button">Buy →</button></div>' +
       "</div></article>";
@@ -621,7 +639,7 @@
       const f = card.querySelector("iframe");
       if (f) setDemoFrame(f, l);
       card.addEventListener("click", (e) => {
-        if (e.target.closest(".seller-link")) return; /* shop navigation */
+        if (e.target.closest(".seller-link,.tag-chip")) return; /* navigation */
         const fav = e.target.closest("[data-fav]");
         if (fav) { e.stopPropagation(); toggleFavorite(l); return; }
         const act = e.target.closest("[data-act]");
@@ -636,11 +654,14 @@
 
   function render() {
     if (!grid) return; /* home + market only */
-    let list = all().filter((l) =>
+    let list = phase3.applyMarketFilters(all().filter((l) =>
+      phase3.isLive(l) &&
       (activeCat === "all" || l.category === activeCat ||
        (activeCat === "favorites" && isFavorite(l))) &&
-      (!query || (l.title + " " + l.description + " " + l.category + " " + l.seller_name)
-        .toLowerCase().includes(query)));
+      (!query || (l.title + " " + l.description + " " + l.category + " " +
+        l.seller_name + " " + (l.seller_username || "") + " " +
+        (Array.isArray(l.tags) ? l.tags.join(" ") : l.tags || ""))
+        .toLowerCase().includes(query.replace(/^@/, "")))));
     /* Paid pins stay above EVERYTHING — even newer products and in
        every sort order (owner direction). Within pinned/unpinned,
        the chosen sort applies; newest breaks ties by id desc. */
@@ -651,14 +672,15 @@
     if (activeSort === "price-low") bySort = (a, b) => a.price_usd - b.price_usd || byNewest(a, b);
     else if (activeSort === "price-high") bySort = (a, b) => b.price_usd - a.price_usd || byNewest(a, b);
     else if (activeSort === "newest") bySort = byNewest;
-    else bySort = (a, b) => (b.sales || 0) - (a.sales || 0) || byNewest(a, b);
+    else bySort = (a, b) => phase3.compareSort(activeSort, a, b, byNewest) ||
+      (b.sales || 0) - (a.sales || 0) || byNewest(a, b);
     list.sort((a, b) => ((b.pinned ? 1 : 0) - (a.pinned ? 1 : 0)) || bySort(a, b));
 
     const limit = Number(grid.dataset.limit || 0);
     if (limit > 0) list = list.slice(0, limit); /* home: latest 6 */
     grid.innerHTML = list.map(cardHTML).join("");
     tog("#emptyMsg", list.length > 0);
-    if ($("#statListings")) $("#statListings").textContent = all().length;
+    if ($("#statListings")) $("#statListings").textContent = phase3.liveList().length;
     bindCards(grid, list);
   }
 
@@ -691,9 +713,11 @@
       (l.zip_size ? " · 📦 " + fmtSize(Number(l.zip_size)) : "") +
       (l.payment_method ? " · paid via " + esc(l.payment_method) : "") +
       (l.pinned ? " · " + t("pinned_badge") : "") +
+      phase3.statusBadgeHTML(l) +
       (l.user_id == null && !String(l.id).startsWith("local-")
         ? " · " + t("seed_listing") : "") + "</p></div>" +
-      '<span class="my-actions">' +
+      '<span class="my-actions">' + phase3.myActionsHTML(l) +
+      phase3b.boostButtonHTML(l) +
       '<button class="btn btn-ghost btn-sm" data-edit="' + esc(l.id) +
         '" type="button">' + t("edit_btn") + "</button>" +
       '<button class="btn btn-danger btn-sm my-del" data-del="' + esc(l.id) +
@@ -713,7 +737,7 @@
     if (!String(id).startsWith("local-")) {
       try {
         const r = await fetch("/api/listings?id=" + encodeURIComponent(id),
-          { headers: { accept: "application/json" } });
+          { headers: Object.assign({ accept: "application/json" }, authHeaders()) });
         const data = await r.json().catch(() => ({}));
         if (r.ok && data.listing) l = Object.assign({}, l, data.listing);
       } catch (e) { /* fall back to list data already loaded */ }
@@ -729,6 +753,7 @@
     $("#sSeller").value = l.seller_name || currentUser.name || "";
     $("#sContact").value = l.seller_contact || "";
     $("#sDesc").value = l.description || "";
+    phase3.fillSellExtras(l);
     /* Seed listings carry no payment account — prefill KEDRE TECH's. */
     const pay = l.payment_method
       ? { method: l.payment_method, account: l.payment_account || "", name: l.payment_name || "" }
@@ -756,6 +781,7 @@
     sellImages = []; sellZipFile = null; sellZipUploaded = null;
     sellImagesDirty = false;
     editingId = null; editingListing = null;
+    if (typeof phase3 !== "undefined") phase3.resetSellExtras();
     setZipProgress(null);
     renderShotPreviews(); updateShotHint(); renderZipFile();
     const btn = $("#publishBtn");
@@ -852,6 +878,17 @@
   const { loadFavorites, toggleFavorite, renderFavorites,
     loadSeller, renderSeller, toggleFollow, openDeepLink } = social;
 
+  /* Phase 3 stage C factory (photo/poll/locked posts, groups,
+     stories) lives in lang.js; phase2 delegates community extras
+     to it. Created first; it reaches phase2 lazily via getPhase2. */
+  const phase3c = window.CODEMEN_PHASE3C({
+    $: $, t: t, esc: esc, signedIn: signedIn,
+    authHeaders: authHeaders, saveSession: saveSession, toast: toast,
+    verifiedCheck: verifiedCheck,
+    getCurrentUser: () => currentUser, isAdminUser: isAdminUser,
+    getPhase2: () => phase2, PAGE: PAGE
+  });
+
   /* Phase 2 factory (community/chat/dashboard) lives in lang.js. */
   const phase2 = window.CODEMEN_PHASE2({
     $: $, tog: tog, t: t, esc: esc, cardHTML: cardHTML,
@@ -860,7 +897,43 @@
     price: price, birr: birr, openDetail: openDetail, all: all,
     getCurrentUser: () => currentUser, isAdminUser: isAdminUser,
     getProfileData: () => profileData, copyText: copyText,
-    PAGE: PAGE, getLang: () => lang
+    PAGE: PAGE, getLang: () => lang, extras: phase3c
+  });
+
+  /* Phase 3 stage A factory (explore/search/filters/handles/cover/
+     tags/compare-at/status/report) lives in lang.js. */
+  const phase3 = window.CODEMEN_PHASE3({
+    $: $, tog: tog, t: t, esc: esc, cardHTML: cardHTML,
+    bindCards: bindCards, render: render,
+    renderMyListings: renderMyListings, signedIn: signedIn,
+    authHeaders: authHeaders, saveSession: saveSession, toast: toast,
+    verifiedCheck: verifiedCheck, price: price, birr: birr, all: all,
+    getCurrentUser: () => currentUser, isMine: isMine,
+    getDbMode: () => dbMode,
+    updateListing: (l) => {
+      const at = listings.findIndex((x) => String(x.id) === String(l.id));
+      if (at >= 0) listings[at] = Object.assign({}, listings[at], l);
+      else listings.unshift(l);
+    },
+    mergeListings: (list) => list.forEach((l) => {
+      const at = listings.findIndex((x) => String(x.id) === String(l.id));
+      if (at >= 0) listings[at] = Object.assign({}, listings[at], l);
+      else listings.push(l);
+    }),
+    loadTopSellers: phase2.loadTopSellers, PAGE: PAGE
+  });
+
+  /* Phase 3 stage B factory (affiliate/boost/notifications/
+     support/ticker/recent) lives in phase3.js. */
+  const phase3b = window.CODEMEN_PHASE3B({
+    $: $, tog: tog, t: t, esc: esc, cardHTML: cardHTML,
+    bindCards: bindCards, signedIn: signedIn, authHeaders: authHeaders,
+    saveSession: saveSession, toast: toast, all: all,
+    getCurrentUser: () => currentUser, isMine: isMine,
+    getDbMode: () => dbMode,
+    getProfileData: () => profileData, copyText: copyText,
+    renderMyListings: renderMyListings,
+    getOpenNotification: () => notif.openNotification, PAGE: PAGE
   });
 
   /* ---------- detail modal (screenshots, or seed live demo) ---------- */
@@ -1065,7 +1138,7 @@
   /* Share: native share sheet where available, else copy the
      deep link (codemen.cv/market?listing=<id> opens this product). */
   async function shareListing(l) {
-    const url = window.location.origin + "/market?listing=" + encodeURIComponent(l.id);
+    const url = phase3b.shareUrl(l); /* + &ref= when affiliate */
     const text = l.title + " — " + price(l) + " · " + birr(l) + " on CodeMen";
     if (navigator.share) {
       try { await navigator.share({ title: l.title, text, url }); return; }
@@ -1077,6 +1150,7 @@
   async function openDetail(l) {
     current = l;
     trackView(l);
+    phase3b.recordRecent(l);
     $("#dCat").textContent = l.category;
     $("#dTitle").textContent = l.title;
     $("#dDesc").textContent = l.description || "";
@@ -1098,8 +1172,10 @@
         fmtSize(Number(l.zip_size)) + " — download after seller approval";
       zipLine.classList.remove("hidden");
     } else zipLine.classList.add("hidden");
-    $("#dPrice").innerHTML = price(l) + " <small>· " + birr(l) + " one-time • Telebirr / CBE / USDT</small>";
+    $("#dPrice").innerHTML = phase3.detailPriceHTML(l);
     $("#dBuy").textContent = "Buy now →";
+    phase3.paintDetail(l);
+    phase3b.paintDetailAffiliate(l);
     $("#dUrl").textContent = "codemen.cv — " + l.title;
     show("#detailModal");
     loadReviews(l);
@@ -1139,6 +1215,7 @@
   }
 
   function openBuy(l) {
+    if (!phase3.isLive(l)) { toast(t("not_live_note")); return; }
     buyListing = l;
     $("#buySummary").innerHTML = "<b>" + esc(l.title) + "</b> — <b>" + price(l) + " · " + birr(l) + "</b> one-time" +
       '<br><span class="sub">Seller: ' + sellerNameHTML(l) +
@@ -1206,7 +1283,8 @@
             listing_id: Number(buyListing.id),
             buyer_name: $("#oName").value.trim(),
             buyer_phone: $("#oPhone").value.trim(),
-            message: "[" + $("#oMethod").value + "] " + $("#oMsg").value.trim()
+            message: "[" + $("#oMethod").value + "] " + $("#oMsg").value.trim(),
+            ...phase3b.orderRefPayload(buyListing)
           })
         });
         const data = await r.json().catch(() => ({}));
@@ -1627,7 +1705,8 @@
       payment_method: $("#sPayMethod").value,
       payment_account: $("#sPayAccount").value.trim(),
       payment_name: $("#sPayName").value.trim(),
-      images: sellImages.slice()
+      images: sellImages.slice(),
+      ...phase3.sellPayload()
     };
     const editing = editingId != null;
     if (editing && !sellImagesDirty) delete payload.images; /* keep existing */
@@ -1757,9 +1836,14 @@
 
     if (published) {
       listings.unshift(published);
-      setMsg("#sellMsg", "🎉 Published! Your listing is live in the marketplace for everyone.", "ok");
-      toast("🎉 Live — " + price(published) + " • " + published.title);
-      loadNotifications();
+      if (published.status === "draft") {
+        setMsg("#sellMsg", t("draft_saved"), "ok");
+        toast(t("draft_saved"));
+      } else {
+        setMsg("#sellMsg", "🎉 Published! Your listing is live in the marketplace for everyone.", "ok");
+        toast("🎉 Live — " + price(published) + " • " + published.title);
+        loadNotifications();
+      }
     } else {
       /* DB down / API unreachable: save on this device. Screenshots are
          big for localStorage — keep them if they fit, else cover only,
@@ -1767,7 +1851,9 @@
       const local = Object.assign({}, payload, {
         id: "local-" + Date.now(), user_id: currentUser.id, rating: null, sales: 0, pinned: false,
         seller_verified: !!(isAdminUser() || verifyState.is_verified_seller),
-        tags: ["Your listing"], created_at: new Date().toISOString(),
+        tags: String(payload.tags || "").split(",").map((x) => x.trim()).filter(Boolean),
+        seller_username: currentUser.username || null,
+        created_at: new Date().toISOString(),
         cover_image: payload.cover_thumb || payload.images[0] || null,
         image_count: payload.images.length
       });
@@ -1798,7 +1884,8 @@
     if ($("#searchInput")) $("#searchInput").value = "";
     document.querySelectorAll(".cat").forEach((c) => c.classList.toggle("active", c.dataset.cat === "all"));
     render(); renderMyListings();
-    if (published) setTimeout(() => { window.location.href = "/market"; }, 1200);
+    if (published && published.status !== "draft")
+      setTimeout(() => { window.location.href = "/market"; }, 1200);
   });
 
   /* ---------- seller ID verification (🪪 ID card + selfie) ---------- */
@@ -2279,7 +2366,10 @@
     }
     const sellerLink = $("#mySellerLink");
     if (sellerLink && u.id != null)
-      sellerLink.href = "/seller?id=" + (isAdminUser() ? 0 : Number(u.id));
+      sellerLink.href = isAdminUser() ? "/seller?id=0"
+        : u.username ? "/seller?u=" + encodeURIComponent(u.username)
+        : "/seller?id=" + Number(u.id);
+    phase3.renderProfileExtras(u);
 
     /* Verification status badge (+ admin crown) — pill kept below name */
     const badges = [];
@@ -2337,6 +2427,7 @@
     $("#profileInstallRow").classList.toggle("hidden", isStandaloneApp());
     updateProfilePushUI();
     if (typeof phase2 !== "undefined") phase2.renderDashboard();
+    if (typeof phase3b !== "undefined") phase3b.renderAffiliate();
   }
 
   async function updateProfilePushUI() {
@@ -2412,7 +2503,8 @@
           bio: $("#pBio") ? $("#pBio").value.trim() : "",
           payment_method: $("#pPayMethod").value,
           payment_account: $("#pPayAccount").value.trim(),
-          payment_name: $("#pPayName").value.trim()
+          payment_name: $("#pPayName").value.trim(),
+          ...phase3.profilePayload()
         })
       });
       const data = await r.json().catch(() => ({}));
@@ -2472,7 +2564,10 @@
 
   /* ---------- init ---------- */
   applyLang();
+  phase3c.init();
   phase2.init();
+  phase3.init();
+  phase3b.init();
   applyTheme(theme, false); /* sync meta + select with head-script choice */
   renderAuth();
   scrollToHashSection();
