@@ -1,10 +1,14 @@
 /* CodeMen — language dictionary + shared frontend modules.
    Split out of app.js (2026-12-27) so each file stays under the
-   GitHub push size limit. Loaded BEFORE app.js on every page.
+   GitHub push size limit. Loaded BEFORE phase3.js + app.js on
+   every page.
    - window.CODEMEN_I18N: EN/AM UI strings (app.js reads it as I18N)
    - window.CODEMEN_IMAGE: memory-safe screenshot/ID compression
    - window.CODEMEN_NOTIFICATIONS(deps): bell + Web Push + top toast
-     factory; app.js passes its helpers/state and wires the result. */
+   - window.CODEMEN_SOCIAL / CODEMEN_PHASE2(deps): community, chat,
+     seller dashboard
+   Phase 3 factories (CODEMEN_PHASE3/3B/3C) live in phase3.js;
+   app.js passes its helpers/state and wires the results. */
 "use strict";
 
 /* ---------- language (English / አማርኛ) ----------
@@ -144,7 +148,109 @@ window.CODEMEN_I18N = {
     ql_seller: "👤 My seller page", ql_community: "🌍 Community",
     sellers_none: "Sellers will appear here as the marketplace grows.",
     trending_none: "Trending products will appear here.",
-    kedre_bio: "KEDRE TECH starter shop — website code, apps, plugins and tools, with screenshots first and ZIP delivery after approval. ኮድዎ። ዋጋዎ። ገበያዎ።"
+    kedre_bio: "KEDRE TECH starter shop — website code, apps, plugins and tools, with screenshots first and ZIP delivery after approval. ኮድዎ። ዋጋዎ። ገበያዎ።",
+    nav_explore: "Explore", search_ph: "Search code, people, @username…",
+    explore_eyebrow: "Explore", explore_h2: "Discover code & creators",
+    explore_sub: "Trending, fresh, top rated — and the creators behind them.",
+    explore_trending: "🔥 Trending", explore_new: "🆕 New arrivals",
+    explore_top_rated: "⭐ Top rated", explore_creators: "👥 Creators to follow",
+    explore_categories: "Categories", explore_none: "Nothing here yet — check back soon.",
+    people_h: "👥 People", people_none: "No people match that search yet.",
+    trending_searches: "🔥 Trending searches",
+    filters_h: "Filters", filter_price_min: "Min $", filter_price_max: "Max $",
+    filter_verified: "✓ Verified sellers only", filter_min_rating: "Min rating",
+    filter_any_rating: "Any rating", filter_clear: "Clear filters",
+    sort_top_rated: "⭐ Top rated", sort_best_selling: "🏆 Best selling",
+    sort_most_viewed: "👁 Most viewed",
+    username_label: "Username — your @handle", username_hint: "3-20 chars: lowercase letters, numbers or _. Your shop: codemen.cv/seller?u=yourname",
+    cover_label: "Cover photo — banner on your seller page",
+    cover_upload: "🖼 Upload cover", cover_remove: "Remove cover",
+    cover_hint: "Wide photo works best. Shown on your seller page + profile.",
+    s_tags: "Tags (comma separated, max 8)", s_tags_ph: "e.g. telegram bot, python, automation",
+    s_compare: "Compare-at price USD (optional, higher than price)",
+    s_compare_ph: "e.g. 39 — shows strikethrough + % off",
+    draft_btn: "📝 Save as draft", draft_saved: "📝 Draft saved — only you can see it. Publish it from My listings.",
+    status_live: "🟢 Live", status_draft: "📝 Draft", status_archived: "🗄 Archived",
+    publish_listing_btn: "🚀 Publish", archive_btn: "🗄 Archive",
+    unarchive_btn: "↩ Unarchive", status_updated: "✅ Listing updated",
+    off_badge: "off", report_btn: "🚩 Report",
+    report_ph: "Why are you reporting this listing? (max 300 characters)",
+    report_send: "Send report", report_sent: "🚩 Report sent — thank you. Admin will review it.",
+    report_signin: "Continue with Google to report this listing 🚩",
+    not_live_note: "This listing is not live — buyers cannot order it yet.",
+    nav_notifications: "Notifications", notif_view_all: "View all →",
+    notif_eyebrow: "Notifications", notif_h2: "🔔 Your notifications",
+    notif_mark_all: "Mark all read",
+    notif_empty: "No notifications yet — orders, approvals and earnings will appear here.",
+    notif_signin: "Continue with Google to see your notifications 🔔",
+    support_btn: "💬 Support",
+    s_commission: "Affiliate commission % (0–50, optional)",
+    s_commission_ph: "e.g. 10 — promoters earn 10% per sale",
+    s_commission_hint: "Anyone signed in can share their affiliate link and earn this % of each sale. You pay the promoter directly.",
+    aff_earn_note: "💸 Earn {pct}% promoting this — the seller pays you directly.",
+    aff_copy_btn: "🔗 Copy affiliate link",
+    aff_title: "💸 Affiliate earnings",
+    aff_approved: "Approved commissions", aff_pending: "Pending commissions",
+    aff_note: "Share affiliate links from any product with a commission %. When your referral's order is approved, the seller pays you directly (Telebirr / CBE / USDT).",
+    boost_btn: "🚀 Boost",
+    boost_note: "Admin will confirm price in chat — pinned to top when paid.",
+    boost_sent: "🚀 Boost request sent — admin will confirm the price in chat.",
+    boost_pending_btn: "🚀 Boost pending…",
+    activity_live: "Live on CodeMen",
+    act_sale: "{name} bought {title}",
+    act_listing: "{name} listed {title}",
+    act_follow: "{name} followed {target}",
+    act_post: "{name} posted in the community",
+    recent_eyebrow: "For you", recent_h2: "👀 Recently viewed",
+    recent_clear: "Clear",
+    trust_eyebrow: "Trust & safety", trust_h2: "Rules that protect everyone",
+    seller_rules_h: "🏪 Seller rules",
+    seller_rules_p: "Sell only code/software you own or may resell. Screenshots must show the real product, the ZIP must match the description, and prices/payment accounts must be yours. Approve orders promptly after payment arrives.",
+    refund_h: "↩ Refund policy",
+    refund_p: "Digital goods cannot be returned once downloaded, so check screenshots and ask the seller before paying. Seller approval protects you: the ZIP unlocks only after the seller approves — if a seller rejects or never delivers after payment, contact Support with your screenshot.",
+    trust_safety_h: "🛡 Trust & safety",
+    trust_safety_p: "Sellers are ID-verified (✓ badge) before publishing. Report any listing that looks wrong with 🚩 Report. Never pay outside the payment account shown on the product page, and never share your Google password or codes.",
+    aff_rules_h: "💸 Affiliate rules",
+    aff_rules_p: "Share your affiliate link (products with a commission %). You earn that % when a buyer's order is approved — the seller pays you directly, so keep your contact/payment details in your profile. Buying through your own link earns nothing.",
+    boost_info_h: "🚀 Boost info",
+    boost_info_p: "Tap 🚀 Boost on your live listing to request a paid pin. Admin confirms the price with you in chat; once paid, your listing is pinned above all others in the marketplace.",
+    tab_groups: "👥 Groups",
+    stories_add: "Add story", stories_yours: "Your story",
+    story_ph: "Say it in 120 characters…", story_post_btn: "Post story →",
+    story_delete: "🗑 Delete story", story_deleted: "Story deleted ✓",
+    story_posted: "✅ Story posted — live for 24 hours",
+    story_signin: "Continue with Google to add a story",
+    story_need: "Write something or add a photo first.",
+    story_views: "views", story_photo: "📷 Add photo",
+    photo_add: "📷 Photo", photo_remove: "✕ Remove photo",
+    photo_bad: "That photo could not be read — try another image.",
+    poll_add: "📊 Poll", poll_option_ph: "Option {n}",
+    poll_add_option: "+ Add option", poll_remove: "Remove poll",
+    poll_votes: "votes", poll_signin: "Continue with Google to vote",
+    poll_need_two: "A poll needs at least 2 filled options (max 4).",
+    locked_toggle: "🔒 Locked (paid) post",
+    locked_price_ph: "Unlock price USD, e.g. 5",
+    locked_hint: "Everyone sees the first ~80 characters. Unlocking is manual: buyers message you, pay you directly, and you send the full text in chat.",
+    locked_badge: "🔒 Locked post",
+    locked_unlock: "💬 Message author to unlock",
+    locked_draft: "Hi! I want to unlock your locked post ({price}). How do I pay you?",
+    locked_need_body: "Locked posts need more than 80 characters — the first 80 are the public teaser.",
+    locked_need_price: "Set an unlock price above $0.",
+    groups_title: "👥 Groups", group_create_btn: "Create group →",
+    group_name_ph: "Group name (3–40 characters)",
+    group_desc_ph: "What is this group about? (max 200)",
+    group_join: "Join", group_joined: "✓ Joined", group_leave: "Leave",
+    group_members: "members", group_posts_word: "posts",
+    group_open: "Open feed →", group_none: "No groups yet — create the first one.",
+    group_signin: "Continue with Google to create or join a group",
+    group_created: "✅ Group created — you are its first member",
+    group_name_bad: "Group name must be 3–40 characters.",
+    group_all_posts: "← All posts",
+    composer_group: "Post in group (optional)",
+    composer_group_none: "— Community feed —",
+    group_feed_empty: "No posts in this group yet — be the first.",
+    group_by: "by",
+    listings_word: "listings"
   },
   am: {
     nav_home: "መነሻ", nav_market: "ገበያ", nav_sell: "ሽጥ",
@@ -279,7 +385,109 @@ window.CODEMEN_I18N = {
     ql_seller: "👤 የሻጭ ገጼ", ql_community: "🌍 ማህበረሰብ",
     sellers_none: "ገበያው ሲያድግ ሻጮች እዚህ ይታያሉ።",
     trending_none: "ትኩረት ያገኙ products እዚህ ይታያሉ።",
-    kedre_bio: "የKEDRE TECH መነሻ ሱቅ — የዌብሳይት ኮድ፣ አፕ፣ ፕለጊን እና መሣሪያዎች፤ መጀመሪያ screenshots፣ ከጽድቅ በኋላ ZIP ማውረጃ። ኮድዎ። ዋጋዎ። ገበያዎ።"
+    kedre_bio: "የKEDRE TECH መነሻ ሱቅ — የዌብሳይት ኮድ፣ አፕ፣ ፕለጊን እና መሣሪያዎች፤ መጀመሪያ screenshots፣ ከጽድቅ በኋላ ZIP ማውረጃ። ኮድዎ። ዋጋዎ። ገበያዎ።",
+    nav_explore: "አስስ", search_ph: "ኮድ፣ ሰዎች፣ @username ፈልግ…",
+    explore_eyebrow: "አስስ", explore_h2: "ኮድ እና ፈጣሪዎችን አግኝ",
+    explore_sub: "ትኩረት ያገኙ፣ አዳዲስ፣ ከፍተኛ ደረጃ — እና ከኋላቸው ያሉ ፈጣሪዎች።",
+    explore_trending: "🔥 ትኩረት ያገኙ", explore_new: "🆕 አዳዲስ የደረሱ",
+    explore_top_rated: "⭐ ከፍተኛ ደረጃ", explore_creators: "👥 የሚከተሏቸው ፈጣሪዎች",
+    explore_categories: "ምድቦች", explore_none: "እስካሁን እዚህ ምንም የለም — ቶሎ ተመልሰህ እይ።",
+    people_h: "👥 ሰዎች", people_none: "ለዚህ ፍለጋ የሚስማማ ሰው እስካሁን የለም።",
+    trending_searches: "🔥 ትኩረት ያገኙ ፍለጋዎች",
+    filters_h: "ማጣሪያዎች", filter_price_min: "ዝቅተኛ $", filter_price_max: "ከፍተኛ $",
+    filter_verified: "✓ የተረጋገጡ ሻጮች ብቻ", filter_min_rating: "ዝቅተኛ ደረጃ",
+    filter_any_rating: "ማንኛውም ደረጃ", filter_clear: "ማጣሪያዎችን አጽዳ",
+    sort_top_rated: "⭐ ከፍተኛ ደረጃ", sort_best_selling: "🏆 በጣም የሚሸጡ",
+    sort_most_viewed: "👁 በጣም የታዩ",
+    username_label: "Username — የ@handle ስምህ", username_hint: "3-20 ፊደል፦ ትናንሽ ፊደላት፣ ቁጥሮች ወይም _። ሱቅህ፦ codemen.cv/seller?u=yourname",
+    cover_label: "የሽፋን ፎቶ — በሻጭ ገጽህ ላይ banner",
+    cover_upload: "🖼 ሽፋን ጫን", cover_remove: "ሽፋኑን አስወግድ",
+    cover_hint: "ሰፊ ፎቶ የተሻለ ነው። በሻጭ ገጽህ + ፕሮፋይልህ ላይ ይታያል።",
+    s_tags: "Tags (በኮማ ለይ፣ እስከ 8)", s_tags_ph: "ለምሳሌ telegram bot, python, automation",
+    s_compare: "የንጽጽር ዋጋ USD (አማራጭ፣ ከዋጋው ከፍ ያለ)",
+    s_compare_ph: "ለምሳሌ 39 — የተሰረዘ ዋጋ + % ቅናሽ ያሳያል",
+    draft_btn: "📝 እንደ draft አስቀምጥ", draft_saved: "📝 Draft ተቀምጧል — አንተ ብቻ ታየዋለህ። ከMy listings አትመው።",
+    status_live: "🟢 Live", status_draft: "📝 Draft", status_archived: "🗄 Archived",
+    publish_listing_btn: "🚀 አትም", archive_btn: "🗄 Archive አድርግ",
+    unarchive_btn: "↩ Archive አንሳ", status_updated: "✅ ዝርዝሩ ተዘምኗል",
+    off_badge: "ቅናሽ", report_btn: "🚩 ሪፖርት አድርግ",
+    report_ph: "ይህን ዝርዝር ለምን ሪፖርት ታደርጋለህ? (እስከ 300 ፊደል)",
+    report_send: "ሪፖርት ላክ", report_sent: "🚩 ሪፖርቱ ተልኳል — አመሰግናለሁ። Admin ይመረምረዋል።",
+    report_signin: "ይህን ዝርዝር ሪፖርት ለማድረግ በGoogle ግባ 🚩",
+    not_live_note: "ይህ ዝርዝር live አይደለም — ገዢዎች እስካሁን ማዘዝ አይችሉም።",
+    nav_notifications: "ማሳወቂያዎች", notif_view_all: "ሁሉንም ይመልከቱ →",
+    notif_eyebrow: "ማሳወቂያዎች", notif_h2: "🔔 የማሳወቂያዎችዎ",
+    notif_mark_all: "ሁሉንም እንደተነበበ ምልክት አድርግ",
+    notif_empty: "እስካሁን ማሳወቂያ የለም — ትዕዛዞች፣ ጽድቆች እና ገቢዎች እዚህ ይታያሉ።",
+    notif_signin: "ማሳወቂያዎችዎን ለማየት በGoogle ግባ 🔔",
+    support_btn: "💬 ድጋፍ",
+    s_commission: "የአፊሊየት ኮሚሽን % (0–50፣ አማራጭ)",
+    s_commission_ph: "ለምሳሌ 10 — አስተዋዋቂዎች ከሽያጭ 10% ያገኛሉ",
+    s_commission_hint: "የገባ ማንኛውም ሰው የአፊሊየት linkውን አጋርቶ ከእያንዳንዱ ሽያጭ ይህን % ማግኘት ይችላል። ለአስተዋዋቂው በቀጥታ እርስዎ ይከፍላሉ።",
+    aff_earn_note: "💸 ይህን በማስተዋወቅ {pct}% ያግኙ — ሻጩ በቀጥታ ይከፍልዎታል።",
+    aff_copy_btn: "🔗 የአፊሊየት link ቅዳ",
+    aff_title: "💸 የአፊሊየት ገቢ",
+    aff_approved: "የጸደቁ ኮሚሽኖች", aff_pending: "በመጠባበቅ ላይ ያሉ ኮሚሽኖች",
+    aff_note: "ኮሚሽን % ካላቸው products የአፊሊየት link ያጋሩ። የተላከው ሰው ትዕዛዝ ሲጸድቅ ሻጩ በቀጥታ ይከፍልዎታል (Telebirr / CBE / USDT)።",
+    boost_btn: "🚀 Boost",
+    boost_note: "Admin ዋጋውን በchat ያረጋግጣል — ሲከፈል ከላይ ይሰካል።",
+    boost_sent: "🚀 የBoost ጥያቄ ተልኳል — Admin ዋጋውን በchat ያረጋግጣል።",
+    boost_pending_btn: "🚀 Boost በመጠባበቅ ላይ…",
+    activity_live: "በCodeMen ላይ live",
+    act_sale: "{name} {title} ገዝቷል",
+    act_listing: "{name} {title} ለጥፏል",
+    act_follow: "{name} {target} ተከትሏል",
+    act_post: "{name} በማህበረሰቡ ለጥፏል",
+    recent_eyebrow: "ለእርስዎ", recent_h2: "👀 በቅርብ የታዩ",
+    recent_clear: "አጽዳ",
+    trust_eyebrow: "እምነት እና ደህንነት", trust_h2: "ሁሉንም የሚጠብቁ ህጎች",
+    seller_rules_h: "🏪 የሻጭ ህጎች",
+    seller_rules_p: "የራስዎን ወይም መሸጥ የሚችሉትን ኮድ/ሶፍትዌር ብቻ ይሽጡ። Screenshots እውነተኛውን product ማሳየት አለባቸው፣ ZIP ከመግለጫው ጋር መስማማት አለበት፣ ዋጋዎች/የክፍያ አካውንቶች የእርስዎ መሆን አለባቸው። ክፍያ ከደረሰ በኋላ ትዕዛዞችን በፍጥነት ያጽድቁ።",
+    refund_h: "↩ የገንዘብ መመለስ ፖሊሲ",
+    refund_p: "ዲጂታል እቃዎች ከወረዱ በኋላ መመለስ አይቻልም፣ ስለዚህ ከመክፈልዎ በፊት screenshots ይመልከቱ እና ሻጩን ይጠይቁ። የሻጭ ጽድቅ ይጠብቅዎታል፦ ZIP የሚከፈተው ሻጩ ካጸደቀ በኋላ ብቻ ነው — ሻጩ ከከለከለ ወይም ከክፍያ በኋላ ካላደረሰ፣ screenshotዎን ይዘው ድጋፍን ያነጋግሩ።",
+    trust_safety_h: "🛡 እምነት እና ደህንነት",
+    trust_safety_p: "ሻጮች ከማተም በፊት በማንነት ይረጋገጣሉ (✓ ምልክት)። ትክክል ያልሆነ የሚመስል ዝርዝር በ🚩 ሪፖርት ያሳውቁ። በproduct ገጹ ላይ ከሚታየው የክፍያ አካውንት ውጭ በፍጹም አይክፈሉ፣ የGoogle ይለፍ ቃልዎን ወይም ኮዶችዎን አያጋሩ።",
+    aff_rules_h: "💸 የአፊሊየት ህጎች",
+    aff_rules_p: "የአፊሊየት linkዎን ያጋሩ (ኮሚሽን % ካላቸው products)። የገዢ ትዕዛዝ ሲጸድቅ ያን % ያገኛሉ — ሻጩ በቀጥታ ይከፍልዎታል፣ ስለዚህ አድራሻ/የክፍያ ዝርዝርዎን በፕሮፋይልዎ ያስቀምጡ። በራስዎ link መግዛት ምንም አያስገኝም።",
+    boost_info_h: "🚀 ስለ Boost",
+    boost_info_p: "የተከፈለ pin ለመጠየቅ በlive ዝርዝርዎ ላይ 🚀 Boost ንካ። Admin ዋጋውን በchat ከእርስዎ ጋር ያረጋግጣል፤ ከተከፈለ በኋላ ዝርዝርዎ በገበያው ከሁሉም በላይ ይሰካል።",
+    tab_groups: "👥 ቡድኖች",
+    stories_add: "Story ጨምር", stories_yours: "የእርስዎ story",
+    story_ph: "በ120 ፊደል ይናገሩ…", story_post_btn: "Story ለጥፍ →",
+    story_delete: "🗑 Story ሰርዝ", story_deleted: "Story ተሰርዟል ✓",
+    story_posted: "✅ Story ተለጥፏል — ለ24 ሰዓት ይኖራል",
+    story_signin: "Story ለመጨመር በGoogle ግባ",
+    story_need: "መጀመሪያ አንድ ነገር ይጻፉ ወይም ፎቶ ይጨምሩ።",
+    story_views: "እይታዎች", story_photo: "📷 ፎቶ ጨምር",
+    photo_add: "📷 ፎቶ", photo_remove: "✕ ፎቶ አስወግድ",
+    photo_bad: "ያ ፎቶ ሊነበብ አልቻለም — ሌላ ምስል ይሞክሩ።",
+    poll_add: "📊 Poll", poll_option_ph: "አማራጭ {n}",
+    poll_add_option: "+ አማራጭ ጨምር", poll_remove: "Poll አስወግድ",
+    poll_votes: "ድምጾች", poll_signin: "ለመምረጥ በGoogle ግባ",
+    poll_need_two: "Poll ቢያንስ 2 የተሞሉ አማራጮች ያስፈልጉታል (እስከ 4)።",
+    locked_toggle: "🔒 የተቆለፈ (የሚከፈልበት) post",
+    locked_price_ph: "የመክፈቻ ዋጋ USD፣ ለምሳሌ 5",
+    locked_hint: "ሁሉም ሰው የመጀመሪያዎቹን ~80 ፊደላት ያያል። መክፈቱ በእጅ ነው፦ ገዢዎች ይልኩልዎታል፣ በቀጥታ ይከፍሉዎታል፣ ሙሉውን ጽሑፍ በchat ይልካሉ።",
+    locked_badge: "🔒 የተቆለፈ post",
+    locked_unlock: "💬 ለመክፈት ለጸሐፊው ላክ",
+    locked_draft: "ሰላም! የተቆለፈውን postዎን ({price}) መክፈት እፈልጋለሁ። እንዴት ልክፈልዎት?",
+    locked_need_body: "የተቆለፉ postዎች ከ80 ፊደል በላይ ያስፈልጋቸዋል — የመጀመሪያዎቹ 80 የህዝብ teaser ናቸው።",
+    locked_need_price: "ከ$0 በላይ የመክፈቻ ዋጋ ያስገቡ።",
+    groups_title: "👥 ቡድኖች", group_create_btn: "ቡድን ፍጠር →",
+    group_name_ph: "የቡድን ስም (3–40 ፊደል)",
+    group_desc_ph: "ቡድኑ ስለ ምንድን ነው? (እስከ 200)",
+    group_join: "ተቀላቀል", group_joined: "✓ ተቀላቅለዋል", group_leave: "ውጣ",
+    group_members: "አባላት", group_posts_word: "postዎች",
+    group_open: "Feed ክፈት →", group_none: "እስካሁን ቡድን የለም — የመጀመሪያውን ፍጠር።",
+    group_signin: "ቡድን ለመፍጠር ወይም ለመቀላቀል በGoogle ግባ",
+    group_created: "✅ ቡድን ተፈጥሯል — የመጀመሪያ አባሉ እርስዎ ነዎት",
+    group_name_bad: "የቡድን ስም 3–40 ፊደል መሆን አለበት።",
+    group_all_posts: "← ሁሉም postዎች",
+    composer_group: "በቡድን ውስጥ ለጥፍ (አማራጭ)",
+    composer_group_none: "— የማህበረሰብ feed —",
+    group_feed_empty: "በዚህ ቡድን እስካሁን post የለም — መጀመሪያ ይሁኑ።",
+    group_by: "በ",
+    listings_word: "ዝርዝሮች"
   }
 };
 
@@ -389,9 +597,16 @@ window.CODEMEN_NOTIFICATIONS = function (deps) {
     return Math.floor(s / 86400) + "d ago";
   }
   function renderBell() {
-    const badge = $("#bellBadge"); if (!badge) return;
-    badge.textContent = state.unreadCount > 99 ? "99+" : String(state.unreadCount);
-    badge.classList.toggle("hidden", state.unreadCount === 0);
+    const badge = $("#bellBadge");
+    if (badge) {
+      badge.textContent = state.unreadCount > 99 ? "99+" : String(state.unreadCount);
+      badge.classList.toggle("hidden", state.unreadCount === 0);
+    }
+    const drawerBadge = $("#drawerNotifBadge");
+    if (drawerBadge) {
+      drawerBadge.textContent = state.unreadCount > 99 ? "99+" : String(state.unreadCount);
+      drawerBadge.classList.toggle("hidden", state.unreadCount === 0);
+    }
   }
   function renderNotifications() {
     renderBell();
@@ -455,6 +670,10 @@ window.CODEMEN_NOTIFICATIONS = function (deps) {
       : (type === "verification_approved" || type === "verification_rejected") ? "/sell"
       : type === "listing_published" ? "/sell"
       : type === "new_follower" ? "/profile"
+      : (type === "affiliate_commission" ||
+         type === "affiliate_due") ? "/profile"
+      : (type === "boost_approved" || type === "boost_rejected" ||
+         type === "boost_request" || type === "listing_pinned") ? "/sell"
       : type === "message" ? "/messages"
       : (type === "post_like" || type === "post_comment") ? "/community"
       : (type === "new_listing" || type === "review") && listingId
@@ -686,6 +905,7 @@ window.CODEMEN_NOTIFICATIONS = function (deps) {
     removePushOnSignOut: removePushOnSignOut,
     registerServiceWorker: registerServiceWorker,
     chime: chime, pushSupported: pushSupported, timeAgo: timeAgo,
+    openNotification: openNotification, markNotifRead: markNotifRead,
     currentPushSubscription: currentPushSubscription
   };
 };
@@ -783,9 +1003,13 @@ window.CODEMEN_SOCIAL = function (deps) {
   /* ---------- seller public profile (/seller?id=) ---------- */
   async function loadSeller() {
     if (PAGE !== "seller" || !$("#sellerHead")) return;
-    const id = new URLSearchParams(window.location.search).get("id") || "0";
+    const params = new URLSearchParams(window.location.search);
+    const u = params.get("u");
+    const id = params.get("id") || "0";
     try {
-      const r = await fetch("/api/seller?id=" + encodeURIComponent(id),
+      const r = await fetch(u
+        ? "/api/seller?u=" + encodeURIComponent(u)
+        : "/api/seller?id=" + encodeURIComponent(id),
         { headers: authHeaders() });
       const data = await r.json().catch(() => ({}));
       if (r.ok && data.seller) {
@@ -833,9 +1057,13 @@ window.CODEMEN_SOCIAL = function (deps) {
     const stat = (val, label) =>
       '<div class="seller-stat"><b>' + val + "</b><span>" + label + "</span></div>";
     head.innerHTML =
-      '<div class="seller-card">' + avatar +
+      (s.cover ? '<div class="cover-banner"><img src="' + esc(s.cover) +
+        '" alt=""></div>' : "") +
+      '<div class="seller-card' + (s.cover ? " has-cover" : "") + '">' + avatar +
       '<div class="seller-id"><h2>' + esc(s.name) +
-      verifiedCheck(s.is_verified_seller) + "</h2>" + since +
+      verifiedCheck(s.is_verified_seller) + "</h2>" +
+      (s.username ? '<p class="handle">@' + esc(s.username) + "</p>" : "") +
+      since +
       (bio ? '<p class="seller-bio">' + esc(bio) + "</p>" : "") +
       "</div>" + followBtn + "</div>" +
       '<div class="seller-stats">' +
@@ -945,7 +1173,7 @@ window.CODEMEN_PHASE2 = function (deps) {
   const { $, tog, t, esc, cardHTML, bindCards, signedIn, authHeaders,
     saveSession, toast, verifiedCheck, price, birr, openDetail, all,
     getCurrentUser, isAdminUser, getProfileData, copyText, PAGE,
-    getLang } = deps;
+    getLang, extras } = deps; /* extras = phase 3C community factory */
   const st = { tab: "all", posts: [], expanded: {}, comments: {},
     conversations: [], activeWith: null, activeListing: null,
     thread: [], other: null, poll: null, unread: 0, homeDone: false };
@@ -996,7 +1224,7 @@ window.CODEMEN_PHASE2 = function (deps) {
   function renderTrending() {
     const row = $("#trendingRow");
     if (!row) return;
-    const list = all().slice()
+    const list = all().filter((l) => !l.status || l.status === "live").slice()
       .sort((a, b) => ((Number(b.views) || 0) + (Number(b.sales) || 0) * 20) -
                       ((Number(a.views) || 0) + (Number(a.sales) || 0) * 20))
       .slice(0, 10);
@@ -1012,8 +1240,11 @@ window.CODEMEN_PHASE2 = function (deps) {
       const sellers = ok && Array.isArray(data.sellers) ? data.sellers : [];
       row.innerHTML = sellers.length ? sellers.map((s) =>
         '<div class="seller-chip">' + ava(s.name, s.picture, "seller-chip-ava") +
-        '<div class="seller-chip-body"><a href="/seller?id=' + s.id + '"><b>' +
+        '<div class="seller-chip-body"><a href="' +
+        (s.username ? "/seller?u=" + encodeURIComponent(s.username)
+          : "/seller?id=" + s.id) + '"><b>' +
         esc(s.name) + "</b></a>" + verifiedCheck(s.is_verified_seller) +
+        (s.username ? '<p class="handle">@' + esc(s.username) + "</p>" : "") +
         '<p class="hint">' + esc(s.followers) + " " + t("followers_stat") +
         " · " + esc(s.sales) + " " + t("sales_stat") + "</p></div>" +
         (s.is_self ? "" :
@@ -1077,14 +1308,21 @@ window.CODEMEN_PHASE2 = function (deps) {
     const comments = st.comments[p.id];
     return '<article class="post-card" id="post-' + p.id + '">' +
       '<div class="post-head">' + ava(p.author_name, p.author_picture, "post-ava") +
-      '<div class="post-who"><a href="/seller?id=' + p.user_id + '"><b>' +
+      '<div class="post-who"><a href="' +
+      (p.author_username ? "/seller?u=" + encodeURIComponent(p.author_username)
+        : "/seller?id=" + p.user_id) + '"><b>' +
       esc(p.author_name) + "</b></a>" + verifiedCheck(p.author_verified) +
-      '<p class="hint">' + ago(p.created_at) + " · 👁 " + esc(p.views) + "</p></div>" +
+      (p.author_username
+        ? ' <span class="handle">@' + esc(p.author_username) + "</span>" : "") +
+      '<p class="hint">' + ago(p.created_at) + " · 👁 " + esc(p.views) +
+      (extras ? extras.groupBadgeHTML(p) : "") + "</p></div>" +
       ((mine || isAdminUser())
         ? '<button class="post-del" type="button" data-post-del="' + p.id +
           '" aria-label="Delete post">🗑</button>' : "") +
       "</div>" +
-      (p.body ? '<p class="post-body">' + esc(p.body) + "</p>" : "") +
+      (extras ? extras.postBodyHTML(p)
+        : (p.body ? '<p class="post-body">' + esc(p.body) + "</p>" : "")) +
+      (extras ? extras.postExtrasHTML(p) : "") +
       listingCardHTML(p.listing) +
       '<div class="post-actions">' +
       '<button type="button" class="post-act' + (p.liked_by_me ? " on" : "") +
@@ -1100,6 +1338,7 @@ window.CODEMEN_PHASE2 = function (deps) {
             : comments.length ? comments.map((c) =>
                 '<div class="post-comment">' + ava(c.name, c.picture, "comment-ava") +
                 '<div><b>' + esc(c.name) + "</b>" + verifiedCheck(c.is_verified_seller) +
+                (c.username ? ' <span class="handle">@' + esc(c.username) + "</span>" : "") +
                 ' <span class="hint">' + ago(c.created_at) + "</span>" +
                 "<p>" + esc(c.body) + "</p></div></div>").join("")
             : '<p class="hint">' + t("comments_none") + "</p>") +
@@ -1118,7 +1357,11 @@ window.CODEMEN_PHASE2 = function (deps) {
     if (!feed) return;
     feed.innerHTML = st.posts.length ? st.posts.map(postHTML).join("")
       : '<p class="empty">' +
-        t(st.tab === "following" ? "feed_following_empty" : "feed_empty") + "</p>";
+        ((extras && extras.emptyFeedText && extras.emptyFeedText()) ||
+          t(st.tab === "following" ? "feed_following_empty" : "feed_empty")) + "</p>";
+    if (extras) extras.bindFeed(feed, st.posts, (post, poll) => {
+      post.poll = poll; renderFeed();
+    });
     feed.querySelectorAll("[data-post-like]").forEach((b) =>
       b.addEventListener("click", () => likePost(Number(b.dataset.postLike))));
     feed.querySelectorAll("[data-post-comments]").forEach((b) =>
@@ -1156,12 +1399,14 @@ window.CODEMEN_PHASE2 = function (deps) {
   async function loadFeed() {
     const feed = $("#feed");
     if (!feed) return;
+    if (extras && extras.handleTab(st.tab)) return; /* groups tab */
     if (st.tab === "following" && !signedIn()) {
       feed.innerHTML = '<p class="empty">' + t("post_signin") + "</p>";
       return;
     }
     try {
-      const { ok, data } = await api("/api/posts?tab=" + st.tab);
+      const { ok, data } = await api("/api/posts?tab=" + st.tab +
+        (extras ? extras.feedQuery() : ""));
       st.posts = ok && Array.isArray(data.posts) ? data.posts : [];
     } catch (e) { st.posts = []; }
     renderFeed();
@@ -1219,13 +1464,15 @@ window.CODEMEN_PHASE2 = function (deps) {
     if (sel && signedIn()) {
       const me = getCurrentUser();
       const mine = all().filter((l) =>
-        (l.user_id != null && Number(l.user_id) === Number(me.id)) ||
-        (isAdminUser() && l.user_id == null));
+        (!l.status || l.status === "live") &&
+        ((l.user_id != null && Number(l.user_id) === Number(me.id)) ||
+        (isAdminUser() && l.user_id == null)));
       const cur = sel.value;
       sel.innerHTML = '<option value="">' + t("composer_none") + "</option>" +
         mine.map((l) => '<option value="' + l.id + '">' + esc(l.title) + "</option>").join("");
       sel.value = cur;
     }
+    if (extras) extras.renderComposerExtras();
   }
   function initCommunity() {
     if (PAGE !== "community") return;
@@ -1241,14 +1488,21 @@ window.CODEMEN_PHASE2 = function (deps) {
       e.preventDefault();
       const body = $("#composerBody").value.trim();
       const listingId = $("#composerListing").value;
-      if (!body && !listingId) return;
+      const extra = extras ? extras.composerPayload() : {};
+      if (extras) {
+        const err = extras.validateComposer(body, listingId);
+        if (err) { toast(err); return; }
+      }
+      if (!body && !listingId && !extra.image && !extra.poll_options) return;
       const btn = $("#composerBtn");
       btn.disabled = true;
       const { ok, data } = await postJSON("/api/posts",
-        { body, listing_id: listingId ? Number(listingId) : null });
+        Object.assign({ body,
+          listing_id: listingId ? Number(listingId) : null }, extra));
       btn.disabled = false;
       if (ok) {
         $("#composerBody").value = ""; $("#composerListing").value = "";
+        if (extras) { extras.resetComposer(); extras.afterPost(extra); }
         st.tab = "all";
         document.querySelectorAll("[data-feed-tab]").forEach((x) =>
           x.classList.toggle("active", x.dataset.feedTab === "all"));
@@ -1373,7 +1627,13 @@ window.CODEMEN_PHASE2 = function (deps) {
     loadConversations().then(() => {
       const q = new URLSearchParams(window.location.search);
       const to = q.get("to");
-      if (to != null && to !== "") openThread(Number(to), q.get("listing"));
+      if (to != null && to !== "") {
+        openThread(Number(to), q.get("listing")).then(() => {
+          const draft = q.get("draft");
+          const input = $("#threadInput");
+          if (draft && input && !input.value) input.value = draft.slice(0, 500);
+        });
+      }
     });
     if (!st.poll) st.poll = setInterval(() => {
       if (!signedIn()) return;
@@ -1413,7 +1673,11 @@ window.CODEMEN_PHASE2 = function (deps) {
 
   function onAuth() {
     loadUnread();
-    if (PAGE === "community") { renderComposer(); loadFeed(); }
+    if (PAGE === "community") {
+      renderComposer();
+      if (extras) extras.onAuth();
+      loadFeed();
+    }
     if (PAGE === "messages") initMessages();
     if (PAGE === "profile") renderDashboard();
     if (PAGE === "home") loadTopSellers();
@@ -1424,6 +1688,12 @@ window.CODEMEN_PHASE2 = function (deps) {
     initMessages();
     if (PAGE === "profile") renderDashboard();
   }
+  function setTab(tab) {
+    st.tab = tab;
+    document.querySelectorAll("[data-feed-tab]").forEach((x) =>
+      x.classList.toggle("active", x.dataset.feedTab === tab));
+    loadFeed();
+  }
   return { init, onAuth, renderHome, renderDashboard, paintDetailMessage,
-    loadUnread, renderComposer };
+    loadUnread, renderComposer, loadTopSellers, loadFeed, setTab };
 };
