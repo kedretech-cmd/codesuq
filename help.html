@@ -29,7 +29,7 @@ document.querySelector('meta[name="theme-color"]').content="#f6f7f4";}}catch(e){
 <link rel="preconnect" href="https://accounts.google.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Noto+Serif+Ethiopic:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=17">
+<link rel="stylesheet" href="styles.css?v=18">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -59,8 +59,10 @@ document.querySelector('meta[name="theme-color"]').content="#f6f7f4";}}catch(e){
     <nav class="nav" aria-label="Main">
       <a href="/" data-nav="home" data-i18n="nav_home">Home</a>
       <a href="/market" data-nav="market" data-i18n="nav_market">Marketplace</a>
+      <a href="/community" data-nav="community" data-i18n="nav_community">Community</a>
       <a href="/sell" data-nav="sell" data-i18n="nav_sell">Sell</a>
       <a href="/orders" data-nav="orders" data-i18n="nav_orders">Orders</a>
+      <a href="/messages" data-nav="messages" data-i18n="nav_messages">Messages</a>
       <a href="/help" data-nav="help" class="active" data-i18n="nav_help">Help</a>
     </nav>
     <a class="btn btn-accent btn-sm sell-cta" href="/sell"><span data-i18n="sell_btn">+ Sell</span><span class="sell-long" data-i18n="sell_your_code"> your code</span></a>
@@ -96,8 +98,10 @@ document.querySelector('meta[name="theme-color"]').content="#f6f7f4";}}catch(e){
   <nav class="drawer-nav" aria-label="Menu">
       <a class="drawer-link" href="/" data-nav="home"><span class="drawer-ico">🏠</span><span data-i18n="nav_home">Home</span></a>
       <a class="drawer-link" href="/market" data-nav="market"><span class="drawer-ico">🛒</span><span data-i18n="nav_market">Marketplace</span></a>
+      <a class="drawer-link" href="/community" data-nav="community"><span class="drawer-ico">🌍</span><span data-i18n="nav_community">Community</span></a>
       <a class="drawer-link" href="/sell" data-nav="sell"><span class="drawer-ico">💰</span><span data-i18n="nav_sell">Sell</span></a>
       <a class="drawer-link" href="/orders" data-nav="orders"><span class="drawer-ico">📦</span><span data-i18n="nav_orders">Orders</span></a>
+      <a class="drawer-link" href="/messages" data-nav="messages"><span class="drawer-ico">💬</span><span data-i18n="nav_messages">Messages</span><span class="drawer-badge hidden" id="drawerMsgBadge">0</span></a>
       <a class="drawer-link active" href="/help" data-nav="help"><span class="drawer-ico">❓</span><span data-i18n="nav_help">Help</span></a>
       <a class="drawer-link" href="/profile" data-nav="profile"><span class="drawer-ico">👤</span><span data-i18n="nav_profile">Profile</span></a>
       <a class="drawer-link" href="/profile#settings"><span class="drawer-ico">⚙️</span><span data-i18n="nav_settings">Settings</span></a>
@@ -212,7 +216,15 @@ document.querySelector('meta[name="theme-color"]').content="#f6f7f4";}}catch(e){
   </span>
 </div>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<script src="/lang.js?v=17"></script>
-<script src="app.js?v=17"></script>
+<script src="/lang.js?v=18"></script>
+<script src="app.js?v=18"></script>
+<!-- MOBILE BOTTOM TAB NAV (phase 2) -->
+<nav class="bottom-nav" aria-label="Main">
+  <a class="bottom-link" href="/" data-nav="home"><span class="bottom-ico">🏠</span><span data-i18n="nav_home">Home</span></a>
+  <a class="bottom-link" href="/market" data-nav="market"><span class="bottom-ico">🛒</span><span data-i18n="nav_market">Marketplace</span></a>
+  <a class="bottom-link" href="/community" data-nav="community"><span class="bottom-ico">🌍</span><span data-i18n="nav_community">Community</span></a>
+  <a class="bottom-link" href="/sell" data-nav="sell"><span class="bottom-ico">💰</span><span data-i18n="nav_sell">Sell</span></a>
+  <a class="bottom-link" href="/profile" data-nav="profile"><span class="bottom-ico">👤<span class="bottom-dot hidden" id="bottomMsgDot"></span></span><span data-i18n="nav_profile">Profile</span></a>
+</nav>
 </body>
 </html>
